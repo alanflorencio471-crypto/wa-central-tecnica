@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { Upload, CheckCircle2, Loader2, FileText } from 'lucide-react';
+import { Upload, CheckCircle2, Loader2, FileText, X } from 'lucide-react';
 
 interface ManufacturerOption {
   id: string;
@@ -20,12 +20,25 @@ export function BatchManualUploader({
   const router = useRouter();
   const [manufacturerId, setManufacturerId] = useState('');
   const [documentType, setDocumentType] = useState('Manual de instalação');
-  const [customTitle, setCustomTitle] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [progressText, setProgressText] = useState('');
   const [error, setError] = useState('');
   const [successCount, setSuccessCount] = useState(0);
+
+  function addFiles(incoming: FileList | null) {
+    if (!incoming) return;
+    const newFiles = Array.from(incoming);
+    setFiles((prev) => {
+      const existingNames = new Set(prev.map((f) => f.name));
+      const unique = newFiles.filter((f) => !existingNames.has(f.name));
+      return [...prev, ...unique];
+    });
+  }
+
+  function removeFile(index: number) {
+    setFiles((prev) => prev.filter((_, i) => i !== index));
+  }
 
   function formatTitleFromFileName(fileName: string) {
     return fileName
@@ -41,7 +54,7 @@ export function BatchManualUploader({
     setSuccessCount(0);
 
     if (!manufacturerId || files.length === 0) {
-      setError('Selecione o fabricante e pelo menos 1 arquivo PDF.');
+      setError('Selecione o fabricante e adicione pelo menos 1 arquivo PDF.');
       return;
     }
 
@@ -68,14 +81,9 @@ export function BatchManualUploader({
           throw new Error(`Falha em "${file.name}": ${uploadErr.message}`);
         }
 
-        const docTitle =
-          files.length === 1 && customTitle.trim()
-            ? customTitle.trim()
-            : formatTitleFromFileName(file.name);
-
         const { error: dbErr } = await supabase.from('documents').insert({
           manufacturer_id: manufacturerId,
-          name: docTitle,
+          name: formatTitleFromFileName(file.name),
           document_type: documentType,
           origin_source: 'Fabricante Oficial',
           storage_path: storagePath,
@@ -96,7 +104,6 @@ export function BatchManualUploader({
 
       setSuccessCount(uploaded);
       setFiles([]);
-      setCustomTitle('');
       setProgressText('');
       router.refresh();
     } catch (err: any) {
@@ -130,7 +137,7 @@ export function BatchManualUploader({
             required
             className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
           >
-            <option value="">Selecione...</option>
+            <option value="">Selecione ({manufacturers.length} disponíveis)...</option>
             {manufacturers.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -156,43 +163,57 @@ export function BatchManualUploader({
         </div>
       </div>
 
-      {files.length <= 1 && (
-        <div>
-          <label className="font-semibold text-slate-700 block mb-1">
-            Título (opcional — se vazio, usa o nome do arquivo)
-          </label>
+      <div
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          addFiles(e.dataTransfer.files);
+        }}
+      >
+        <label className="block cursor-pointer border-2 border-dashed border-sky-300 hover:border-sky-500 bg-sky-50/50 rounded-xl p-4 text-center transition">
+          <Upload className="w-6 h-6 text-sky-600 mx-auto mb-1" />
+          <span className="font-bold text-slate-800 block">
+            Clique aqui ou arraste vários PDFs para esta caixa
+          </span>
+          <span className="text-[11px] text-slate-500 block mt-0.5">
+            Segure Ctrl ou Shift para marcar vários arquivos de uma vez
+          </span>
           <input
-            value={customTitle}
-            onChange={(e) => setCustomTitle(e.target.value)}
-            placeholder="Ex: Manual de Instalação LG Dual Inverter R32"
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            type="file"
+            accept=".pdf,image/*"
+            multiple
+            onChange={(e) => addFiles(e.target.files)}
+            className="hidden"
           />
+        </label>
+      </div>
+
+      {files.length > 0 && (
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 max-h-40 overflow-y-auto space-y-1">
+          <p className="text-[11px] font-bold text-sky-800 mb-1">
+            Fila de envio ({files.length} arquivo(s)):
+          </p>
+          {files.map((f, idx) => (
+            <div key={f.name} className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/80">
+              <span className="truncate flex items-center gap-1.5 text-slate-700">
+                <FileText className="w-3.5 h-3.5 text-sky-600 shrink-0" /> {f.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => removeFile(idx)}
+                className="text-slate-400 hover:text-red-600"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
-      <div>
-        <label className="font-semibold text-slate-700 block mb-1">
-          Selecionar 1 ou Vários Arquivos PDF (até 50MB cada) *
-        </label>
-        <input
-          type="file"
-          accept=".pdf,image/*"
-          multiple
-          required
-          onChange={(e) => setFiles(Array.from(e.target.files || []))}
-          className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-slate-50"
-        />
-        {files.length > 0 && (
-          <p className="text-[11px] text-sky-700 font-semibold mt-1.5 flex items-center gap-1">
-            <FileText className="w-3.5 h-3.5" /> {files.length} arquivo(s) selecionado(s) para envio automático.
-          </p>
-        )}
-      </div>
-
       <button
         type="submit"
-        disabled={uploading}
-        className="w-full py-2.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold rounded-xl flex items-center justify-center gap-2 transition"
+        disabled={uploading || files.length === 0}
+        className="w-full py-2.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold rounded-xl flex items-center justify-center gap-2 transition"
       >
         {uploading ? (
           <>
@@ -200,7 +221,7 @@ export function BatchManualUploader({
           </>
         ) : (
           <>
-            <Upload className="w-4 h-4" /> Enviar e Publicar {files.length > 1 ? `(${files.length} Manuais)` : 'Manual'}
+            <Upload className="w-4 h-4" /> Enviar e Publicar {files.length > 0 ? `(${files.length} Manuais)` : ''}
           </>
         )}
       </button>
