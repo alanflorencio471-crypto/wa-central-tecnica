@@ -1,0 +1,192 @@
+import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import { getAuthenticatedUserContext, createAdminSupabase } from '@/lib/supabase/server';
+import { AppShell } from '@/components/layout/AppShell';
+import { BookOpen, Search, FileText, Download, ExternalLink } from 'lucide-react';
+
+export default async function ManuaisPage({
+  searchParams,
+}: {
+  searchParams: { marca?: string; q?: string; doc?: string };
+}) {
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx) redirect('/login');
+
+  const { profile, role, supabase } = ctx;
+
+  const { data: manufacturers } = await supabase
+    .from('manufacturers')
+    .select('id, name, slug')
+    .eq('active', true)
+    .order('name');
+
+  let query = supabase
+    .from('documents')
+    .select('id, name, document_type, file_name, storage_path, allow_download, created_at, manufacturers(name, slug)')
+    .eq('is_active', true)
+    .order('created_at', { ascending: false });
+
+  if (searchParams.marca) {
+    const selectedMfg = (manufacturers || []).find((m) => m.slug === searchParams.marca);
+    if (selectedMfg) {
+      query = query.eq('manufacturer_id', selectedMfg.id);
+    }
+  }
+
+  if (searchParams.q) {
+    query = query.ilike('name', `%${searchParams.q.trim()}%`);
+  }
+
+  const { data: documents } = await query;
+
+  const activeDoc =
+    (documents || []).find((d) => d.id === searchParams.doc) || (documents && documents[0]) || null;
+
+  let signedUrl: string | null = null;
+  if (activeDoc?.storage_path) {
+    const admin = createAdminSupabase();
+    const { data: signed } = await admin.storage
+      .from('technical-manuals')
+      .createSignedUrl(activeDoc.storage_path, 3600);
+    signedUrl = signed?.signedUrl || null;
+  }
+
+  return (
+    <AppShell userName={profile.full_name} role={role}>
+      <div className="space-y-6">
+        <div className="bg-[#091E3A] text-white rounded-2xl p-6 shadow-md">
+          <div className="flex items-center gap-2 text-sky-300 text-xs font-bold uppercase tracking-wider mb-1">
+            <BookOpen className="w-4 h-4" /> Biblioteca Documental
+          </div>
+          <h1 className="text-2xl font-bold">Manuais Técnicos & Diagramas</h1>
+          <p className="text-xs text-sky-100/80 mt-1">
+            Consulte manuais de serviço, instalação, diagramas elétricos e vistas explodidas.
+          </p>
+
+          <form method="GET" className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="relative sm:col-span-2">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <input
+                type="text"
+                name="q"
+                defaultValue={searchParams.q || ''}
+                placeholder="Buscar por modelo, linha ou nome do manual..."
+                className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-medium"
+              />
+            </div>
+            <div className="flex gap-2">
+              <select
+                name="marca"
+                defaultValue={searchParams.marca || ''}
+                className="flex-1 px-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-medium"
+              >
+                <option value="">Todas as marcas</option>
+                {(manufacturers || []).map((m) => (
+                  <option key={m.id} value={m.slug}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                className="px-4 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs rounded-xl transition"
+              >
+                Filtrar
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* LISTA DE DOCUMENTOS */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2 max-h-[650px] overflow-y-auto">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">
+              Documentos Disponíveis ({documents?.length || 0})
+            </h2>
+
+            {documents && documents.length > 0 ? (
+              documents.map((doc: any) => {
+                const isSelected = activeDoc?.id === doc.id;
+                const params = new URLSearchParams();
+                if (searchParams.marca) params.set('marca', searchParams.marca);
+                if (searchParams.q) params.set('q', searchParams.q);
+                params.set('doc', doc.id);
+
+                return (
+                  <Link
+                    key={doc.id}
+                    href={`/manuais?${params.toString()}`}
+                    className={`block p-3 rounded-xl border transition ${
+                      isSelected
+                        ? 'bg-sky-50 border-sky-400 text-slate-900'
+                        : 'bg-white border-slate-200 hover:border-sky-300 text-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <FileText className={`w-4 h-4 shrink-0 mt-0.5 ${isSelected ? 'text-sky-600' : 'text-slate-400'}`} />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold line-clamp-2">{doc.name}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {doc.manufacturers?.name} • {doc.document_type}
+                        </p>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })
+            ) : (
+              <p className="text-xs text-slate-500 py-6 text-center">
+                Nenhum manual encontrado. Envie PDFs pelo Painel Admin.
+              </p>
+            )}
+          </div>
+
+          {/* VISUALIZADOR DE PDF / IMAGEM */}
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col">
+            {activeDoc && signedUrl ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">{activeDoc.name}</h3>
+                    <p className="text-xs text-slate-500">
+                      {(activeDoc as any).manufacturers?.name} • {activeDoc.document_type}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={signedUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Abrir Tela Cheia
+                    </a>
+                    {(activeDoc.allow_download || role === 'admin') && (
+                      <a
+                        href={signedUrl}
+                        download={activeDoc.file_name}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Baixar
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <iframe
+                  src={signedUrl}
+                  title={activeDoc.name}
+                  className="w-full h-[560px] rounded-xl border border-slate-200 bg-slate-50"
+                />
+              </>
+            ) : (
+              <div className="h-80 flex items-center justify-center text-xs text-slate-500">
+                Selecione um manual na lista ao lado para visualizar.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}
