@@ -33,7 +33,7 @@ function extractKeywords(text: string): string[] {
         .split(/\s+/)
         .filter((w) => w.length >= 2 && !STOP_WORDS.has(w))
     )
-  ).slice(0, 6);
+  ).slice(0, 30);
 }
 
 function buildGeminiContents(history: HistoryItem[], currentPrompt: string) {
@@ -169,22 +169,101 @@ export async function POST(request: Request) {
       errQuery = errQuery.eq('manufacturer_id', manufacturerId);
     }
 
-    let pagesQuery = ctx.supabase
-      .from('manual_pages')
-      .select('document_id, page_number, raw_text, documents(name, manufacturer_id)')
-      .limit(8);
-
-    if (keywords.length > 0) {
-      const orFilter = keywords.slice(0, 4).map((k) => `raw_text.ilike.%${k}%`).join(',');
-      pagesQuery = pagesQuery.or(orFilter);
-    }
-
-    const [{ data: docs }, { data: models }, { data: errors }, { data: pages }] = await Promise.all([
+    const [{ data: docs }, { data: models }, { data: errors }] = await Promise.all([
       docQuery,
       modelQuery,
       errQuery,
-      pagesQuery,
     ]);
+
+    const userTokens = [
+      ...extractKeywords(recentUserText),
+      ...extractKeywords(modelHint),
+      ...extractKeywords(prompt),
+    ];
+
+    const fullText = (recentUserText + ' ' + modelHint + ' ' + prompt).toLowerCase();
+
+    // Detecção de capacidade típica em climatização
+    const is9k = /09|9000|9\.000|\b9k\b/.test(fullText);
+    const is12k = /12|12000|12\.000|\b12k\b/.test(fullText);
+    const is18k = /18|18000|18\.000|\b18k\b/.test(fullText);
+    const is24k = /24|24000|24\.000|\b24k\b/.test(fullText);
+    const is36k = /36|36000|36\.000|\b36k\b/.test(fullText);
+    const is60k = /60|60000|60\.000|\b60k\b/.test(fullText);
+
+    // Ranqueia documentos por relevância semântica à pergunta e modelo
+    const scoredDocs = (docs || [])
+      .map((d: any) => {
+        let score = 0;
+        const nameLower = d.name.toLowerCase();
+        const haystack = `${nameLower} ${(d.related_models_text || '').toLowerCase()} ${(d.document_type || '').toLowerCase()}`;
+
+        for (const token of userTokens) {
+          if (haystack.includes(token)) {
+            if (['voice', 'dual', 'artcool', 'compact'].includes(token)) score += 30;
+            else if (['inverter', 'hi-wall', 'cassete', 'teto', 'piso', 'multi'].includes(token)) score += 15;
+            else if (['r32', 'r-32', 'r410a', 'r-410a'].includes(token)) score += 15;
+            else score += 5;
+          }
+        }
+
+        if (is9k && (nameLower.includes('9.000') || nameLower.includes('9k') || nameLower.includes('9-12k') || nameLower.includes('9 e 12'))) score += 50;
+        if (is12k && (nameLower.includes('12.000') || nameLower.includes('12k') || nameLower.includes('9-12k') || nameLower.includes('12-18k'))) score += 35;
+        if (is18k && (nameLower.includes('18.000') || nameLower.includes('18k') || nameLower.includes('18-24k'))) score += 35;
+        if (is24k && (nameLower.includes('24.000') || nameLower.includes('24k') || nameLower.includes('18-24k'))) score += 35;
+        if (is36k && (nameLower.includes('36.000') || nameLower.includes('36k') || nameLower.includes('30-36k') || nameLower.includes('36-60k'))) score += 35;
+        if (is60k && (nameLower.includes('60.000') || nameLower.includes('60k') || nameLower.includes('36-60k'))) score += 35;
+
+        if (modelHint && haystack.includes(modelHint.toLowerCase())) score += 60;
+        return { ...d, score };
+      })
+      .sort((a: any, b: any) => b.score - a.score);
+
+    const topDoc = scoredDocs.find((d: any) => d.score > 0);
+    const topDocIds = scoredDocs
+      .filter((d: any) => d.score > 0)
+      .slice(0, 3)
+      .map((d: any) => d.id);
+
+    const targetDocIds =
+      topDocIds.length > 0
+        ? topDocIds
+        : (docs || []).slice(0, 5).map((d: any) => d.id);
+
+    let pages: any[] = [];
+    if (topDoc) {
+      // 1. Busca primeiro todas as seções do manual mais relevante identificado
+      const { data: topPages } = await ctx.supabase
+        .from('manual_pages')
+        .select('document_id, page_number, raw_text, documents(name, manufacturer_id)')
+        .eq('document_id', topDoc.id)
+        .order('page_number', { ascending: true })
+        .limit(10);
+
+      pages = topPages || [];
+
+      // 2. Se houver espaço, complementa com seções de tópicos dos outros documentos relevantes
+      if (pages.length < 8 && topDocIds.length > 1) {
+        const otherDocIds = topDocIds.filter((id: string) => id !== topDoc.id);
+        const { data: extraPages } = await ctx.supabase
+          .from('manual_pages')
+          .select('document_id, page_number, raw_text, documents(name, manufacturer_id)')
+          .in('document_id', otherDocIds)
+          .or('raw_text.ilike.%carga%,raw_text.ilike.%gas%,raw_text.ilike.%vacuo%,raw_text.ilike.%refrigerante%')
+          .limit(8 - pages.length);
+
+        if (extraPages) {
+          pages.push(...extraPages);
+        }
+      }
+    } else {
+      const { data: fallbackPages } = await ctx.supabase
+        .from('manual_pages')
+        .select('document_id, page_number, raw_text, documents(name, manufacturer_id)')
+        .in('document_id', targetDocIds)
+        .limit(10);
+      pages = fallbackPages || [];
+    }
 
     const filteredDocs = (docs || []).filter((d: any) => {
       if (keywords.length === 0) return true;

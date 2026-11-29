@@ -24,6 +24,65 @@ interface ChatMsg {
   citations?: { document_id: string; document_name: string; page_number?: number }[];
 }
 
+function renderFormattedMessage(text: string) {
+  const lines = text.split('\n');
+  return lines.map((line, idx) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      return <div key={idx} className="h-1.5" />;
+    }
+
+    if (trimmed.startsWith('### ')) {
+      const cleanHeader = trimmed.replace(/^###\s+/, '').replace(/^\*\*|\*\*$/g, '').trim();
+      return (
+        <h3 key={idx} className="font-bold text-slate-900 text-xs sm:text-sm mt-2.5 mb-1">
+          {cleanHeader}
+        </h3>
+      );
+    }
+
+    if (trimmed.startsWith('## ')) {
+      const cleanHeader = trimmed.replace(/^##\s+/, '').replace(/^\*\*|\*\*$/g, '').trim();
+      return (
+        <h2 key={idx} className="font-bold text-slate-900 text-sm sm:text-base mt-3 mb-1">
+          {cleanHeader}
+        </h2>
+      );
+    }
+
+    if (trimmed.startsWith('---')) {
+      return <hr key={idx} className="my-2 border-slate-200" />;
+    }
+
+    // Processa **negrito** inline
+    const parts = line.split(/(\*\*[^*]+\*\*)/g);
+    const renderedLine = parts.map((part, pIdx) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return (
+          <strong key={pIdx} className="font-bold text-slate-900">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      return part;
+    });
+
+    const isBullet = trimmed.startsWith('- ') || trimmed.startsWith('* ');
+    return (
+      <div
+        key={idx}
+        className={isBullet ? 'pl-3 relative before:content-["•"] before:absolute before:left-0 before:text-sky-600' : ''}
+      >
+        {isBullet
+          ? renderedLine.map((r, i) =>
+              typeof r === 'string' && i === 0 ? r.replace(/^[-*]\s+/, '') : r
+            )
+          : renderedLine}
+      </div>
+    );
+  });
+}
+
 function AssistenteContent() {
   const searchParams = useSearchParams();
   const initialQ = searchParams.get('q') || '';
@@ -198,13 +257,13 @@ function AssistenteContent() {
               className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
             >
               <div
-                className={`max-w-full sm:max-w-2xl rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed whitespace-pre-line ${
+                className={`max-w-full sm:max-w-2xl rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
                   msg.role === 'user'
-                    ? 'bg-[#091E3A] text-white'
+                    ? 'bg-[#091E3A] text-white whitespace-pre-line'
                     : 'bg-slate-50 border border-slate-200 text-slate-800'
                 }`}
               >
-                {msg.content}
+                {msg.role === 'user' ? msg.content : renderFormattedMessage(msg.content)}
               </div>
 
               {msg.role === 'assistant' && (
@@ -213,7 +272,7 @@ function AssistenteContent() {
                     msg.citations.map((cit, idx) => (
                       <Link
                         key={idx}
-                        href={`/manuais?doc=${cit.document_id}`}
+                        href={`/manuais?doc=${cit.document_id}${cit.page_number ? `&page=${cit.page_number}` : ''}`}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[11px] font-semibold text-sky-800"
                       >
                         <FileText className="w-3 h-3 text-sky-600" />

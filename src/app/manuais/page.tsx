@@ -7,7 +7,7 @@ import { BookOpen, Search, FileText, Download, ExternalLink } from 'lucide-react
 export default async function ManuaisPage({
   searchParams,
 }: {
-  searchParams: { marca?: string; q?: string; doc?: string };
+  searchParams: { marca?: string; q?: string; doc?: string; page?: string };
 }) {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
@@ -180,12 +180,12 @@ export default async function ManuaisPage({
                 </div>
 
                 <object
-                  data={`${signedUrl}#toolbar=1&view=FitH`}
+                  data={`${signedUrl}#page=${searchParams.page || 1}&toolbar=1&view=FitH`}
                   type="application/pdf"
                   className="w-full h-[450px] sm:h-[600px] rounded-xl border border-slate-200 bg-slate-50"
                 >
                   <iframe
-                    src={signedUrl}
+                    src={`${signedUrl}#page=${searchParams.page || 1}`}
                     title={activeDoc.name}
                     className="w-full h-[450px] sm:h-[600px] rounded-xl border border-slate-200 bg-slate-50"
                   />
