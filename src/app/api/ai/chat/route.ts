@@ -94,7 +94,7 @@ PERGUNTA DO TÉCNICO:
 ${prompt}`;
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -105,9 +105,15 @@ ${prompt}`;
     );
 
     const data = await response.json();
+    if (!response.ok) {
+      return NextResponse.json(
+        { error: data?.error?.message || 'Erro na API Gemini.' },
+        { status: response.status }
+      );
+    }
+
     const answer =
       data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-      data?.error?.message ||
       'Não foi possível gerar resposta no momento.';
 
     const citations = (pages || []).slice(0, 3).map((p: any) => ({
