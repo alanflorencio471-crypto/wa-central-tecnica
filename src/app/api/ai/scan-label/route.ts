@@ -3,6 +3,12 @@ import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 
 export const maxDuration = 60;
 
+const GEMINI_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+];
+
 export async function POST(request: Request) {
   try {
     const ctx = await getAuthenticatedUserContext();
@@ -35,42 +41,46 @@ Extraia os dados visíveis na etiqueta e responda em português do Brasil de for
 6. **Observações Técnicas Rápidas** (bitola típica de tubulação e cuidados importantes).
 Se algum dado estiver ilegível na foto, informe "Ilegível na foto" sem inventar valores.`;
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
+    const parts = [
+      { text: prompt },
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                {
-                  inline_data: {
-                    mime_type: mimeType || 'image/jpeg',
-                    data: cleanBase64,
-                  },
-                },
-              ],
-            },
-          ],
-        }),
-      }
-    );
+        inline_data: {
+          mime_type: mimeType || 'image/jpeg',
+          data: cleanBase64,
+        },
+      },
+    ];
 
-    const data = await response.json();
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: data?.error?.message || 'Erro ao analisar etiqueta.' },
-        { status: response.status }
-      );
+    let lastError = 'Erro ao analisar etiqueta.';
+    for (const model of GEMINI_MODELS) {
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }] }),
+            signal: AbortSignal.timeout(22000),
+          }
+        );
+
+        const data = await response.json();
+        const analysis = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+        if (response.ok && analysis) {
+          return NextResponse.json({ analysis, modelUsed: model });
+        }
+
+        lastError = data?.error?.message || `HTTP ${response.status} em ${model}`;
+      } catch (e: any) {
+        lastError = e?.message || `Falha em ${model}`;
+      }
     }
 
-    const analysis =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-      'Não foi possível ler a etiqueta nesta imagem.';
-
-    return NextResponse.json({ analysis });
+    return NextResponse.json(
+      { error: `Não foi possível ler a etiqueta agora (${lastError}). Tente novamente.` },
+      { status: 503 }
+    );
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message || 'Erro ao processar foto da etiqueta.' },
