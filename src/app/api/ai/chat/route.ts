@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const ctx = await getAuthenticatedUserContext();
@@ -8,68 +10,116 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
     }
 
-    const { message, manufacturerId } = await request.json();
-    if (!message || typeof message !== 'string') {
-      return NextResponse.json({ error: 'Pergunta inválida.' }, { status: 400 });
+    const body = await request.json();
+    const prompt = String(body?.prompt || body?.message || '').trim();
+    const manufacturerId = body?.manufacturerId || null;
+
+    if (!prompt) {
+      return NextResponse.json({ error: 'Digite sua dúvida técnica.' }, { status: 400 });
     }
 
-    let errorQuery = ctx.supabase
-      .from('error_codes')
-      .select('code, title, compatible_line, description, diagnostic_procedure, possible_solutions, manufacturers(name)')
-      .limit(15);
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: 'GEMINI_API_KEY não configurada na Vercel.' },
+        { status: 500 }
+      );
+    }
 
     let docQuery = ctx.supabase
       .from('documents')
-      .select('name, document_type, manufacturers(name)')
+      .select('id, name, document_type, manufacturers(name)')
       .eq('is_active', true)
+      .limit(25);
+
+    let errQuery = ctx.supabase
+      .from('error_codes')
+      .select('code, title, compatible_line, description, diagnostic_procedure, possible_solutions, manufacturers(name)')
       .limit(20);
 
     if (manufacturerId) {
-      errorQuery = errorQuery.eq('manufacturer_id', manufacturerId);
       docQuery = docQuery.eq('manufacturer_id', manufacturerId);
+      errQuery = errQuery.eq('manufacturer_id', manufacturerId);
     }
 
-    const [{ data: errors }, { data: docs }] = await Promise.all([errorQuery, docQuery]);
+    const keywords = prompt
+      .replace(/[^\w\sÀ-ÿ-]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3)
+      .slice(0, 4);
+
+    let pagesQuery = ctx.supabase
+      .from('manual_pages')
+      .select('document_id, page_number, raw_text, documents(name)')
+      .limit(6);
+
+    if (keywords.length > 0) {
+      pagesQuery = pagesQuery.ilike('raw_text', `%${keywords[0]}%`);
+    }
+
+    const [{ data: docs }, { data: errors }, { data: pages }] = await Promise.all([
+      docQuery,
+      errQuery,
+      pagesQuery,
+    ]);
+
+    const pagesBlock =
+      pages && pages.length > 0
+        ? pages
+            .map(
+              (p: any) =>
+                `- [Manual: ${p.documents?.name || 'Documento'} | Pág. ${p.page_number}]: ${(p.raw_text || '').slice(0, 900)}`
+            )
+            .join('\n')
+        : 'Nenhum trecho indexado encontrado para estas palavras-chave.';
 
     const contextBlock = `
-DOCUMENTOS CADASTRADOS NA CENTRAL:
-${(docs || []).map((d: any) => `- ${d.name} (${d.manufacturers?.name} - ${d.document_type})`).join('\n') || 'Nenhum documento cadastrado ainda.'}
+MANUAIS DISPONÍVEIS NA CENTRAL:
+${(docs || []).map((d: any) => `- ${d.name} (${d.manufacturers?.name} - ${d.document_type})`).join('\n') || 'Nenhum manual cadastrado.'}
+
+TRECHOS EXTRAÍDOS DOS MANUAIS:
+${pagesBlock}
 
 CÓDIGOS DE ERRO CADASTRADOS:
-${(errors || []).map((e: any) => `- [${e.manufacturers?.name} | ${e.compatible_line}] Código ${e.code}: ${e.title}. Causa: ${e.description}. Teste: ${e.diagnostic_procedure}. Solução: ${e.possible_solutions}`).join('\n') || 'Nenhum código cadastrado ainda.'}
+${(errors || []).map((e: any) => `- [${e.manufacturers?.name} | ${e.compatible_line}] ${e.code}: ${e.title}. Causa: ${e.description}. Teste: ${e.diagnostic_procedure}. Solução: ${e.possible_solutions}`).join('\n') || 'Nenhum código cadastrado.'}
     `.trim();
 
-    const prompt = `Você é o Especialista Técnico Sênior em Climatização HVAC da W.A. Ar-Condicionado.
-Responda em português do Brasil, de forma prática, direta e segura para um técnico em campo usando celular.
-Use prioritariamente os dados cadastrados abaixo. Se a dúvida for sobre procedimentos gerais de HVAC (desmontagem de evaporadora, retirada de turbina, vácuo, superaquecimento, teste de sensores NTC, IPM, compressor inverter), responda com precisão técnica e inclua sempre um alerta rápido de segurança elétrica/frigorífica. Nunca invente valores específicos de um modelo se não tiver certeza.
+    const fullPrompt = `Você é o Especialista Técnico Sênior em Climatização HVAC da W.A. Ar-Condicionado.
+Responda em português do Brasil de forma prática, estruturada e segura para um técnico em campo.
+Use prioritariamente os dados e trechos de manuais fornecidos abaixo. Se a carga exata em gramas variar conforme o modelo específico (ex: R-32 vs R-410A ou comprimento da linha), informe a faixa típica de referência, oriente conferir a etiqueta da condensadora e nunca invente valores exatos sem confirmar o código do modelo. Inclua um alerta rápido de segurança elétrica/frigorífica.
 
 ${contextBlock}
 
 PERGUNTA DO TÉCNICO:
-${message}`;
+${prompt}`;
 
-    const apiKey = process.env.GEMINI_API_KEY;
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
+          contents: [{ parts: [{ text: fullPrompt }] }],
         }),
       }
     );
 
     const data = await response.json();
-    const reply =
+    const answer =
       data?.candidates?.[0]?.content?.parts?.[0]?.text ||
       data?.error?.message ||
-      'Sem resposta da IA no momento.';
+      'Não foi possível gerar resposta no momento.';
 
-    return NextResponse.json({ reply });
+    const citations = (pages || []).slice(0, 3).map((p: any) => ({
+      document_id: p.document_id,
+      document_name: p.documents?.name || 'Manual Técnico',
+      page_number: p.page_number,
+    }));
+
+    return NextResponse.json({ answer, reply: answer, citations });
   } catch (err: any) {
     return NextResponse.json(
-      { error: err?.message || 'Erro ao consultar IA Técnica.' },
+      { error: err?.message || 'Erro interno ao consultar IA Técnica.' },
       { status: 500 }
     );
   }
