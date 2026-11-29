@@ -1,0 +1,274 @@
+'use client';
+
+import { useEffect, useState, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { createClient } from '@/lib/supabase/client';
+import { AppShell } from '@/components/layout/AppShell';
+import {
+  Bot,
+  Send,
+  Copy,
+  Check,
+  FileText,
+  Plus,
+  Loader2,
+  AlertCircle,
+  ShieldAlert,
+} from 'lucide-react';
+
+interface ChatMsg {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations?: { document_id: string; document_name: string; page_number?: number }[];
+}
+
+function AssistenteContent() {
+  const searchParams = useSearchParams();
+  const initialQ = searchParams.get('q') || '';
+  const initialMfg = searchParams.get('mfg') || '';
+
+  const [userName, setUserName] = useState('Técnico');
+  const [role, setRole] = useState<'admin' | 'technician'>('technician');
+  const [manufacturers, setManufacturers] = useState<{ id: string; name: string }[]>([]);
+  const [selectedMfg, setSelectedMfg] = useState(initialMfg);
+
+  const [messages, setMessages] = useState<ChatMsg[]>([]);
+  const [input, setInput] = useState(initialQ);
+  const [sending, setSending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function initChat() {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const [{ data: prof }, { data: r }, { data: mfgs }] = await Promise.all([
+        supabase.from('profiles').select('full_name').eq('id', user.id).single(),
+        supabase.from('user_roles').select('role').eq('user_id', user.id).single(),
+        supabase.from('manufacturers').select('id, name').eq('active', true).order('name'),
+      ]);
+
+      if (prof?.full_name) setUserName(prof.full_name);
+      if (r?.role === 'admin' || r?.role === 'technician') setRole(r.role);
+      setManufacturers(mfgs || []);
+    }
+    initChat();
+  }, []);
+
+  async function handleSend(e: React.FormEvent) {
+    e.preventDefault();
+    if (!input.trim() || sending) return;
+
+    const questionText = input.trim();
+    setInput('');
+    setErrorMsg(null);
+    setSending(true);
+
+    setMessages((prev) => [
+      ...prev,
+      { id: `user-${Date.now()}`, role: 'user', content: questionText },
+    ]);
+
+    try {
+      const res = await fetch('/manual/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: questionText,
+          manufacturerId: selectedMfg || null,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Falha ao consultar a IA Técnica.');
+        return;
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `ans-${Date.now()}`,
+          role: 'assistant',
+          content: data.answer || data.reply || 'Sem resposta no momento.',
+          citations: data.citations || [],
+        },
+      ]);
+    } catch {
+      setErrorMsg('Erro de conexão com o servidor.');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function copyAnswer(id: string, text: string) {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  }
+
+  return (
+    <AppShell userName={userName} role={role}>
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col min-h-[75vh]">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 rounded-t-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+              <Bot className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-sm sm:text-base font-bold text-slate-900">
+                IA Técnica W.A. — Diagnóstico em Campo
+              </h1>
+              <p className="text-[11px] text-slate-500">
+                Consulta manuais técnicos, códigos de erro e procedimentos HVAC.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <select
+              value={selectedMfg}
+              onChange={(e) => setSelectedMfg(e.target.value)}
+              className="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"
+            >
+              <option value="">Todos os Fabricantes</option>
+              {manufacturers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMessages([]);
+                setErrorMsg(null);
+              }}
+              className="px-3 py-2 bg-[#091E3A] hover:bg-[#102F59] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1 shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" /> Nova Consulta
+            </button>
+          </div>
+        </div>
+
+        <div className="mx-4 sm:mx-6 mt-4 bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center gap-2 text-[11px] text-amber-900">
+          <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            Desenergize o equipamento e aguarde a descarga dos capacitores antes de intervir em placas inverter.
+          </span>
+        </div>
+
+        <div className="flex-1 p-4 sm:p-6 space-y-4 overflow-y-auto">
+          {messages.length === 0 && (
+            <div className="text-center py-12 max-w-md mx-auto space-y-2">
+              <Bot className="w-10 h-10 text-sky-600 mx-auto" />
+              <h2 className="text-sm font-bold text-slate-800">Como posso apoiar o atendimento hoje?</h2>
+              <p className="text-xs text-slate-500">
+                Pergunte sobre códigos de erro (ex.: CH05, E6), retirada de turbina, testes de sensores NTC, vácuo ou carga de R-32 / R-410A.
+              </p>
+            </div>
+          )}
+
+          {messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
+            >
+              <div
+                className={`max-w-full sm:max-w-2xl rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed whitespace-pre-line ${
+                  msg.role === 'user'
+                    ? 'bg-[#091E3A] text-white'
+                    : 'bg-slate-50 border border-slate-200 text-slate-800'
+                }`}
+              >
+                {msg.content}
+              </div>
+
+              {msg.role === 'assistant' && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  {Array.isArray(msg.citations) &&
+                    msg.citations.map((cit, idx) => (
+                      <Link
+                        key={idx}
+                        href={`/manuais?doc=${cit.document_id}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[11px] font-semibold text-sky-800"
+                      >
+                        <FileText className="w-3 h-3 text-sky-600" />
+                        <span>
+                          {cit.document_name}
+                          {cit.page_number ? ` — Pág. ${cit.page_number}` : ''}
+                        </span>
+                      </Link>
+                    ))}
+
+                  <button
+                    type="button"
+                    onClick={() => copyAnswer(msg.id, msg.content)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    {copiedId === msg.id ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-600" /> Copiado
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" /> Copiar
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {sending && (
+            <div className="flex items-center gap-2 text-xs text-sky-700 bg-sky-50 border border-sky-200 rounded-xl px-4 py-3 w-fit">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Consultando manuais técnicos e elaborando resposta...</span>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleSend} className="p-3 sm:p-4 border-t border-slate-200 flex gap-2">
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Digite sua dúvida técnica..."
+            className="flex-1 px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500"
+          />
+          <button
+            type="submit"
+            disabled={sending || !input.trim()}
+            className="px-4 sm:px-5 py-2.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl inline-flex items-center gap-1.5"
+          >
+            <Send className="w-4 h-4" />
+            <span className="hidden sm:inline">Enviar</span>
+          </button>
+        </form>
+      </div>
+    </AppShell>
+  );
+}
+
+export default function AssistentePage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-xs text-slate-500">Carregando IA Técnica...</div>}>
+      <AssistenteContent />
+    </Suspense>
+  );
+}
