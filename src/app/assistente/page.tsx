@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { AppShell } from '@/components/layout/AppShell';
+import { useActiveEquipment } from '@/lib/active-equipment';
 import {
   Bot,
   Send,
@@ -99,6 +100,21 @@ function AssistenteContent() {
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const { activeEquipment } = useActiveEquipment();
+
+  useEffect(() => {
+    if (activeEquipment) {
+      if (!modelHint && activeEquipment.model_code) {
+        setModelHint(activeEquipment.model_code);
+      }
+      if (!selectedMfg && manufacturers.length > 0 && activeEquipment.brand) {
+        const found = manufacturers.find(
+          (m) => m.name.toLowerCase() === activeEquipment.brand.toLowerCase()
+        );
+        if (found) setSelectedMfg(found.id);
+      }
+    }
+  }, [activeEquipment, manufacturers, modelHint, selectedMfg]);
 
   useEffect(() => {
     async function initChat() {
