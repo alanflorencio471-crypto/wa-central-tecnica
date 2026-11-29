@@ -3,7 +3,15 @@ import { revalidatePath } from 'next/cache';
 import { getAuthenticatedUserContext, createAdminSupabase } from '@/lib/supabase/server';
 import { AppShell } from '@/components/layout/AppShell';
 import { BatchManualUploader } from '@/components/admin/BatchManualUploader';
-import { Upload, Users, AlertTriangle, AirVent, FileText, ShieldCheck } from 'lucide-react';
+import {
+  Upload,
+  Users,
+  AlertTriangle,
+  AirVent,
+  FileText,
+  ShieldCheck,
+  Wrench,
+} from 'lucide-react';
 
 export default async function AdminPage({
   searchParams,
@@ -23,6 +31,7 @@ export default async function AdminPage({
     { data: documents },
     { data: profiles },
     { data: roles },
+    { data: procedures },
   ] = await Promise.all([
     admin.from('manufacturers').select('id, name').eq('active', true).order('name'),
     ctx.supabase.from('manufacturers').select('id, name').eq('active', true).order('name'),
@@ -34,6 +43,11 @@ export default async function AdminPage({
       .limit(30),
     admin.from('profiles').select('*').order('created_at', { ascending: false }),
     admin.from('user_roles').select('user_id, role'),
+    admin
+      .from('technical_procedures')
+      .select('id, title, category, manufacturers(name)')
+      .order('created_at', { ascending: false })
+      .limit(20),
   ]);
 
   const manufacturers = (adminMfg && adminMfg.length > 0 ? adminMfg : userMfg) || [];
@@ -132,6 +146,7 @@ export default async function AdminPage({
     if (error) redirect(`/admin?err=${encodeURIComponent(error.message)}`);
 
     revalidatePath('/admin');
+    revalidatePath('/erros');
     redirect('/admin?msg=Codigo+de+erro+cadastrado!');
   }
 
@@ -166,8 +181,98 @@ export default async function AdminPage({
     if (error) redirect(`/admin?err=${encodeURIComponent(error.message)}`);
 
     revalidatePath('/admin');
+    revalidatePath('/equipamentos');
     revalidatePath('/dashboard');
     redirect('/admin?msg=Equipamento+cadastrado+com+sucesso!');
+  }
+
+  async function createProcedureAction(formData: FormData) {
+    'use server';
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx || authCtx.role !== 'admin') redirect('/login');
+
+    const manufacturerId = String(formData.get('manufacturer_id') || '').trim() || null;
+    const category = String(formData.get('category') || 'Manutenção preventiva').trim();
+    const title = String(formData.get('title') || '').trim();
+    const description = String(formData.get('description') || '').trim();
+    const compatibleEquipments =
+      String(formData.get('compatible_equipments') || '').trim() || 'Sistemas Split / Inverter';
+    const toolsRaw = String(formData.get('required_tools') || '').trim();
+    const estimatedMinutes = Number(formData.get('estimated_minutes') || 0) || null;
+    const safetyAlerts =
+      String(formData.get('safety_alerts') || '').trim() ||
+      'Desenergize o disjuntor e utilize os EPIs adequados antes de iniciar o serviço.';
+    const stepsRaw = String(formData.get('steps_text') || '').trim();
+
+    if (!title || !description || !stepsRaw) {
+      redirect('/admin?err=Preencha+titulo,+resumo+e+pelo+menos+um+passo+do+procedimento.');
+    }
+
+    const requiredTools = toolsRaw
+      ? toolsRaw
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+      : ['Multímetro', 'Jogo de chaves'];
+
+    const lines = stepsRaw
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const supaAdmin = createAdminSupabase();
+    const { data: createdProc, error: procErr } = await supaAdmin
+      .from('technical_procedures')
+      .insert({
+        manufacturer_id: manufacturerId,
+        title,
+        category,
+        description,
+        compatible_equipments: compatibleEquipments,
+        required_tools: requiredTools,
+        ppe_required: ['Óculos de segurança', 'Luvas de proteção'],
+        difficulty: 'intermediario',
+        estimated_minutes: estimatedMinutes,
+        safety_alerts: safetyAlerts,
+        final_tests: 'Conferir funcionamento pleno, corrente nominal e ausência de vazamentos.',
+        technical_references: 'Procedimento Técnico Padrão W.A. Ar-Condicionado',
+        is_published: true,
+        created_by: authCtx.user.id,
+      })
+      .select('id')
+      .single();
+
+    if (procErr || !createdProc) {
+      redirect(`/admin?err=${encodeURIComponent(procErr?.message || 'Erro ao salvar procedimento.')}`);
+    }
+
+    const stepsPayload = lines.map((line, index) => {
+      const cleanLine = line.replace(/^\d+[\.\-\)]\s*/, '');
+      const colonIdx = cleanLine.indexOf(':');
+      if (colonIdx > 0 && colonIdx < 60) {
+        return {
+          procedure_id: createdProc.id,
+          step_number: index + 1,
+          title: cleanLine.slice(0, colonIdx).trim(),
+          instruction: cleanLine.slice(colonIdx + 1).trim() || cleanLine,
+        };
+      }
+      return {
+        procedure_id: createdProc.id,
+        step_number: index + 1,
+        title: `Etapa ${index + 1}`,
+        instruction: cleanLine,
+      };
+    });
+
+    const { error: stepsErr } = await supaAdmin.from('procedure_steps').insert(stepsPayload);
+    if (stepsErr) {
+      redirect(`/admin?err=${encodeURIComponent(stepsErr.message)}`);
+    }
+
+    revalidatePath('/admin');
+    revalidatePath('/procedimentos');
+    redirect('/admin?msg=Procedimento+e+checklist+cadastrados+com+sucesso!');
   }
 
   return (
@@ -179,7 +284,7 @@ export default async function AdminPage({
           </div>
           <h1 className="text-2xl font-bold">Painel do Administrador</h1>
           <p className="text-xs text-sky-100/80 mt-1">
-            Envie manuais em lote, cadastre códigos de erro, modelos e gerencie o acesso dos técnicos.
+            Envie manuais em lote, cadastre códigos de erro, modelos, checklists e gerencie o acesso dos técnicos.
           </p>
         </div>
 
@@ -195,6 +300,7 @@ export default async function AdminPage({
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* 1. ENVIAR MANUAIS EM LOTE */}
           <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-4">
               <Upload className="w-4 h-4 text-sky-600" /> 1. Enviar Manuais em Lote (1 ou vários PDFs)
@@ -202,6 +308,7 @@ export default async function AdminPage({
             <BatchManualUploader manufacturers={manufacturers} userId={ctx.user.id} />
           </section>
 
+          {/* 2. CADASTRAR TÉCNICO */}
           <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-4">
               <Users className="w-4 h-4 text-sky-600" /> 2. Cadastrar Novo Técnico / Usuário
@@ -234,6 +341,7 @@ export default async function AdminPage({
             </form>
           </section>
 
+          {/* 3. CADASTRAR CÓDIGO DE ERRO */}
           <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-4">
               <AlertTriangle className="w-4 h-4 text-amber-600" /> 3. Cadastrar Código de Erro
@@ -276,6 +384,7 @@ export default async function AdminPage({
             </form>
           </section>
 
+          {/* 4. CADASTRAR EQUIPAMENTO */}
           <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-4">
               <AirVent className="w-4 h-4 text-emerald-600" /> 4. Cadastrar Modelo de Equipamento
@@ -329,8 +438,114 @@ export default async function AdminPage({
               </button>
             </form>
           </section>
+
+          {/* 5. CADASTRAR PROCEDIMENTO / CHECKLIST */}
+          <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm lg:col-span-2">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-4">
+              <Wrench className="w-4 h-4 text-sky-600" /> 5. Cadastrar Procedimento Técnico & Checklist Passo a Passo
+            </h2>
+            <form action={createProcedureAction} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Fabricante (Opcional)</label>
+                  <select name="manufacturer_id" className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                    <option value="">Geral / Todas as Marcas</option>
+                    {manufacturers.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Categoria *</label>
+                  <select name="category" className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                    <option value="Instalação">Instalação</option>
+                    <option value="Comissionamento">Comissionamento</option>
+                    <option value="Desmontagem">Desmontagem</option>
+                    <option value="Higienização">Higienização</option>
+                    <option value="Manutenção preventiva">Manutenção preventiva</option>
+                    <option value="Manutenção corretiva">Manutenção corretiva</option>
+                    <option value="Diagnóstico">Diagnóstico</option>
+                    <option value="Testes elétricos">Testes elétricos</option>
+                    <option value="Testes frigoríficos">Testes frigoríficos</option>
+                    <option value="Substituição de peças">Substituição de peças</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Tempo Estimado (min)</label>
+                  <input type="number" name="estimated_minutes" placeholder="Ex: 45" className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Título do Procedimento *</label>
+                  <input
+                    name="title"
+                    required
+                    placeholder="Ex: Higienização Completa Cassete 4 Vias"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Equipamentos Compatíveis</label>
+                  <input
+                    name="compatible_equipments"
+                    placeholder="Ex: Cassete Inverter 18k a 60k BTUs"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Resumo do Objetivo *</label>
+                  <input
+                    name="description"
+                    required
+                    placeholder="Ex: Sequência segura para remoção da grelha, bomba de dreno e limpeza da bandeja."
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Ferramentas (separadas por vírgula)</label>
+                  <input
+                    name="required_tools"
+                    placeholder="Ex: Chave Philips, Bomba lavadora, Saco coletor, Multímetro"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Alerta de Segurança</label>
+                <input
+                  name="safety_alerts"
+                  placeholder="Ex: Desligue o disjuntor e proteja a placa eletrônica antes de aplicar água."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">
+                  Passos do Checklist (1 passo por linha — use &ldquo;Título: instrução&rdquo; para destacar o título) *
+                </label>
+                <textarea
+                  name="steps_text"
+                  required
+                  rows={5}
+                  placeholder={`Desenergização: Desligue o disjuntor e confirme ausência de tensão na borneira.\nRemoção da grelha: Destrave as presilhas laterais e solte o cabo de segurança.\nLimpeza da bomba de dreno: Retire a boia e lave o reservatório com produto neutro.\nMontagem e teste: Remonte a carenagem e teste o acionamento da bomba de dreno.`}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-[11px]"
+                />
+              </div>
+
+              <button type="submit" className="w-full sm:w-auto px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl transition">
+                Publicar Procedimento & Checklist
+              </button>
+            </form>
+          </section>
         </div>
 
+        {/* LISTAS DE CONTROLE */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <h2 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
@@ -366,22 +581,44 @@ export default async function AdminPage({
             </ul>
           </section>
 
-          <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <h2 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-              <FileText className="w-4 h-4 text-sky-600" /> Manuais Publicados ({documents?.length || 0})
-            </h2>
-            {documents && documents.length > 0 ? (
-              <ul className="divide-y divide-slate-100 text-xs">
-                {documents.map((d: any) => (
-                  <li key={d.id} className="py-2.5">
-                    <p className="font-bold text-slate-800">{d.name}</p>
-                    <p className="text-slate-500">{d.manufacturers?.name} • {d.document_type} • {d.file_name}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-xs text-slate-500 py-4">Nenhum manual enviado ainda.</p>
-            )}
+          <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div>
+              <h2 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
+                <FileText className="w-4 h-4 text-sky-600" /> Manuais Publicados ({documents?.length || 0})
+              </h2>
+              {documents && documents.length > 0 ? (
+                <ul className="divide-y divide-slate-100 text-xs max-h-48 overflow-y-auto">
+                  {documents.map((d: any) => (
+                    <li key={d.id} className="py-2">
+                      <p className="font-bold text-slate-800">{d.name}</p>
+                      <p className="text-slate-500">{d.manufacturers?.name} • {d.document_type}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-500">Nenhum manual enviado ainda.</p>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-slate-100">
+              <h3 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
+                <Wrench className="w-4 h-4 text-sky-600" /> Procedimentos Ativos ({procedures?.length || 0})
+              </h3>
+              {procedures && procedures.length > 0 ? (
+                <ul className="divide-y divide-slate-100 text-xs max-h-40 overflow-y-auto">
+                  {procedures.map((pr: any) => (
+                    <li key={pr.id} className="py-1.5 flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-800 truncate">{pr.title}</span>
+                      <span className="text-[11px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full shrink-0">
+                        {pr.manufacturers?.name || 'Geral'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-500">Nenhum procedimento cadastrado.</p>
+              )}
+            </div>
           </section>
         </div>
       </div>
