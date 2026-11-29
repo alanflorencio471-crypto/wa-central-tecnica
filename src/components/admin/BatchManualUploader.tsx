@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Upload, CheckCircle2, Loader2, FileText, X } from 'lucide-react';
@@ -11,13 +11,14 @@ interface ManufacturerOption {
 }
 
 export function BatchManualUploader({
-  manufacturers,
+  manufacturers: initialManufacturers,
   userId,
 }: {
   manufacturers: ManufacturerOption[];
   userId: string;
 }) {
   const router = useRouter();
+  const [manufacturers, setManufacturers] = useState<ManufacturerOption[]>(initialManufacturers);
   const [manufacturerId, setManufacturerId] = useState('');
   const [documentType, setDocumentType] = useState('Manual de instalação');
   const [files, setFiles] = useState<File[]>([]);
@@ -25,6 +26,27 @@ export function BatchManualUploader({
   const [progressText, setProgressText] = useState('');
   const [error, setError] = useState('');
   const [successCount, setSuccessCount] = useState(0);
+
+  useEffect(() => {
+    if (initialManufacturers.length > 0) {
+      setManufacturers(initialManufacturers);
+      return;
+    }
+
+    async function loadManufacturersClientSide() {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from('manufacturers')
+        .select('id, name')
+        .eq('active', true)
+        .order('name');
+      if (data && data.length > 0) {
+        setManufacturers(data);
+      }
+    }
+
+    loadManufacturersClientSide();
+  }, [initialManufacturers]);
 
   function addFiles(incoming: FileList | null) {
     if (!incoming) return;
