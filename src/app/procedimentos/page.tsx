@@ -1,242 +1,221 @@
-import { redirect } from 'next/navigation';
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { createClient } from '@/lib/supabase/client';
 import { AppShell } from '@/components/layout/AppShell';
 import {
   Wrench,
   Search,
+  CheckSquare,
+  Square,
   ShieldAlert,
   Clock,
-  CheckCircle2,
-  Hammer,
+  ChevronDown,
+  ChevronUp,
   Bot,
+  Loader2,
 } from 'lucide-react';
 
-const CATEGORIES = [
-  'Instalação',
-  'Desmontagem',
-  'Higienização',
-  'Manutenção preventiva',
-  'Manutenção corretiva',
-  'Diagnóstico',
-  'Testes elétricos',
-  'Testes frigoríficos',
-  'Comissionamento',
-];
+export default function ProcedimentosPage() {
+  const [userName, setUserName] = useState('Técnico');
+  const [role, setRole] = useState<'admin' | 'technician'>('technician');
+  const [procedures, setProcedures] = useState<any[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
+  const [loading, setLoading] = useState(true);
 
-export default async function ProcedimentosPage({
-  searchParams,
-}: {
-  searchParams: { cat?: string; q?: string };
-}) {
-  const ctx = await getAuthenticatedUserContext();
-  if (!ctx) redirect('/login');
+  useEffect(() => {
+    async function loadProcedures() {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-  const { profile, role, supabase } = ctx;
+      if (user) {
+        const [{ data: prof }, { data: r }] = await Promise.all([
+          supabase.from('profiles').select('full_name').eq('id', user.id).single(),
+          supabase.from('user_roles').select('role').eq('user_id', user.id).single(),
+        ]);
+        if (prof?.full_name) setUserName(prof.full_name);
+        if (r?.role === 'admin' || r?.role === 'technician') setRole(r.role);
+      }
 
-  let query = supabase
-    .from('technical_procedures')
-    .select(
-      `
-      id,
-      title,
-      category,
-      description,
-      compatible_equipments,
-      required_tools,
-      ppe_required,
-      difficulty,
-      estimated_minutes,
-      safety_alerts,
-      final_tests,
-      technical_references,
-      manufacturers(name),
-      procedure_steps(step_number, title, instruction, warning_note)
-      `
-    )
-    .eq('is_published', true)
-    .order('created_at', { ascending: false });
+      const { data: procs } = await supabase
+        .from('technical_procedures')
+        .select('*, manufacturers(name), procedure_steps(*)')
+        .eq('is_published', true)
+        .order('title', { ascending: true });
 
-  if (searchParams.cat) {
-    query = query.eq('category', searchParams.cat);
+      setProcedures(procs || []);
+      setLoading(false);
+    }
+    loadProcedures();
+  }, []);
+
+  function toggleStep(stepKey: string) {
+    setCheckedSteps((prev) => ({ ...prev, [stepKey]: !prev[stepKey] }));
   }
 
-  if (searchParams.q) {
-    const term = searchParams.q.trim();
-    query = query.or(
-      `title.ilike.%${term}%,description.ilike.%${term}%,compatible_equipments.ilike.%${term}%`
+  const filtered = procedures.filter((p) => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      (p.title || '').toLowerCase().includes(q) ||
+      (p.category || '').toLowerCase().includes(q) ||
+      (p.compatible_equipments || '').toLowerCase().includes(q) ||
+      (p.manufacturers?.name || '').toLowerCase().includes(q)
     );
-  }
-
-  const { data: procedures } = await query;
+  });
 
   return (
-    <AppShell userName={profile.full_name} role={role}>
-      <div className="space-y-6">
-        <div className="bg-[#091E3A] text-white rounded-2xl p-6 shadow-md">
-          <div className="flex items-center gap-2 text-sky-300 text-xs font-bold uppercase tracking-wider mb-1">
-            <Wrench className="w-4 h-4" /> Guias Práticos de Campo
-          </div>
-          <h1 className="text-2xl font-bold">Procedimentos Técnicos HVAC</h1>
-          <p className="text-xs text-sky-100/80 mt-1">
-            Sequências padronizadas de desmontagem, vácuo, testes elétricos, higienização e comissionamento.
+    <AppShell userName={userName} role={role}>
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Procedimentos Técnicos & Checklists</h1>
+          <p className="text-xs text-slate-500">
+            Roteiros passo a passo para instalação, vácuo, carga de fluido, higienização e testes de placa.
           </p>
-
-          <form method="GET" className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="relative sm:col-span-2">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-              <input
-                type="text"
-                name="q"
-                defaultValue={searchParams.q || ''}
-                placeholder="Ex: desmontagem turbina, vácuo R32, teste compressor, limpeza..."
-                className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-medium"
-              />
-            </div>
-            <div className="flex gap-2">
-              <select
-                name="cat"
-                defaultValue={searchParams.cat || ''}
-                className="flex-1 px-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-medium"
-              >
-                <option value="">Todas categorias</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                className="px-4 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs rounded-xl transition"
-              >
-                Filtrar
-              </button>
-            </div>
-          </form>
         </div>
 
-        {procedures && procedures.length > 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar procedimento (ex: vácuo R-32, retirada de turbina, teste IPM, brasagem)..."
+              className="w-full pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-xl"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-sky-600" /> Carregando procedimentos...
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
+            <Wrench className="w-9 h-9 text-slate-300 mx-auto" />
+            <p className="text-sm font-bold text-slate-700">
+              Nenhum procedimento publicado para este filtro
+            </p>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Solicite um roteiro passo a passo diretamente à IA Técnica enquanto a biblioteca é alimentada.
+            </p>
+            <Link
+              href={`/assistente?q=${encodeURIComponent(
+                `Monte um checklist técnico passo a passo com ferramentas e cuidados de segurança para: ${searchTerm || 'instalação e vácuo de split inverter'}`
+              )}`}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#091E3A] hover:bg-[#102F59] text-white text-xs font-bold"
+            >
+              <Bot className="w-4 h-4 text-sky-400" /> Gerar Roteiro na IA Técnica
+            </Link>
+          </div>
+        ) : (
           <div className="space-y-4">
-            {procedures.map((proc: any) => {
-              const sortedSteps = [...(proc.procedure_steps || [])].sort(
-                (a, b) => a.step_number - b.step_number
-              );
+            {filtered.map((proc) => {
+              const isOpen = expandedId === proc.id;
+              const steps = Array.isArray(proc.procedure_steps)
+                ? [...proc.procedure_steps].sort((a, b) => a.step_number - b.step_number)
+                : [];
 
               return (
-                <article
+                <div
                   key={proc.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4"
+                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                        <span className="px-2.5 py-0.5 rounded-md bg-sky-100 text-sky-900 text-[11px] font-bold">
-                          {proc.category}
-                        </span>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         {proc.manufacturers?.name && (
-                          <span className="text-xs font-bold text-slate-600">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#091E3A] text-white text-[11px] font-bold">
                             {proc.manufacturers.name}
                           </span>
                         )}
-                        <span className="text-[11px] text-slate-500 capitalize">
-                          • Nível: {proc.difficulty}
+                        <span className="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[11px] font-semibold">
+                          {proc.category}
                         </span>
                         {proc.estimated_minutes && (
                           <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                            <Clock className="w-3 h-3" /> ~{proc.estimated_minutes} min
+                            <Clock className="w-3 h-3" /> {proc.estimated_minutes} min
                           </span>
                         )}
                       </div>
-                      <h2 className="text-base font-extrabold text-slate-900">{proc.title}</h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Aplicação: {proc.compatible_equipments}
-                      </p>
+                      <h2 className="text-sm font-bold text-slate-900">{proc.title}</h2>
+                      <p className="text-xs text-slate-600">{proc.description}</p>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(isOpen ? null : proc.id)}
+                      className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                    >
+                      {isOpen ? (
+                        <>
+                          Fechar Passos <ChevronUp className="w-3.5 h-3.5" />
+                        </>
+                      ) : (
+                        <>
+                          Abrir Checklist ({steps.length}) <ChevronDown className="w-3.5 h-3.5" />
+                        </>
+                      )}
+                    </button>
                   </div>
 
-                  <p className="text-xs text-slate-700 leading-relaxed">{proc.description}</p>
+                  {isOpen && (
+                    <div className="pt-3 border-t border-slate-100 space-y-4">
+                      {proc.safety_alerts && (
+                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2 text-xs text-amber-900">
+                          <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          <span>{proc.safety_alerts}</span>
+                        </div>
+                      )}
 
-                  {proc.safety_alerts && (
-                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2 text-xs text-amber-950">
-                      <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold">Alerta de Segurança: </span>
-                        {proc.safety_alerts}
+                      {Array.isArray(proc.required_tools) && proc.required_tools.length > 0 && (
+                        <div className="text-xs">
+                          <strong className="text-slate-700">Ferramentas:</strong>{' '}
+                          <span className="text-slate-600">{proc.required_tools.join(', ')}</span>
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        {steps.map((st: any) => {
+                          const key = `${proc.id}-${st.id}`;
+                          const done = !!checkedSteps[key];
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() => toggleStep(key)}
+                              className={`w-full text-left p-3 rounded-xl border flex items-start gap-3 transition ${
+                                done
+                                  ? 'bg-emerald-50/70 border-emerald-300 text-slate-500'
+                                  : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-sky-300'
+                              }`}
+                            >
+                              {done ? (
+                                <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                              ) : (
+                                <Square className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                              )}
+                              <div className="text-xs space-y-1">
+                                <p className={`font-bold ${done ? 'line-through' : ''}`}>
+                                  {st.step_number}. {st.title}
+                                </p>
+                                <p className="whitespace-pre-line leading-relaxed">{st.instruction}</p>
+                              </div>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
-
-                  {proc.required_tools && proc.required_tools.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="font-bold text-slate-700 inline-flex items-center gap-1 mr-1">
-                        <Hammer className="w-3.5 h-3.5 text-sky-600" /> Ferramentas:
-                      </span>
-                      {proc.required_tools.map((tool: string, idx: number) => (
-                        <span
-                          key={idx}
-                          className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200"
-                        >
-                          {tool}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {sortedSteps.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Sequência de Execução
-                      </h3>
-                      <ol className="space-y-2">
-                        {sortedSteps.map((step: any) => (
-                          <li
-                            key={step.step_number}
-                            className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs space-y-1"
-                          >
-                            <p className="font-bold text-slate-900">
-                              {step.step_number}. {step.title}
-                            </p>
-                            <p className="text-slate-700 whitespace-pre-line">{step.instruction}</p>
-                            {step.warning_note && (
-                              <p className="text-[11px] font-semibold text-amber-800 pt-1">
-                                Atenção: {step.warning_note}
-                              </p>
-                            )}
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
-                  )}
-
-                  {proc.final_tests && (
-                    <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-950 flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold">Verificação Final: </span>
-                        {proc.final_tests}
-                      </div>
-                    </div>
-                  )}
-
-                  <p className="text-[10px] text-slate-400">
-                    Referência: {proc.technical_references}
-                  </p>
-                </article>
+                </div>
               );
             })}
-          </div>
-        ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
-            <p className="text-xs text-slate-600">
-              Nenhum procedimento cadastrado para este filtro ainda. Você pode pedir o passo a passo detalhado direto para a IA Técnica em tempo real.
-            </p>
-            <Link
-              href="/assistente"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#091E3A] hover:bg-[#102F59] text-white text-xs font-bold transition"
-            >
-              <Bot className="w-4 h-4 text-sky-400" /> Consultar Passo a Passo na IA Técnica
-            </Link>
           </div>
         )}
       </div>
