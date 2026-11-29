@@ -33,6 +33,7 @@ function AssistenteContent() {
   const [role, setRole] = useState<'admin' | 'technician'>('technician');
   const [manufacturers, setManufacturers] = useState<{ id: string; name: string }[]>([]);
   const [selectedMfg, setSelectedMfg] = useState(initialMfg);
+  const [modelHint, setModelHint] = useState('');
 
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState(initialQ);
@@ -66,6 +67,11 @@ function AssistenteContent() {
     if (!input.trim() || sending) return;
 
     const questionText = input.trim();
+    const historyToSend = messages.slice(-8).map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
     setInput('');
     setErrorMsg(null);
     setSending(true);
@@ -82,6 +88,8 @@ function AssistenteContent() {
         body: JSON.stringify({
           prompt: questionText,
           manufacturerId: selectedMfg || null,
+          modelHint: modelHint.trim() || null,
+          history: historyToSend,
         }),
       });
 
@@ -116,7 +124,7 @@ function AssistenteContent() {
   return (
     <AppShell userName={userName} role={role}>
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col min-h-[75vh]">
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 rounded-t-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 rounded-t-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
               <Bot className="w-5 h-5" />
@@ -126,12 +134,12 @@ function AssistenteContent() {
                 IA Técnica W.A. — Diagnóstico em Campo
               </h1>
               <p className="text-[11px] text-slate-500">
-                Consulta manuais técnicos, códigos de erro e procedimentos HVAC.
+                Confirma o modelo antes de passar especificações críticas.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={selectedMfg}
               onChange={(e) => setSelectedMfg(e.target.value)}
@@ -144,6 +152,14 @@ function AssistenteContent() {
                 </option>
               ))}
             </select>
+
+            <input
+              type="text"
+              value={modelHint}
+              onChange={(e) => setModelHint(e.target.value)}
+              placeholder="Modelo exato (ex: S4-Q09WA51A)"
+              className="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white w-48 sm:w-52"
+            />
 
             <button
               type="button"
@@ -171,7 +187,7 @@ function AssistenteContent() {
               <Bot className="w-10 h-10 text-sky-600 mx-auto" />
               <h2 className="text-sm font-bold text-slate-800">Como posso apoiar o atendimento hoje?</h2>
               <p className="text-xs text-slate-500">
-                Pergunte sobre códigos de erro (ex.: CH05, E6), retirada de turbina, testes de sensores NTC, vácuo ou carga de R-32 / R-410A.
+                Selecione o fabricante ou informe o código da etiqueta acima. Se faltar algum dado da máquina, a IA vai confirmar com você antes de responder.
               </p>
             </div>
           )}
