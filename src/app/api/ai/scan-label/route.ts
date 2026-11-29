@@ -36,7 +36,7 @@ Extraia os dados visíveis na etiqueta e responda em português do Brasil de for
 Se algum dado estiver ilegível na foto, informe "Ilegível na foto" sem inventar valores.`;
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -59,9 +59,15 @@ Se algum dado estiver ilegível na foto, informe "Ilegível na foto" sem inventa
     );
 
     const data = await response.json();
+    if (!response.ok) {
+      return NextResponse.json(
+        { error: data?.error?.message || 'Erro ao analisar etiqueta.' },
+        { status: response.status }
+      );
+    }
+
     const analysis =
       data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-      data?.error?.message ||
       'Não foi possível ler a etiqueta nesta imagem.';
 
     return NextResponse.json({ analysis });
