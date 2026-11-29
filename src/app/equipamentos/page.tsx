@@ -1,176 +1,192 @@
-import { redirect } from 'next/navigation';
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { createClient } from '@/lib/supabase/client';
 import { AppShell } from '@/components/layout/AppShell';
-import { AirVent, Search, Cpu, Snowflake, FileText, Bot } from 'lucide-react';
+import {
+  AirVent,
+  Search,
+  BookOpen,
+  Bot,
+  Loader2,
+  Zap,
+  Droplets,
+} from 'lucide-react';
 
-export default async function EquipamentosPage({
-  searchParams,
-}: {
-  searchParams: { marca?: string; q?: string; tech?: string };
-}) {
-  const ctx = await getAuthenticatedUserContext();
-  if (!ctx) redirect('/login');
+export default function EquipamentosPage() {
+  const [userName, setUserName] = useState('Técnico');
+  const [role, setRole] = useState<'admin' | 'technician'>('technician');
+  const [manufacturers, setManufacturers] = useState<{ id: string; name: string; slug: string }[]>([]);
+  const [models, setModels] = useState<any[]>([]);
+  const [selectedMfg, setSelectedMfg] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [loading, setLoading] = useState(true);
 
-  const { profile, role, supabase } = ctx;
+  useEffect(() => {
+    async function loadEquipments() {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-  const { data: manufacturers } = await supabase
-    .from('manufacturers')
-    .select('id, name, slug')
-    .eq('active', true)
-    .order('name');
+      if (user) {
+        const [{ data: prof }, { data: r }] = await Promise.all([
+          supabase.from('profiles').select('full_name').eq('id', user.id).single(),
+          supabase.from('user_roles').select('role').eq('user_id', user.id).single(),
+        ]);
+        if (prof?.full_name) setUserName(prof.full_name);
+        if (r?.role === 'admin' || r?.role === 'technician') setRole(r.role);
+      }
 
-  let query = supabase
-    .from('equipment_models')
-    .select(
-      'id, model_code, line_name, capacity_btu, technology, refrigerant_type, voltage, category, manufacturers(name, slug), equipment_types(name)'
-    )
-    .eq('active', true)
-    .order('model_code', { ascending: true });
+      const [{ data: mfgs }, { data: mdls }] = await Promise.all([
+        supabase.from('manufacturers').select('id, name, slug').eq('active', true).order('name'),
+        supabase
+          .from('equipment_models')
+          .select('*, manufacturers(name, slug), equipment_types(name)')
+          .eq('active', true)
+          .order('model_code', { ascending: true }),
+      ]);
 
-  if (searchParams.marca) {
-    const selectedMfg = (manufacturers || []).find((m) => m.slug === searchParams.marca);
-    if (selectedMfg) {
-      query = query.eq('manufacturer_id', selectedMfg.id);
+      setManufacturers(mfgs || []);
+      setModels(mdls || []);
+      setLoading(false);
     }
-  }
+    loadEquipments();
+  }, []);
 
-  if (searchParams.tech) {
-    query = query.eq('technology', searchParams.tech);
-  }
-
-  if (searchParams.q) {
-    const term = searchParams.q.trim();
-    query = query.or(`model_code.ilike.%${term}%,line_name.ilike.%${term}%`);
-  }
-
-  const { data: models } = await query;
+  const filtered = models.filter((m) => {
+    if (selectedMfg && m.manufacturer_id !== selectedMfg) return false;
+    if (searchTerm.trim()) {
+      const q = searchTerm.toLowerCase();
+      const matchCode = (m.model_code || '').toLowerCase().includes(q);
+      const matchLine = (m.line_name || '').toLowerCase().includes(q);
+      const matchIndoor = (m.indoor_unit_code || '').toLowerCase().includes(q);
+      const matchOutdoor = (m.outdoor_unit_code || '').toLowerCase().includes(q);
+      if (!matchCode && !matchLine && !matchIndoor && !matchOutdoor) return false;
+    }
+    return true;
+  });
 
   return (
-    <AppShell userName={profile.full_name} role={role}>
-      <div className="space-y-6">
-        <div className="bg-[#091E3A] text-white rounded-2xl p-6 shadow-md">
-          <div className="flex items-center gap-2 text-sky-300 text-xs font-bold uppercase tracking-wider mb-1">
-            <AirVent className="w-4 h-4" /> Biblioteca de Modelos
-          </div>
-          <h1 className="text-2xl font-bold">Catálogo de Equipamentos</h1>
-          <p className="text-xs text-sky-100/80 mt-1">
-            Consulte especificações técnicas, capacidade em BTUs, tecnologia e fluido refrigerante por modelo.
+    <AppShell userName={userName} role={role}>
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Biblioteca Técnica de Equipamentos</h1>
+          <p className="text-xs text-slate-500">
+            Consulte especificações de modelos split, inverter, piso-teto, cassete, fluido refrigerante e tensão.
           </p>
+        </div>
 
-          <form method="GET" className="mt-4 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-            <div className="relative sm:col-span-2">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-              <input
-                type="text"
-                name="q"
-                defaultValue={searchParams.q || ''}
-                placeholder="Buscar código do modelo (ex: S4-Q12JA31A)..."
-                className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-medium"
-              />
-            </div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Fabricante</label>
             <select
-              name="marca"
-              defaultValue={searchParams.marca || ''}
-              className="px-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-medium"
+              value={selectedMfg}
+              onChange={(e) => setSelectedMfg(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"
             >
               <option value="">Todas as marcas</option>
-              {(manufacturers || []).map((m) => (
-                <option key={m.id} value={m.slug}>
+              {manufacturers.map((m) => (
+                <option key={m.id} value={m.id}>
                   {m.name}
                 </option>
               ))}
             </select>
-            <div className="flex gap-2">
-              <select
-                name="tech"
-                defaultValue={searchParams.tech || ''}
-                className="flex-1 px-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-medium"
-              >
-                <option value="">Tecnologia</option>
-                <option value="Inverter">Inverter</option>
-                <option value="Convencional On/Off">On/Off</option>
-                <option value="VRF/VRV">VRF/VRV</option>
-                <option value="Chiller">Chiller</option>
-              </select>
-              <button
-                type="submit"
-                className="px-4 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs rounded-xl transition"
-              >
-                Filtrar
-              </button>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+              Buscar modelo ou linha
+            </label>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Ex: S4-Q12JA31A, WindFree, Xtreme Save, 18000..."
+                className="w-full pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-xl"
+              />
             </div>
-          </form>
+          </div>
         </div>
 
-        {models && models.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {models.map((item: any) => (
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-sky-600" /> Carregando modelos...
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
+            <AirVent className="w-10 h-10 text-slate-300 mx-auto" />
+            <p className="text-sm font-bold text-slate-700">Nenhum modelo cadastrado para este filtro</p>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Você pode consultar os manuais em PDF diretamente ou cadastrar modelos no Painel Admin.
+            </p>
+            <Link
+              href="/manuais"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#091E3A] text-white text-xs font-bold"
+            >
+              <BookOpen className="w-4 h-4 text-sky-400" /> Ir para Manuais Técnicos
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filtered.map((m) => (
               <div
-                key={item.id}
-                className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-4"
+                key={m.id}
+                className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-sky-700 uppercase">
-                      {item.manufacturers?.name}
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#091E3A] text-white text-[11px] font-bold">
+                      {m.manufacturers?.name}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
-                      {item.equipment_types?.name}
+                    <span className="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[11px] font-semibold">
+                      {m.equipment_types?.name || m.technology}
                     </span>
                   </div>
 
-                  <h2 className="text-base font-extrabold text-slate-900">{item.model_code}</h2>
-                  {item.line_name && (
-                    <p className="text-xs text-slate-500">Linha: {item.line_name}</p>
-                  )}
+                  <h2 className="text-sm font-bold text-slate-900">{m.model_code}</h2>
+                  {m.line_name && <p className="text-xs text-slate-500">{m.line_name}</p>}
 
-                  <div className="grid grid-cols-2 gap-2 pt-2 text-xs">
-                    <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                      <span className="text-[10px] text-slate-400 block">Capacidade</span>
-                      <span className="font-bold text-slate-800">
-                        {item.capacity_btu ? `${item.capacity_btu.toLocaleString('pt-BR')} BTUs` : 'Não inf.'}
+                  <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-slate-600">
+                    {m.capacity_btu && (
+                      <span className="px-2 py-1 rounded-lg bg-slate-100 font-semibold">
+                        {m.capacity_btu.toLocaleString('pt-BR')} BTU/h
                       </span>
-                    </div>
-                    <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                      <span className="text-[10px] text-slate-400 block">Tecnologia</span>
-                      <span className="font-bold text-slate-800 flex items-center gap-1">
-                        <Cpu className="w-3 h-3 text-sky-600" /> {item.technology}
+                    )}
+                    {m.refrigerant_type && (
+                      <span className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-semibold inline-flex items-center gap-1">
+                        <Droplets className="w-3 h-3" /> {m.refrigerant_type}
                       </span>
-                    </div>
-                    <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                      <span className="text-[10px] text-slate-400 block">Fluido / Gás</span>
-                      <span className="font-bold text-slate-800 flex items-center gap-1">
-                        <Snowflake className="w-3 h-3 text-cyan-600" /> {item.refrigerant_type || 'Consultar manual'}
+                    )}
+                    {m.voltage && (
+                      <span className="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 font-semibold inline-flex items-center gap-1">
+                        <Zap className="w-3 h-3" /> {m.voltage}
                       </span>
-                    </div>
-                    <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                      <span className="text-[10px] text-slate-400 block">Tensão</span>
-                      <span className="font-bold text-slate-800">{item.voltage || '220V'}</span>
-                    </div>
+                    )}
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
+                <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
                   <Link
-                    href={`/manuais?marca=${item.manufacturers?.slug || ''}&q=${encodeURIComponent(item.model_code)}`}
-                    className="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                    href={`/manuais${m.manufacturers?.slug ? `?marca=${m.manufacturers.slug}` : ''}`}
+                    className="flex-1 py-2 px-3 rounded-xl bg-[#091E3A] hover:bg-[#102F59] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                   >
-                    <FileText className="w-3.5 h-3.5" /> Manuais
+                    <BookOpen className="w-3.5 h-3.5 text-sky-400" /> Manuais
                   </Link>
                   <Link
-                    href="/assistente"
-                    className="flex-1 py-2 px-3 rounded-xl bg-[#091E3A] hover:bg-[#102F59] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                    href={`/assistente?q=${encodeURIComponent(
+                      `Informações técnicas, pressões e sensores do modelo ${m.manufacturers?.name || ''} ${m.model_code}`
+                    )}&mfg=${m.manufacturer_id}`}
+                    className="flex-1 py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold inline-flex items-center justify-center gap-1.5"
                   >
-                    <Bot className="w-3.5 h-3.5 text-sky-400" /> Perguntar IA
+                    <Bot className="w-3.5 h-3.5 text-sky-600" /> Consultar IA
                   </Link>
                 </div>
               </div>
             ))}
-          </div>
-        ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
-            Nenhum modelo cadastrado para este filtro. Cadastre novos modelos no Painel Admin.
           </div>
         )}
       </div>
