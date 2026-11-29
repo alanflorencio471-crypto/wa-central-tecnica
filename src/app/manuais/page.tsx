@@ -105,7 +105,7 @@ export default async function ManuaisPage({
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* LISTA DE DOCUMENTOS */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2 max-h-[650px] overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2 max-h-[320px] lg:max-h-[650px] overflow-y-auto">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">
               Documentos Disponíveis ({documents?.length || 0})
             </h2>
@@ -182,12 +182,12 @@ export default async function ManuaisPage({
                 <object
                   data={`${signedUrl}#toolbar=1&view=FitH`}
                   type="application/pdf"
-                  className="w-full h-[600px] rounded-xl border border-slate-200 bg-slate-50"
+                  className="w-full h-[450px] sm:h-[600px] rounded-xl border border-slate-200 bg-slate-50"
                 >
                   <iframe
                     src={signedUrl}
                     title={activeDoc.name}
-                    className="w-full h-[600px] rounded-xl border border-slate-200 bg-slate-50"
+                    className="w-full h-[450px] sm:h-[600px] rounded-xl border border-slate-200 bg-slate-50"
                   />
                 </object>
               </>

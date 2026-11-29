@@ -63,7 +63,7 @@ async function uploadToGeminiFilesApi(
       'X-Goog-Upload-Offset': '0',
       'X-Goog-Upload-Command': 'upload, finalize',
     },
-    body: bytes,
+    body: Buffer.from(bytes) as unknown as BodyInit,
   });
 
   const finishData = await finishRes.json();

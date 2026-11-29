@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { getAuthenticatedUserContext, createAdminSupabase } from '@/lib/supabase/server';
 import { AppShell } from '@/components/layout/AppShell';
 import { BatchManualUploader } from '@/components/admin/BatchManualUploader';
+import { PublishedManualsManager } from '@/components/admin/PublishedManualsManager';
 import {
   Upload,
   Users,
@@ -38,9 +39,9 @@ export default async function AdminPage({
     admin.from('equipment_types').select('id, name').order('name'),
     admin
       .from('documents')
-      .select('id, name, document_type, file_name, created_at, manufacturers(name)')
+      .select('id, name, document_type, file_name, storage_path, manufacturer_id, related_models_text, created_at, manufacturers(id, name)')
       .order('created_at', { ascending: false })
-      .limit(30),
+      .limit(500),
     admin.from('profiles').select('*').order('created_at', { ascending: false }),
     admin.from('user_roles').select('user_id, role'),
     admin
@@ -545,6 +546,14 @@ export default async function AdminPage({
           </section>
         </div>
 
+        {/* GESTÃO COMPLETA DE MANUAIS PUBLICADOS */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <PublishedManualsManager
+            initialDocuments={(documents || []) as any}
+            manufacturers={manufacturers}
+          />
+        </section>
+
         {/* LISTAS DE CONTROLE */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -581,44 +590,24 @@ export default async function AdminPage({
             </ul>
           </section>
 
-          <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <div>
-              <h2 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-sky-600" /> Manuais Publicados ({documents?.length || 0})
-              </h2>
-              {documents && documents.length > 0 ? (
-                <ul className="divide-y divide-slate-100 text-xs max-h-48 overflow-y-auto">
-                  {documents.map((d: any) => (
-                    <li key={d.id} className="py-2">
-                      <p className="font-bold text-slate-800">{d.name}</p>
-                      <p className="text-slate-500">{d.manufacturers?.name} • {d.document_type}</p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-xs text-slate-500">Nenhum manual enviado ainda.</p>
-              )}
-            </div>
-
-            <div className="pt-3 border-t border-slate-100">
-              <h3 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
-                <Wrench className="w-4 h-4 text-sky-600" /> Procedimentos Ativos ({procedures?.length || 0})
-              </h3>
-              {procedures && procedures.length > 0 ? (
-                <ul className="divide-y divide-slate-100 text-xs max-h-40 overflow-y-auto">
-                  {procedures.map((pr: any) => (
-                    <li key={pr.id} className="py-1.5 flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-800 truncate">{pr.title}</span>
-                      <span className="text-[11px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full shrink-0">
-                        {pr.manufacturers?.name || 'Geral'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-xs text-slate-500">Nenhum procedimento cadastrado.</p>
-              )}
-            </div>
+          <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <Wrench className="w-4 h-4 text-sky-600" /> Procedimentos Ativos ({procedures?.length || 0})
+            </h3>
+            {procedures && procedures.length > 0 ? (
+              <ul className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                {procedures.map((pr: any) => (
+                  <li key={pr.id} className="py-2 flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-800 truncate">{pr.title}</span>
+                    <span className="text-[11px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full shrink-0">
+                      {pr.manufacturers?.name || 'Geral'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-slate-500">Nenhum procedimento cadastrado.</p>
+            )}
           </section>
         </div>
       </div>

@@ -139,11 +139,11 @@ function AssistenteContent() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
             <select
               value={selectedMfg}
               onChange={(e) => setSelectedMfg(e.target.value)}
-              className="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"
+              className="w-full sm:w-auto px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"
             >
               <option value="">Todos os Fabricantes</option>
               {manufacturers.map((m) => (
@@ -158,7 +158,7 @@ function AssistenteContent() {
               value={modelHint}
               onChange={(e) => setModelHint(e.target.value)}
               placeholder="Modelo exato (ex: S4-Q09WA51A)"
-              className="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white w-48 sm:w-52"
+              className="w-full sm:w-52 px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"
             />
 
             <button
@@ -167,7 +167,7 @@ function AssistenteContent() {
                 setMessages([]);
                 setErrorMsg(null);
               }}
-              className="px-3 py-2 bg-[#091E3A] hover:bg-[#102F59] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1 shrink-0"
+              className="w-full sm:w-auto px-3 py-2 bg-[#091E3A] hover:bg-[#102F59] text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1 shrink-0"
             >
               <Plus className="w-3.5 h-3.5" /> Nova Consulta
             </button>
