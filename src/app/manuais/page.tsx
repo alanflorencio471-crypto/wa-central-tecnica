@@ -22,7 +22,7 @@ export default async function ManuaisPage({
 
   let query = supabase
     .from('documents')
-    .select('id, name, document_type, file_name, storage_path, allow_download, created_at, manufacturers(name, slug)')
+    .select('id, name, document_type, file_name, storage_path, allow_download, created_at, related_models_text, description, manufacturers(name, slug)')
     .eq('is_active', true)
     .order('created_at', { ascending: false });
 
@@ -33,11 +33,74 @@ export default async function ManuaisPage({
     }
   }
 
-  if (searchParams.q) {
-    query = query.ilike('name', `%${searchParams.q.trim()}%`);
-  }
+  const rawQ = (searchParams.q || '').trim();
+  let documents: any[] = [];
 
-  const { data: documents } = await query;
+  if (rawQ) {
+    // Normalizações para capturar códigos complexos (ex: AS-09CR2SYDDK00_ODU -> AS-09CR2SYDDK00 e variações)
+    const baseCode = rawQ.replace(/(_ODU|_IDU)$/i, '').trim();
+    const cleanAlnum = rawQ.replace(/[^a-zA-Z0-9]/g, '');
+
+    // 1. Busca abrangente no cadastro de documentos (título, modelos relacionados, nome do arquivo e descrição)
+    const orFilters = [
+      `name.ilike.%${rawQ}%`,
+      `related_models_text.ilike.%${rawQ}%`,
+      `file_name.ilike.%${rawQ}%`,
+      `description.ilike.%${rawQ}%`,
+    ];
+    if (baseCode && baseCode !== rawQ) {
+      orFilters.push(`name.ilike.%${baseCode}%`);
+      orFilters.push(`related_models_text.ilike.%${baseCode}%`);
+      orFilters.push(`file_name.ilike.%${baseCode}%`);
+    }
+
+    let searchQuery = query.or(orFilters.join(','));
+    const { data: directResults } = await searchQuery;
+
+    if (directResults && directResults.length > 0) {
+      documents = directResults;
+    } else {
+      // 2. Se não achou diretamente, busca em equipment_models para descobrir o fabricante ou linha
+      const { data: eqMatches } = await supabase
+        .from('equipment_models')
+        .select('id, manufacturer_id, line_name, model_code, manufacturers(name, slug)')
+        .or(`model_code.ilike.%${rawQ}%,indoor_unit_code.ilike.%${rawQ}%,outdoor_unit_code.ilike.%${rawQ}%,model_code.ilike.%${baseCode}%`)
+        .limit(5);
+
+      if (eqMatches && eqMatches.length > 0) {
+        const mfgIds = Array.from(new Set(eqMatches.map((e) => e.manufacturer_id).filter(Boolean)));
+        const { data: mfgDocs } = await supabase
+          .from('documents')
+          .select('id, name, document_type, file_name, storage_path, allow_download, created_at, related_models_text, description, manufacturers(name, slug)')
+          .eq('is_active', true)
+          .in('manufacturer_id', mfgIds)
+          .order('created_at', { ascending: false });
+
+        documents = mfgDocs || [];
+      } else {
+        // 3. Busca nas páginas técnicas (manual_pages)
+        const { data: pageMatches } = await supabase
+          .from('manual_pages')
+          .select('document_id')
+          .or(`raw_text.ilike.%${rawQ}%,raw_text.ilike.%${baseCode}%`)
+          .limit(10);
+
+        if (pageMatches && pageMatches.length > 0) {
+          const docIds = Array.from(new Set(pageMatches.map((p) => p.document_id)));
+          const { data: pDocs } = await supabase
+            .from('documents')
+            .select('id, name, document_type, file_name, storage_path, allow_download, created_at, related_models_text, description, manufacturers(name, slug)')
+            .eq('is_active', true)
+            .in('id', docIds);
+
+          documents = pDocs || [];
+        }
+      }
+    }
+  } else {
+    const { data: allDocs } = await query;
+    documents = allDocs || [];
+  }
 
   const activeDoc =
     (documents || []).find((d) => d.id === searchParams.doc) || (documents && documents[0]) || null;

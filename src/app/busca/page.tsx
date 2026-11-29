@@ -34,7 +34,7 @@ export default async function BuscaPage({
         .from('documents')
         .select('id, name, document_type, manufacturers(name)')
         .eq('is_active', true)
-        .ilike('name', `%${term}%`)
+        .or(`name.ilike.%${term}%,related_models_text.ilike.%${term}%,file_name.ilike.%${term}%,description.ilike.%${term}%`)
         .limit(10),
       supabase
         .from('error_codes')
@@ -45,7 +45,7 @@ export default async function BuscaPage({
         .from('equipment_models')
         .select('id, model_code, capacity_btu, technology, manufacturers(name)')
         .eq('active', true)
-        .or(`model_code.ilike.%${term}%,line_name.ilike.%${term}%`)
+        .or(`model_code.ilike.%${term}%,indoor_unit_code.ilike.%${term}%,outdoor_unit_code.ilike.%${term}%,line_name.ilike.%${term}%`)
         .limit(10),
       supabase
         .from('technical_procedures')

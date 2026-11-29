@@ -186,9 +186,22 @@ REGRAS:
           score += 15;
         }
 
-        // Bônus de tecnologia Inverter
-        if (parsed.technology === 'Inverter' && dNameNorm.includes('inverter')) {
-          score += 15;
+        // Bônus/Penalidade de tecnologia Inverter vs ON-OFF (Convencional)
+        const isOnOff = /on-?off|convencional|fixo/i.test(`${parsed.technology || ''} ${detectedModel}`);
+        if (isOnOff) {
+          if (dNameNorm.includes('onoff') || dNameNorm.includes('convencional') || dNameNorm.includes('frio')) {
+            score += 55;
+          }
+          if (dNameNorm.includes('inverter')) {
+            score -= 45;
+          }
+        } else if (parsed.technology === 'Inverter') {
+          if (dNameNorm.includes('inverter')) {
+            score += 25;
+          }
+          if (dNameNorm.includes('onoff') || dNameNorm.includes('convencional')) {
+            score -= 30;
+          }
         }
 
         // Bônus do tipo do equipamento
@@ -210,6 +223,51 @@ REGRAS:
 
       if (!matchedDoc && candidateDocs && candidateDocs.length > 0) {
         matchedDoc = candidateDocs[0];
+      }
+
+      // Aprendizado dinâmico: registra o modelo escaneado e vincula ao manual
+      if (detectedModel && matchedMfg) {
+        try {
+          const { data: existingModel } = await supabase
+            .from('equipment_models')
+            .select('id')
+            .eq('manufacturer_id', matchedMfg.id)
+            .ilike('model_code', `%${detectedModel}%`)
+            .limit(1);
+
+          if (!existingModel || existingModel.length === 0) {
+            const { data: splitType } = await supabase
+              .from('equipment_types')
+              .select('id')
+              .eq('slug', 'split-hi-wall')
+              .maybeSingle();
+
+            await supabase.from('equipment_models').insert({
+              manufacturer_id: matchedMfg.id,
+              equipment_type_id: splitType?.id || '76936ff1-f4cf-4ddd-85e3-641a27aebf45',
+              line_name: matchedDoc?.name?.split('|')?.[1]?.trim() || parsed.equipment_type || 'Split Hi-Wall',
+              model_code: detectedModel,
+              indoor_unit_code: parsed.indoor_model || null,
+              outdoor_unit_code: parsed.outdoor_model || null,
+              capacity_btu: parseInt(parsed.capacity_btu?.replace(/[^0-9]/g, '') || '9000', 10),
+              technology: parsed.technology === 'Inverter' ? 'Inverter' : 'Outro',
+              refrigerant_type: parsed.refrigerant || 'R-410A',
+              voltage: parsed.voltage || '220V',
+              category: 'Residencial',
+              source_reference: `Etiqueta Digitalizada: ${matchedMfg.name} ${detectedModel}`,
+              active: true,
+            });
+          }
+
+          if (matchedDoc && (!matchedDoc.related_models_text || !matchedDoc.related_models_text.includes(detectedModel))) {
+            const newRelated = matchedDoc.related_models_text
+              ? `${matchedDoc.related_models_text}, ${detectedModel}`
+              : detectedModel;
+            await supabase.from('documents').update({ related_models_text: newRelated }).eq('id', matchedDoc.id);
+          }
+        } catch (saveErr) {
+          console.warn('Erro não-bloqueante ao registrar modelo escaneado:', saveErr);
+        }
       }
     }
 
