@@ -3,6 +3,59 @@ import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 
 export const maxDuration = 60;
 
+const GEMINI_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+];
+
+const STOP_WORDS = new Set([
+  'para', 'qual', 'quais', 'como', 'com', 'sem', 'dos', 'das', 'nos', 'nas',
+  'que', 'uma', 'uns', 'por', 'mais', 'menos', 'sobre', 'entre', 'pelo',
+  'pela', 'esse', 'esta', 'isso', 'correta', 'correto', 'fazer', 'monte',
+  'passo', 'tecnico', 'tecnica', 'checklist', 'ferramentas', 'cuidados',
+]);
+
+async function callGeminiWithFallback(apiKey: string, parts: any[]) {
+  let lastError = 'Serviço de IA temporariamente indisponível.';
+
+  for (const model of GEMINI_MODELS) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }] }),
+          signal: AbortSignal.timeout(22000),
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.ok) {
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          return { ok: true as const, text, model };
+        }
+      }
+
+      lastError = data?.error?.message || `HTTP ${response.status} em ${model}`;
+
+      // Se não for erro temporário de demanda/limite/disponibilidade, ainda tenta próximo modelo
+      if (![404, 429, 500, 502, 503, 504].includes(response.status)) {
+        break;
+      }
+    } catch (e: any) {
+      lastError = e?.name === 'TimeoutError'
+        ? `Tempo excedido em ${model}`
+        : e?.message || `Falha de rede em ${model}`;
+    }
+  }
+
+  return { ok: false as const, error: lastError };
+}
+
 export async function POST(request: Request) {
   try {
     const ctx = await getAuthenticatedUserContext();
@@ -35,7 +88,7 @@ export async function POST(request: Request) {
     let errQuery = ctx.supabase
       .from('error_codes')
       .select('code, title, compatible_line, description, diagnostic_procedure, possible_solutions, manufacturers(name)')
-      .limit(20);
+      .limit(25);
 
     if (manufacturerId) {
       docQuery = docQuery.eq('manufacturer_id', manufacturerId);
@@ -43,10 +96,13 @@ export async function POST(request: Request) {
     }
 
     const keywords = prompt
-      .replace(/[^\w\sÀ-ÿ-]/g, ' ')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s-]/g, ' ')
       .split(/\s+/)
-      .filter((w) => w.length >= 3)
-      .slice(0, 4);
+      .filter((w) => w.length >= 2 && !STOP_WORDS.has(w))
+      .slice(0, 3);
 
     let pagesQuery = ctx.supabase
       .from('manual_pages')
@@ -54,7 +110,8 @@ export async function POST(request: Request) {
       .limit(6);
 
     if (keywords.length > 0) {
-      pagesQuery = pagesQuery.ilike('raw_text', `%${keywords[0]}%`);
+      const orFilter = keywords.map((k) => `raw_text.ilike.%${k}%`).join(',');
+      pagesQuery = pagesQuery.or(orFilter);
     }
 
     const [{ data: docs }, { data: errors }, { data: pages }] = await Promise.all([
@@ -86,35 +143,21 @@ ${(errors || []).map((e: any) => `- [${e.manufacturers?.name} | ${e.compatible_l
 
     const fullPrompt = `Você é o Especialista Técnico Sênior em Climatização HVAC da W.A. Ar-Condicionado.
 Responda em português do Brasil de forma prática, estruturada e segura para um técnico em campo.
-Use prioritariamente os dados e trechos de manuais fornecidos abaixo. Se a carga exata em gramas variar conforme o modelo específico (ex: R-32 vs R-410A ou comprimento da linha), informe a faixa típica de referência, oriente conferir a etiqueta da condensadora e nunca invente valores exatos sem confirmar o código do modelo. Inclua um alerta rápido de segurança elétrica/frigorífica.
+Use prioritariamente os dados e trechos de manuais fornecidos abaixo. Se algum valor específico (como carga exata em gramas de R-32 ou R-410A) depender do código exato da condensadora e metragem da linha, informe a faixa típica de referência, oriente conferir a etiqueta lateral e nunca invente especificação exata de modelo não confirmado. Inclua um alerta rápido de segurança elétrica/frigorífica.
 
 ${contextBlock}
 
 PERGUNTA DO TÉCNICO:
 ${prompt}`;
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: fullPrompt }] }],
-        }),
-      }
-    );
+    const aiResult = await callGeminiWithFallback(apiKey, [{ text: fullPrompt }]);
 
-    const data = await response.json();
-    if (!response.ok) {
+    if (!aiResult.ok) {
       return NextResponse.json(
-        { error: data?.error?.message || 'Erro na API Gemini.' },
-        { status: response.status }
+        { error: `Servidores da IA ocupados no momento (${aiResult.error}). Tente novamente em alguns segundos.` },
+        { status: 503 }
       );
     }
-
-    const answer =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-      'Não foi possível gerar resposta no momento.';
 
     const citations = (pages || []).slice(0, 3).map((p: any) => ({
       document_id: p.document_id,
@@ -122,7 +165,12 @@ ${prompt}`;
       page_number: p.page_number,
     }));
 
-    return NextResponse.json({ answer, reply: answer, citations });
+    return NextResponse.json({
+      answer: aiResult.text,
+      reply: aiResult.text,
+      modelUsed: aiResult.model,
+      citations,
+    });
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message || 'Erro interno ao consultar IA Técnica.' },
