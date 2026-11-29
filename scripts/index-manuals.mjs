@@ -128,11 +128,17 @@ async function deleteGeminiFile(apiKey, fileName) {
   } catch {}
 }
 
+const exhaustedModels = new Set();
+
 async function analyzeWithGemini(apiKey, filePart, promptText) {
   let lastError = 'Falha na API Gemini.';
 
   for (const model of GEMINI_MODELS) {
+    if (exhaustedModels.has(model)) {
+      continue;
+    }
     try {
+      console.log(`Tentando modelo: ${model}...`);
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
         {
@@ -145,7 +151,7 @@ async function analyzeWithGemini(apiKey, filePart, promptText) {
               responseMimeType: 'application/json',
             },
           }),
-          signal: AbortSignal.timeout(60000),
+          signal: AbortSignal.timeout(120000), // 120 segundos para PDFs pesados
         }
       );
 
@@ -156,11 +162,16 @@ async function analyzeWithGemini(apiKey, filePart, promptText) {
         return { ok: true, rawText, model };
       }
 
+      console.warn(`[${model}] Falha: HTTP ${response.status} - ${data?.error?.message || 'Erro desconhecido'}`);
       lastError = data?.error?.message || `HTTP ${response.status} no modelo ${model}`;
+      if (response.status === 429 && data?.error?.message?.includes('Quota exceeded')) {
+        exhaustedModels.add(model);
+      }
       if (![404, 429, 500, 502, 503, 504].includes(response.status)) {
         break;
       }
     } catch (e) {
+      console.warn(`[${model}] Exceção: ${e?.name === 'TimeoutError' ? 'Timeout (120s)' : e?.message}`);
       lastError = e?.name === 'TimeoutError' ? `Timeout em ${model}` : e?.message || lastError;
     }
   }
