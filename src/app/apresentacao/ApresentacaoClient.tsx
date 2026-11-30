@@ -1,70 +1,72 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
 import {
   Play,
   Pause,
   RotateCcw,
   Volume2,
   VolumeX,
+  Music,
   Sparkles,
-  CheckCircle2,
-  Phone,
-  MessageSquare,
-  Bot,
-  Truck,
-  Wrench,
-  Package,
-  Award,
   ChevronRight,
   ChevronLeft,
-  Tv,
 } from 'lucide-react';
 
 interface Scene {
   id: number;
   title: string;
   badge: string;
-  duration: number; // in seconds
+  duration: number;
   voiceText: string;
-  render: () => React.ReactNode;
+  imageSrc?: string;
+  imageAlt?: string;
+  tagline: string;
+  renderCustom?: () => React.ReactNode;
 }
 
 export function ApresentacaoClient() {
   const [currentScene, setCurrentScene] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
+  const [activeVoiceName, setActiveVoiceName] = useState<string>('Voz Natural HD');
   const [progressPercent, setProgressPercent] = useState<number>(0);
+
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const musicIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const scenes: Scene[] = [
     {
       id: 0,
       title: 'W.A. Climatização & Central Técnica',
-      badge: 'A Nova Era da Climatização Corporativa',
-      duration: 18,
+      badge: 'Abertura Institucional • Tecnologia & Padrão Fabricante',
+      duration: 20,
       voiceText:
-        'Bem-vindo à W.A. Climatização. Nós não apenas instalamos e mantemos ar-condicionado. Nós transformamos o atendimento técnico em uma experiência digital, ágil e cem por cento auditável para sua empresa.',
-      render: () => (
+        'Bem-vindo à W.A. Climatização. Nós não apenas instalamos e mantemos ar-condicionado. Nós transformamos o atendimento técnico em uma experiência digital, ágil e 100% auditável para a sua empresa.',
+      tagline: 'Padrão Concessionária Daikin com Gestão em Campo 100% Digital',
+      renderCustom: () => (
         <div className="max-w-2xl mx-auto space-y-4 text-center">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-            <Sparkles className="w-3.5 h-3.5" /> Tecnologia • Rastreabilidade • Padrão Fabricante
+            <Sparkles className="w-3.5 h-3.5" /> Tecnologia • Rastreabilidade • Padrão Fabricante Daikin
           </div>
-          <h1 className="text-3xl md:text-5xl font-black text-white tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-tight">
             A Excelência Técnica que sua Empresa Merece.
           </h1>
-          <p className="text-slate-300 text-sm md:text-base leading-relaxed max-w-xl mx-auto">
-            Esqueça atrasos, ordens de serviço no papel e orçamentos sem transparência. Conheça o ecossistema integrado da W.A. Climatização.
+          <p className="text-slate-300 text-xs sm:text-base leading-relaxed max-w-xl mx-auto">
+            Esqueça atrasos, ordens de serviço no papel e orçamentos sem transparência. Veja a seguir o nosso software em ação no mundo real.
           </p>
-          <div className="pt-2 flex flex-wrap justify-center gap-2.5">
-            <span className="px-3.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs font-medium text-slate-300">
-              🏢 Clínicas & Escritórios
+          <div className="pt-2 flex flex-wrap justify-center gap-2">
+            <span className="px-3 py-1 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300">
+              🏢 Clínicas & Empresas
             </span>
-            <span className="px-3.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs font-medium text-slate-300">
+            <span className="px-3 py-1 rounded-xl bg-slate-900 border border-slate-800 text-xs text-cyan-400">
               ❄️ Padrão Concessionária Daikin
             </span>
-            <span className="px-3.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs font-medium text-slate-300">
-              📱 100% Digital & Auditável
+            <span className="px-3 py-1 rounded-xl bg-slate-900 border border-slate-800 text-xs text-emerald-400">
+              📱 100% Digital & em Tempo Real
             </span>
           </div>
         </div>
@@ -72,310 +74,199 @@ export function ApresentacaoClient() {
     },
     {
       id: 1,
-      title: 'Entrada Ágil: Atendimento Instantâneo via IA',
-      badge: 'Etapa 1 • Captação & Inteligência Comercial',
+      title: 'Site Comercial Oficial: Entrada do Lead do Cliente',
+      badge: 'Tela 1 • Formulário Comercial Real no Site Oficial',
       duration: 20,
+      imageSrc: '/screenshots/1_site_cliente.png',
+      imageAlt: 'Site Oficial da W.A. Climatização',
+      tagline: '📍 Dra. Camila • Clínica Odonto Sorriso (Itaim Bibi)',
       voiceText:
-        'Tudo começa no primeiro contato do cliente. Esqueça orçamentos demorados. Nossa inteligência comercial identifica o cliente, seu endereço e suas máquinas em segundos, gerando um orçamento preciso e sem margem de erro.',
-      render: () => (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl mx-auto text-left w-full">
-          <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-2.5">
-            <div className="flex items-center justify-between text-xs text-slate-400 border-b border-slate-800 pb-2">
-              <span className="font-bold text-white flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-emerald-400" /> WhatsApp Oficial da W.A.
-              </span>
-              <span className="text-emerald-400 font-mono text-[11px]">10:14 • Ao Vivo</span>
-            </div>
-            <div className="bg-slate-900 p-3 rounded-xl text-xs text-slate-200 border border-slate-800">
-              <strong className="text-cyan-400 block mb-1">Dra. Camila (Clínica Odonto):</strong>
-              "Olá, W.A.! Preciso instalar 1 Split Daikin 12.000 BTUs no consultório 2 no Itaim Bibi e higienizar outro aparelho da recepção."
-            </div>
-            <div className="bg-cyan-950/60 p-3 rounded-xl text-xs text-cyan-200 border border-cyan-800/50">
-              <strong className="text-cyan-300 block mb-1 flex items-center gap-1">
-                <Bot className="w-3 h-3" /> Central IA da W.A.:
-              </strong>
-              "Olá, Dra. Camila! Endereço e máquinas catalogados. Proposta oficial estruturada em 10 segundos!"
-            </div>
-          </div>
-
-          <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 flex flex-col justify-between">
-            <div>
-              <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block mb-2">
-                ⚡ Metadados Extraídos com Precisão
-              </span>
-              <ul className="text-xs space-y-2 text-slate-300">
-                <li className="flex items-center justify-between bg-slate-900 p-2 rounded-lg">
-                  <span className="text-slate-400">Cliente:</span>{' '}
-                  <strong className="text-white">Dra. Camila • Clínica Odonto</strong>
-                </li>
-                <li className="flex items-center justify-between bg-slate-900 p-2 rounded-lg">
-                  <span className="text-slate-400">Local:</span>{' '}
-                  <strong className="text-white">Rua Joaquim Floriano, 450</strong>
-                </li>
-                <li className="flex items-center justify-between bg-slate-900 p-2 rounded-lg">
-                  <span className="text-slate-400">Demanda:</span>{' '}
-                  <strong className="text-cyan-400">Instalação 12k + Higienização</strong>
-                </li>
-              </ul>
-            </div>
-            <div className="mt-3 text-center text-[11px] text-emerald-400 font-semibold bg-emerald-500/10 py-1.5 rounded-lg border border-emerald-500/20">
-              ✓ Tempo de resposta comercial: 12 segundos
-            </div>
-          </div>
-        </div>
-      ),
+        'Tudo começa no site oficial da W.A. Climatização. O cliente preenche o formulário informando sua empresa e necessidade. Nossa inteligência comercial captura os dados instantaneamente sem risco de perda de pedidos.',
     },
     {
       id: 2,
-      title: 'Proposta Digital & Pagamento com PIX',
-      badge: 'Etapa 2 • Aprovação sem Papelada',
+      title: 'Central Comercial: Gestão de Orçamentos com IA',
+      badge: 'Tela 2 • Sistema Real de Orçamentos e Precificação',
       duration: 20,
+      imageSrc: '/screenshots/2_orcamento.png',
+      imageAlt: 'Gestão Real de Orçamentos',
+      tagline: '💰 Total: R$ 997,50 com Desconto no PIX (Margem 54% protegida)',
       voiceText:
-        'O cliente recebe uma proposta digital elegante no WhatsApp. Com apenas um clique no próprio celular, ele aprova o orçamento e realiza o pagamento via PIX com desconto. A proposta se converte imediatamente em uma Ordem de Serviço na nossa Central.',
-      render: () => (
-        <div className="max-w-md mx-auto bg-slate-950 rounded-2xl p-5 border border-slate-800 text-left space-y-3 shadow-xl">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span className="text-xs font-bold text-white">Proposta Oficial #ORC-2026-042</span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">
-              5% OFF NO PIX
-            </span>
-          </div>
-          <div className="space-y-1.5 text-xs text-slate-300">
-            <div className="flex justify-between py-1 border-b border-slate-900">
-              <span>Instalação Daikin Inverter 12k</span> <span className="font-mono text-white">R$ 650,00</span>
-            </div>
-            <div className="flex justify-between py-1 border-b border-slate-900">
-              <span>Higienização Química Antibacteriana</span>{' '}
-              <span className="font-mono text-white">R$ 220,00</span>
-            </div>
-            <div className="flex justify-between py-1 border-b border-slate-900">
-              <span>Kit Instalação (3m Cobre + Suporte)</span>{' '}
-              <span className="font-mono text-white">R$ 180,00</span>
-            </div>
-            <div className="flex justify-between pt-2 text-sm font-bold text-emerald-400">
-              <span>Total com Desconto PIX:</span> <span className="font-mono text-base">R$ 997,50</span>
-            </div>
-          </div>
-          <div className="p-3 bg-emerald-900/30 border border-emerald-500/40 rounded-xl text-center space-y-1">
-            <span className="text-xs font-bold text-emerald-300 block">✓ Aprovado com 1 Toque pelo Cliente</span>
-            <span className="text-[10px] text-slate-400">
-              Convertido automaticamente na Ordem de Serviço OS-2026-089
-            </span>
-          </div>
-        </div>
-      ),
+        'Na Central Técnica, o pedido da Dra. Camila já vira o Orçamento oficial número 42. Com tabela de serviços padronizada, materiais da van inclusos e margem de lucro protegida em 54 por cento.',
     },
     {
       id: 3,
-      title: 'Central de Despacho & Frota Conectada',
-      badge: 'Etapa 3 • Logística Inteligente & GPS',
+      title: 'Proposta Comercial Digital com PIX Instantâneo',
+      badge: 'Tela 3 • Visualização Real do Cliente no Smartphone',
       duration: 20,
+      imageSrc: '/screenshots/3_proposta.png',
+      imageAlt: 'Proposta Digital W.A. Climatização',
+      tagline: '✓ Aprovado com 1 Toque pelo Cliente • Chave PIX Dinâmica',
       voiceText:
-        'Nossa Central de Operações localiza o técnico mais próximo. A Van zero dois é despachada com ferramentas calibradas e peças originais. Ao chegar ao local, o check-in é validado por satélite via GPS, garantindo pontualidade britânica.',
-      render: () => (
-        <div className="max-w-2xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
-          <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-3">
-            <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block">
-              Equipe Escalada em Tempo Real
-            </span>
-            <div className="flex items-center gap-3 bg-slate-900 p-3 rounded-xl border border-slate-800">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-white text-sm">
-                CS
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-white">Carlos Silva • Nível III</h4>
-                <p className="text-[10px] text-slate-400">CFT: 104928 • Van 02 (BRA-2026)</p>
-              </div>
-            </div>
-            <div className="space-y-1.5 text-xs text-slate-300">
-              <div className="flex justify-between text-[11px]">
-                <span className="text-slate-400">Distância da Rota:</span>{' '}
-                <strong className="text-white">4.8 km (14 min)</strong>
-              </div>
-              <div className="flex justify-between text-[11px]">
-                <span className="text-slate-400">Destino:</span>{' '}
-                <strong className="text-white">Itaim Bibi (Clínica Odonto)</strong>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
-                  Telemetria & Geofence
-                </span>
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-              </div>
-              <div className="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-2 text-xs">
-                <p className="text-slate-300">🟢 10:30 • Saída do Galpão Central</p>
-                <p className="text-slate-300">🟢 10:44 • Chegada ao endereço</p>
-                <p className="text-emerald-400 font-bold">🟢 10:45 • Check-in GPS Confirmado</p>
-                <p className="text-[10px] text-slate-500 font-mono">Lat: -23.5832, Long: -46.6781 (Precisão: 8m)</p>
-              </div>
-            </div>
-            <span className="text-[10px] text-slate-400 text-center mt-2">
-              Segurança jurídica e comprovação de pontualidade
-            </span>
-          </div>
-        </div>
-      ),
+        'O cliente recebe a proposta digital no próprio celular com a marca oficial da W.A. Climatização. Ele aprova com apenas um clique e copia a chave PIX para garantir o desconto de 5 por cento.',
     },
     {
       id: 4,
-      title: 'Execução Técnica Padrão Concessionária',
-      badge: 'Etapa 4 • Checklist Rigoroso & Assinatura',
+      title: 'Central de Despacho & Ordens de Serviço em Campo',
+      badge: 'Tela 4 • Painel de Controle de Ordens de Serviço e Equipes',
       duration: 20,
+      imageSrc: '/screenshots/4_ordens_servico.png',
+      imageAlt: 'Central de Ordens de Serviço',
+      tagline: '🚐 Técnico: Carlos Silva (Van 02) • OS-2026-089 Em Andamento',
       voiceText:
-        'Em campo, o técnico segue o checklist rigoroso da fabricante Daikin. Medição de vácuo, pressão do gás e fotos de antes e depois. Ao final, o cliente assina digitalmente no vidro do smartphone, sem qualquer papelada.',
-      render: () => (
-        <div className="max-w-2xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-3 text-left">
-          <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-center space-y-1">
-            <span className="text-[10px] text-slate-400 uppercase font-bold">Vácuo Profundo</span>
-            <div className="text-2xl font-bold font-mono text-cyan-400">380 μ</div>
-            <span className="text-[10px] text-emerald-400 font-medium block">Padrão Daikin &lt; 500 μ ✓</span>
-          </div>
-
-          <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-center space-y-1">
-            <span className="text-[10px] text-slate-400 uppercase font-bold">Pressão R410A</span>
-            <div className="text-2xl font-bold font-mono text-emerald-400">125 PSI</div>
-            <span className="text-[10px] text-emerald-400 font-medium block">Balanceamento Exato ✓</span>
-          </div>
-
-          <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-center space-y-1">
-            <span className="text-[10px] text-slate-400 uppercase font-bold">Delta Térmico</span>
-            <div className="text-2xl font-bold font-mono text-sky-400">12°C</div>
-            <span className="text-[10px] text-emerald-400 font-medium block">Rendimento Máximo ✓</span>
-          </div>
-
-          <div className="md:col-span-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <span className="text-emerald-400">📷</span>
-              <span>Registro Fotográfico Antes & Depois gravado na nuvem</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-cyan-400">✍️</span>
-              <span className="font-serif italic text-sm text-cyan-300">Dra. Camila S. (Assinatura Digital)</span>
-            </div>
-          </div>
-        </div>
-      ),
+        'Assim que a proposta é aceita, ela se torna automaticamente a Ordem de Serviço número 89. Nossa Central escala o Técnico Carlos Silva na Van zero dois com peças e ferramentas prontas.',
     },
     {
       id: 5,
-      title: 'Estoque Móvel 100% Auditável',
-      badge: 'Etapa 5 • Baixa Automática sem Furos',
+      title: 'Acompanhamento em Tempo Real para o Cliente',
+      badge: 'Tela 5 • Portal do Cliente com Linha do Tempo e Check-in',
       duration: 20,
+      imageSrc: '/screenshots/5_rastreio.png',
+      imageAlt: 'Portal de Acompanhamento ao Vivo',
+      tagline: '● Atendimento ao Vivo • Check-in GPS validado com precisão',
       voiceText:
-        'A mágica da gestão: assim que o serviço é finalizado, todas as peças e insumos utilizados são debitados automaticamente do estoque da van. Zero desperdício, zero extravios e total transparência financeira.',
-      render: () => (
-        <div className="max-w-2xl mx-auto space-y-3 text-left">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-              <span className="text-slate-400 block text-[10px]">Tubo de Cobre 1/4 + 3/8</span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-xs text-rose-400 line-through">15m</span>
-                <span className="text-lg font-bold text-emerald-400 font-mono">12m</span>
-              </div>
-              <span className="text-[10px] text-slate-500 block mt-0.5">3m debitados na OS-089</span>
-            </div>
-
-            <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-              <span className="text-slate-400 block text-[10px]">Fluido Refrigerante R410A</span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-xs text-rose-400 line-through">4,8 kg</span>
-                <span className="text-lg font-bold text-emerald-400 font-mono">4,2 kg</span>
-              </div>
-              <span className="text-[10px] text-slate-500 block mt-0.5">600g debitados na OS-089</span>
-            </div>
-
-            <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-              <span className="text-slate-400 block text-[10px]">Suporte Reforçado 450mm</span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-xs text-rose-400 line-through">4 pares</span>
-                <span className="text-lg font-bold text-emerald-400 font-mono">3 pares</span>
-              </div>
-              <span className="text-[10px] text-slate-500 block mt-0.5">1 par instalado no local</span>
-            </div>
-          </div>
-
-          <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl text-center text-xs text-slate-300">
-            🔒 O inventário bate centavo por centavo entre o <strong>Galpão Central</strong> e as{' '}
-            <strong>Vans de Atendimento</strong>.
-          </div>
-        </div>
-      ),
+        'Pelo WhatsApp, o cliente recebe um link para acompanhar tudo ao vivo: o deslocamento da van, o check-in por geolocalização e as etapas do serviço até a emissão do laudo técnico.',
     },
     {
       id: 6,
-      title: 'Garantia Digital com QR Code & Fidelização',
-      badge: 'Etapa 6 • Pós-Venda & Confiança Permanente',
+      title: 'Estoque Móvel Auditável: Galpão Central vs. Van',
+      badge: 'Tela 6 • Baixa Automática de Peças e Insumos',
       duration: 20,
+      imageSrc: '/screenshots/6_estoque.png',
+      imageAlt: 'Gestão de Estoque Auditável',
+      tagline: '📦 Saldo Auditado: Galpão (492) / Van do Técnico (96)',
       voiceText:
-        'Para fechar, o cliente recebe seu Certificado de Garantia oficial com QR Code e histórico da máquina na nuvem. W.A. Climatização: a tecnologia que sua empresa merece com a confiança que você exige.',
-      render: () => (
-        <div className="max-w-xl mx-auto space-y-4 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-            🎖️ Certificado de Garantia Oficial de 12 Meses Ativo
-          </div>
-          <div className="bg-slate-950 p-5 rounded-2xl border border-emerald-900/40 flex flex-col sm:flex-row items-center gap-4 text-left shadow-2xl">
-            <div className="w-20 h-20 bg-white rounded-xl p-1.5 flex flex-col items-center justify-center shrink-0">
-              <span className="text-3xl">🏁</span>
-              <span className="text-[8px] font-bold text-slate-900">QR-WA-0089</span>
-            </div>
-            <div className="space-y-1">
-              <h4 className="text-sm font-bold text-white">Etiqueta Inteligente Fixada no Aparelho</h4>
-              <p className="text-xs text-slate-400">
-                Qualquer técnico ou o próprio cliente lê o QR Code e acessa o histórico de manutenções e o laudo
-                ANVISA.
-              </p>
-              <div className="flex items-center gap-1 text-amber-400 text-xs pt-1">
-                ⭐⭐⭐⭐⭐ <span className="text-slate-300 font-bold ml-1">Avaliação do Cliente: 5.0</span>
-              </div>
-            </div>
-          </div>
-          <div className="text-xs text-slate-400">
-            W.A. Climatização • Telefone & WhatsApp Comercial: <strong>(19) 97101-1131</strong> • Indaiatuba & Região
-          </div>
-        </div>
-      ),
+        'A garantia de gestão perfeita: cada metro de tubo de cobre e grama de gás refrigerante utilizado é baixado na hora do estoque da van. Zero desperdício e inventário sempre conciliado com a nota fiscal.',
     },
   ];
 
-  function speakText(text: string) {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  // Trilha Sonora Corporativa via Web Audio API
+  function initAudio() {
+    if (!audioCtxRef.current && typeof window !== 'undefined') {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        audioCtxRef.current = new AudioCtx();
+      }
+    }
+  }
+
+  function playSoftChord(freqs: number[], duration = 3.5) {
+    if (!musicEnabled || !audioCtxRef.current) return;
+    const ctx = audioCtxRef.current;
+    if (ctx.state === 'suspended') ctx.resume();
+
+    const now = ctx.currentTime;
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.04, now);
+    masterGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    masterGain.connect(ctx.destination);
+
+    freqs.forEach((f) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now);
+      osc.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + duration);
+    });
+  }
+
+  function startBackgroundMusic() {
+    initAudio();
+    const chords = [
+      [261.63, 329.63, 392.0, 493.88], // C maj7
+      [220.0, 261.63, 329.63, 392.0], // A min7
+      [174.61, 220.0, 261.63, 329.63], // F maj7
+      [196.0, 246.94, 293.66, 349.23], // G7
+    ];
+    let chordIndex = 0;
+    if (musicIntervalRef.current) clearInterval(musicIntervalRef.current);
+    playSoftChord(chords[0]);
+    musicIntervalRef.current = setInterval(() => {
+      if (!musicEnabled || !isPlaying) return;
+      chordIndex = (chordIndex + 1) % chords.length;
+      playSoftChord(chords[chordIndex]);
+    }, 4000);
+  }
+
+  function stopBackgroundMusic() {
+    if (musicIntervalRef.current) clearInterval(musicIntervalRef.current);
+  }
+
+  // Motor de Voz Natural Humana
+  function getBestNaturalVoice(): SpeechSynthesisVoice | null {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices || voices.length === 0) return null;
+
+    const naturalVoices = voices.filter(
+      (v) =>
+        v.lang.startsWith('pt') &&
+        (v.name.includes('Natural') ||
+          v.name.includes('Online') ||
+          v.name.includes('Neural') ||
+          v.name.includes('Francisca') ||
+          v.name.includes('Antonio') ||
+          v.name.includes('Google'))
+    );
+    if (naturalVoices.length > 0) return naturalVoices[0];
+
+    const ptBr = voices.filter((v) => v.lang === 'pt-BR');
+    if (ptBr.length > 0) return ptBr[0];
+
+    const anyPt = voices.filter((v) => v.lang.startsWith('pt'));
+    if (anyPt.length > 0) return anyPt[0];
+
+    return voices[0];
+  }
+
+  function speakHumanVoice(text: string) {
+    if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
+
     const utterance = new SpeechSynthesisUtterance(text);
+    const chosen = getBestNaturalVoice();
+    if (chosen) {
+      utterance.voice = chosen;
+      setActiveVoiceName(chosen.name.replace('Microsoft ', '').replace('Online (Natural) - Portuguese (Brazil)', 'Natural HD'));
+    }
+
     utterance.lang = 'pt-BR';
-    utterance.rate = 1.05;
+    utterance.rate = 0.94; // Cadência humana pausada e firme
     utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+
     window.speechSynthesis.speak(utterance);
   }
 
   useEffect(() => {
     setProgressPercent((currentScene / (scenes.length - 1)) * 100);
     if (voiceEnabled && isPlaying) {
-      speakText(scenes[currentScene].voiceText);
+      speakHumanVoice(scenes[currentScene].voiceText);
     }
   }, [currentScene, voiceEnabled, isPlaying]);
 
   useEffect(() => {
     if (isPlaying) {
+      startBackgroundMusic();
       timerRef.current = setTimeout(() => {
         if (currentScene < scenes.length - 1) {
           setCurrentScene((prev) => prev + 1);
         } else {
           setIsPlaying(false);
+          stopBackgroundMusic();
         }
       }, scenes[currentScene].duration * 1000);
     } else {
       if (timerRef.current) clearTimeout(timerRef.current);
+      stopBackgroundMusic();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
     }
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
+      stopBackgroundMusic();
     };
   }, [isPlaying, currentScene]);
 
@@ -400,60 +291,97 @@ export function ApresentacaoClient() {
     setIsPlaying(true);
   }
 
+  const s = scenes[currentScene];
+
   return (
     <div className="max-w-5xl mx-auto space-y-4 pb-12">
-      {/* Moldura de Vídeo Cinematográfico (16:9) */}
-      <div className="relative bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden aspect-[16/9] flex flex-col justify-between">
+      {/* Moldura de Vídeo Cinematográfica 16:9 */}
+      <div className="relative bg-slate-950 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden aspect-[16/9] flex flex-col justify-between">
+        
         {/* Topbar do Vídeo */}
-        <div className="relative z-20 flex items-center justify-between p-4 md:p-6 bg-gradient-to-b from-slate-950/90 to-transparent">
-          <div className="flex items-center gap-3">
+        <div className="relative z-20 flex items-center justify-between p-3 sm:p-5 bg-gradient-to-b from-slate-950/95 via-slate-950/70 to-transparent">
+          <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white font-bold shadow-lg shadow-cyan-500/20">
               ❄️
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-extrabold text-sm md:text-base tracking-wider uppercase text-white">
+                <span className="font-black text-xs sm:text-sm tracking-wider uppercase text-white">
                   W.A. Climatização
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                  VÍDEO INSTITUCIONAL
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                  TELAS REAIS DO SISTEMA
                 </span>
               </div>
-              <span className="text-[11px] text-slate-400 block font-mono">
-                {scenes[currentScene].badge}
+              <span className="text-[10px] text-slate-400 block font-mono">
+                Cena {currentScene + 1} de {scenes.length} • {s.badge}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
+              onClick={() => setMusicEnabled(!musicEnabled)}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
+            >
+              <Music className={`w-3.5 h-3.5 ${musicEnabled ? 'text-cyan-400' : 'text-slate-500'}`} />
+              <span className="hidden sm:inline">{musicEnabled ? 'Trilha Sonora' : 'Sem Trilha'}</span>
+            </button>
+
+            <button
               onClick={() => setVoiceEnabled(!voiceEnabled)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition backdrop-blur-sm"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 transition"
             >
               {voiceEnabled ? (
                 <>
-                  <Volume2 className="w-4 h-4 text-cyan-400" /> Narração: Ligada
+                  <Volume2 className="w-3.5 h-3.5" /> Voz: Natural HD
                 </>
               ) : (
                 <>
-                  <VolumeX className="w-4 h-4 text-slate-400" /> Narração: Muda
+                  <VolumeX className="w-3.5 h-3.5 text-slate-400" /> Voz: Muda
                 </>
               )}
             </button>
-            <span className="px-3 py-1.5 rounded-xl text-xs font-mono bg-slate-950/70 border border-slate-800 text-slate-300">
+
+            <span className="px-2.5 py-1 rounded-xl text-[11px] font-mono bg-slate-900 border border-slate-800 text-slate-300">
               0{Math.floor((currentScene * 20) / 60)}:{(currentScene * 20) % 60 < 10 ? '0' : ''}
               {(currentScene * 20) % 60} / 02:20
             </span>
           </div>
         </div>
 
-        {/* Palco da Cena */}
-        <div className="relative z-10 flex-1 flex items-center justify-center p-6 md:p-8">
-          {scenes[currentScene].render()}
+        {/* Palco da Cena Real */}
+        <div className="relative z-10 flex-1 flex items-center justify-center p-3 sm:p-6 overflow-hidden">
+          {s.renderCustom ? (
+            s.renderCustom()
+          ) : (
+            <div className="w-full max-w-3xl mx-auto">
+              <div className="rounded-2xl border border-slate-700/80 shadow-2xl overflow-hidden bg-slate-950">
+                <div className="bg-slate-900 px-3 py-1.5 flex items-center gap-1.5 border-b border-slate-800">
+                  <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  <span className="text-[10px] text-slate-400 ml-2 font-mono">{s.title}</span>
+                </div>
+                <div className="relative overflow-hidden max-h-[290px] sm:max-h-[350px]">
+                  {s.imageSrc && (
+                    <img
+                      src={s.imageSrc}
+                      alt={s.imageAlt || s.title}
+                      className="w-full h-auto object-cover transform hover:scale-105 transition duration-700"
+                    />
+                  )}
+                  <div className="absolute bottom-2 left-2 bg-slate-950/90 backdrop-blur-md px-3 py-1.5 rounded-lg border border-cyan-500/40 text-[11px] text-cyan-300 font-semibold shadow-lg">
+                    {s.tagline}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Controles do Player */}
-        <div className="relative z-20 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent p-4 md:p-6 space-y-3">
+        <div className="relative z-20 bg-gradient-to-t from-slate-950 via-slate-950/95 to-transparent p-3 sm:p-5 space-y-2.5">
           {/* Barra de Progresso */}
           <div className="relative w-full h-2 bg-slate-800 rounded-full overflow-hidden">
             <div
@@ -463,7 +391,7 @@ export function ApresentacaoClient() {
           </div>
 
           <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <button
                 onClick={togglePlay}
                 className="w-10 h-10 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center font-bold transition shadow-lg shadow-cyan-500/30 transform hover:scale-105"
@@ -473,39 +401,39 @@ export function ApresentacaoClient() {
               <button
                 onClick={handlePrev}
                 disabled={currentScene === 0}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-40 transition text-xs font-semibold flex items-center gap-1"
+                className="px-2.5 py-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-40 transition text-[11px] font-semibold flex items-center gap-1"
               >
                 <ChevronLeft className="w-4 h-4" /> Anterior
               </button>
               <button
                 onClick={handleNext}
                 disabled={currentScene === scenes.length - 1}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-40 transition text-xs font-semibold flex items-center gap-1"
+                className="px-2.5 py-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-40 transition text-[11px] font-semibold flex items-center gap-1"
               >
                 Próxima <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
             {/* Capítulos */}
-            <div className="hidden sm:flex items-center gap-1.5">
-              {scenes.map((s) => (
+            <div className="hidden md:flex items-center gap-1">
+              {scenes.map((sc) => (
                 <button
-                  key={s.id}
-                  onClick={() => setCurrentScene(s.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
-                    currentScene === s.id
+                  key={sc.id}
+                  onClick={() => setCurrentScene(sc.id)}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-semibold border transition ${
+                    currentScene === sc.id
                       ? 'bg-cyan-500 text-slate-950 border-cyan-400'
                       : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:bg-slate-800'
                   }`}
                 >
-                  {s.id + 1}
+                  {sc.id + 1}
                 </button>
               ))}
             </div>
 
             <button
               onClick={handleRestart}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition text-xs flex items-center gap-1"
+              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition text-[11px] flex items-center gap-1"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Repetir
             </button>
@@ -513,17 +441,22 @@ export function ApresentacaoClient() {
         </div>
       </div>
 
-      {/* Legenda Institucional */}
-      <div className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl flex items-start gap-3 shadow-lg">
+      {/* Caixa de Narração com Indicador de Voz Humana */}
+      <div className="p-3.5 sm:p-4 bg-slate-900/90 border border-slate-800 rounded-2xl flex items-start gap-3 shadow-lg">
         <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
           💬
         </div>
-        <div>
-          <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block mb-0.5">
-            Narração Institucional (Apresentação ao Cliente)
-          </span>
-          <p className="text-sm text-slate-200 leading-relaxed font-sans">
-            {scenes[currentScene].voiceText}
+        <div className="flex-1">
+          <div className="flex items-center justify-between mb-0.5">
+            <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider">
+              Narração Institucional para Apresentação ao Cliente
+            </span>
+            <span className="text-[9px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+              {activeVoiceName}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-sans">
+            {s.voiceText}
           </p>
         </div>
       </div>
