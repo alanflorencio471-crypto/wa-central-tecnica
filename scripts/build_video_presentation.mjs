@@ -234,7 +234,7 @@ function generateHTML(imgPrefix, isBase64 = false) {
                 <span class="dot bg-rose-500"></span>
                 <span class="dot bg-amber-500"></span>
                 <span class="dot bg-emerald-500"></span>
-                <span class="text-[10px] text-slate-400 ml-2 font-mono">http://wa-arcondicionado.com.br — Formulário Oficial</span>
+                <span class="text-[10px] text-slate-400 ml-2 font-mono">https://waarcondicionado.com.br — Formulário Oficial</span>
               </div>
               <div class="relative overflow-hidden max-h-[300px] sm:max-h-[360px]">
                 <img src="\${IMAGES.site}" class="w-full h-auto object-cover ken-burns" alt="Site Oficial do Cliente" />

@@ -18,6 +18,8 @@ import {
   Sparkles,
   Phone,
   FileCheck,
+  Copy,
+  Check,
 } from 'lucide-react';
 
 interface QuoteItem {
@@ -60,6 +62,7 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
   const [refineStatus, setRefineStatus] = useState<string>('Pendente');
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveSuccessMessage, setSaveSuccessMessage] = useState<string | null>(null);
+  const [copied, setCopied] = useState<boolean>(false);
 
   const filtered = quotes.filter((q) => {
     const matchesStatus = statusFilter === 'todos' || q.status === statusFilter;
@@ -289,9 +292,12 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                 const isAprovado = q.status === 'Aprovado';
                 const createdDate = new Date(q.created_at).toLocaleDateString('pt-BR');
                 const cleanPhone = (q.customer_phone || '').replace(/\D/g, '');
+                const proposalLink = q.share_token
+                  ? `https://waarcondicionado.com.br/manual/proposta?token=${q.share_token}`
+                  : `https://waarcondicionado.com.br/manual/proposta?numero=${encodeURIComponent(q.quote_number)}`;
                 const whatsUrl = cleanPhone
                   ? `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(
-                      `Olá, ${q.customer_name}! Tudo bem? Gostaria de falar sobre o orçamento ${q.quote_number} da W.A. Climatização.`
+                      `Olá, ${q.customer_name}! Tudo bem? Segue a proposta oficial ${q.quote_number} da W.A. Climatização: ${proposalLink}`
                     )}`
                   : null;
 
@@ -627,16 +633,44 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                       : `/proposta?numero=${encodeURIComponent(refiningQuote.quote_number)}`
                   }
                   target="_blank"
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                  title="Abrir prévia da proposta nesta aba"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" /> Ver Proposta do Cliente
+                  <ExternalLink className="w-3.5 h-3.5" /> Ver Proposta
                 </Link>
 
-                {/* Botão WhatsApp */}
+                {/* Copiar Link Oficial */}
+                {refiningQuote.share_token && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const link = `https://waarcondicionado.com.br/manual/proposta?token=${refiningQuote.share_token}`;
+                      navigator.clipboard.writeText(link);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                    title="Copiar link oficial da proposta para enviar ao cliente"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">Copiado!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Copiar Link</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {/* Botão WhatsApp com Domínio Oficial Correto */}
                 {refiningQuote.customer_phone && (
                   <a
                     href={`https://wa.me/55${refiningQuote.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(
-                      `Olá, ${refiningQuote.customer_name}! Analisamos sua solicitação técnica e seu orçamento oficial #${refiningQuote.quote_number} está pronto: R$ ${totalPix.toFixed(2)} no PIX. Confira no link: http://wa-arcondicionado.com.br/manual/proposta?token=${refiningQuote.share_token}`
+                      `Olá, ${refiningQuote.customer_name}! Analisamos sua solicitação técnica e seu orçamento oficial #${refiningQuote.quote_number} está pronto: R$ ${totalPix.toFixed(2)} no PIX. Confira no link: https://waarcondicionado.com.br/manual/proposta?token=${refiningQuote.share_token}`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
