@@ -22,10 +22,18 @@ export async function POST(request: Request) {
     const userInput = String(email || username || '').trim().toLowerCase();
     const resolvedEmail = EMAIL_ALIASES[userInput] || userInput;
 
+    const origin = request.headers.get('origin') || '*';
+    const corsHeaders = {
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    };
+
     if (!resolvedEmail || !password) {
       return NextResponse.json(
         { error: 'Informe usuário/e-mail e senha.' },
-        { status: 400 }
+        { status: 400, headers: corsHeaders }
       );
     }
 
@@ -57,7 +65,7 @@ export async function POST(request: Request) {
     if (error || !data.user) {
       return NextResponse.json(
         { error: 'Usuário ou senha incorretos no Supabase.' },
-        { status: 401 }
+        { status: 401, headers: corsHeaders }
       );
     }
 
@@ -85,9 +93,18 @@ export async function POST(request: Request) {
 
     return response;
   } catch (err: any) {
+    const origin = request.headers.get('origin') || '*';
     return NextResponse.json(
       { error: err?.message || 'Erro interno na autenticação.' },
-      { status: 500 }
+      {
+        status: 500,
+        headers: {
+          'Access-Control-Allow-Origin': origin,
+          'Access-Control-Allow-Credentials': 'true',
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        },
+      }
     );
   }
 }
