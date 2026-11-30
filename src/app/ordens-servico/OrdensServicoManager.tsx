@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
@@ -11,19 +11,20 @@ import {
   Wrench, 
   CheckCircle2, 
   MessageSquare, 
-  ExternalLink,
-  Bot,
-  Camera,
-  AlertTriangle,
-  Truck,
-  PlusCircle,
-  X,
-  Upload,
-  Loader2,
-  DollarSign,
-  ChevronRight,
-  FileText,
-  PenTool
+  ExternalLink, 
+  Bot, 
+  Camera, 
+  AlertTriangle, 
+  Truck, 
+  PlusCircle, 
+  X, 
+  Upload, 
+  Loader2, 
+  DollarSign, 
+  ChevronRight, 
+  FileText, 
+  PenTool,
+  Image as ImageIcon
 } from 'lucide-react';
 import { setActiveEquipment } from '@/lib/active-equipment';
 import { SignaturePadModal } from '@/components/SignaturePadModal';
@@ -64,6 +65,9 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [signatureModalWO, setSignatureModalWO] = useState<WorkOrder | null>(null);
+
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   const filtered = orders.filter((o) => {
     const matchesStatus = statusFilter === 'todos' || o.status === statusFilter;
@@ -518,18 +522,77 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                 </div>
               )}
 
-              {/* Upload da Foto */}
+              {/* Upload da Foto com Câmera ou Galeria */}
               <div>
-                <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Foto da Câmera / Galeria
+                <label className="text-xs font-bold text-slate-700 uppercase block mb-1.5">
+                  Anexar Foto da Ocorrência *
                 </label>
+
+                {/* Inputs invisíveis: um para câmera direta e outro para galeria */}
                 <input
                   type="file"
                   accept="image/*"
                   capture="environment"
+                  ref={cameraInputRef}
+                  className="hidden"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100 cursor-pointer"
                 />
+                <input
+                  type="file"
+                  accept="image/*"
+                  ref={galleryInputRef}
+                  className="hidden"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                />
+
+                {!uploadFile ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => cameraInputRef.current?.click()}
+                      className="py-3 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-850 font-bold text-xs border border-sky-200 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 shadow-sm"
+                    >
+                      <Camera className="w-5 h-5 text-sky-600" />
+                      <span>📸 Tirar Foto (Câmera)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => galleryInputRef.current?.click()}
+                      className="py-3 px-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-850 font-bold text-xs border border-emerald-200 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 shadow-sm"
+                    >
+                      <ImageIcon className="w-5 h-5 text-emerald-600" />
+                      <span>🖼️ Escolher da Galeria</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-3 animate-in fade-in duration-200">
+                    <div className="flex items-center gap-2.5 overflow-hidden">
+                      <div className="w-12 h-12 rounded-xl bg-slate-200 overflow-hidden shrink-0 border border-slate-300">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={URL.createObjectURL(uploadFile)}
+                          alt="Preview"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="overflow-hidden">
+                        <span className="text-xs font-bold text-slate-900 truncate block">
+                          {uploadFile.name}
+                        </span>
+                        <span className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> Foto selecionada e pronta
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setUploadFile(null)}
+                      className="text-xs text-rose-600 hover:text-rose-700 font-bold px-2 py-1 rounded-lg hover:bg-rose-50 transition shrink-0"
+                    >
+                      Trocar Foto
+                    </button>
+                  </div>
+                )}
               </div>
 
               <button
