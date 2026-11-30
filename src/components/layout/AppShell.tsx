@@ -15,6 +15,8 @@ import {
   Star,
   Shield,
   LogOut,
+  FileText,
+  ClipboardList,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 
@@ -30,6 +32,8 @@ export function AppShell({ children, userName, role }: AppShellProps) {
 
   const navItems = [
     { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
+    { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
+    { href: '/ordens-servico', label: 'Ordens de Serviço', icon: ClipboardList },
     { href: '/assistente', label: 'IA Técnica', icon: Bot },
     { href: '/scanner', label: 'Ler Etiqueta', icon: Camera },
     { href: '/equipamentos', label: 'Equipamentos', icon: AirVent },

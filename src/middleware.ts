@@ -38,8 +38,13 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isPublicAuthPage =
     pathname === '/login' || pathname === '/recuperar-senha';
+  const isPublicClientPage =
+    pathname === '/proposta' ||
+    pathname.startsWith('/proposta/') ||
+    pathname === '/acompanhar' ||
+    pathname.startsWith('/acompanhar/');
 
-  if (!user && !isPublicAuthPage) {
+  if (!user && !isPublicAuthPage && !isPublicClientPage) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
     return NextResponse.redirect(loginUrl);

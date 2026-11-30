@@ -1,0 +1,533 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { 
+  Search, 
+  MapPin, 
+  AirVent, 
+  Clock, 
+  Wrench, 
+  CheckCircle2, 
+  MessageSquare, 
+  ExternalLink,
+  Bot,
+  Camera,
+  AlertTriangle,
+  Truck,
+  PlusCircle,
+  X,
+  Upload,
+  Loader2,
+  DollarSign,
+  ChevronRight
+} from 'lucide-react';
+import { setActiveEquipment } from '@/lib/active-equipment';
+
+interface WorkOrder {
+  id: string;
+  order_number: string;
+  quote_id?: string;
+  customer_name: string;
+  customer_phone?: string;
+  customer_address?: string;
+  customer_city?: string;
+  equipment_brand?: string;
+  equipment_model?: string;
+  service_type: string;
+  status: string;
+  total_service: number;
+  total_additionals: number;
+  share_token?: string;
+  created_at: string;
+  technician_notes?: string;
+}
+
+export default function OrdensServicoManager({ initialOrders }: { initialOrders: WorkOrder[] }) {
+  const router = useRouter();
+  const [orders, setOrders] = useState<WorkOrder[]>(initialOrders);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('todos');
+  const [activeModalWO, setActiveModalWO] = useState<WorkOrder | null>(null);
+
+  // Estados do formulário de upload / imprevisto
+  const [actionType, setActionType] = useState<'foto_antes' | 'foto_depois' | 'imprevisto_adicional'>('foto_antes');
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventDesc, setEventDesc] = useState('');
+  const [eventAmount, setEventAmount] = useState('0');
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+
+  const filtered = orders.filter((o) => {
+    const matchesStatus = statusFilter === 'todos' || o.status === statusFilter;
+    const term = search.toLowerCase();
+    const matchesSearch =
+      !term ||
+      o.order_number.toLowerCase().includes(term) ||
+      o.customer_name.toLowerCase().includes(term) ||
+      (o.equipment_brand && o.equipment_brand.toLowerCase().includes(term)) ||
+      (o.equipment_model && o.equipment_model.toLowerCase().includes(term));
+
+    return matchesStatus && matchesSearch;
+  });
+
+  function handleCarregarNoApp(order: WorkOrder) {
+    if (order.equipment_model || order.equipment_brand) {
+      setActiveEquipment({
+        brand: order.equipment_brand || '',
+        model_code: order.equipment_model || '',
+        scanned_at: new Date().toISOString(),
+      });
+      alert(`Equipamento ${order.equipment_brand} ${order.equipment_model || ''} ativado na sessão técnica! Você já pode consultar a IA, Manuais ou Scanner.`);
+      router.push('/assistente');
+    }
+  }
+
+  async function handleMudarStatus(workOrderId: string, novoStatus: string) {
+    setStatusUpdating(true);
+    try {
+      const res = await fetch('/manual/api/work-orders/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workOrderId, status: novoStatus }),
+      });
+
+      if (res.ok) {
+        setOrders((prev) =>
+          prev.map((o) => (o.id === workOrderId ? { ...o, status: novoStatus } : o))
+        );
+        if (activeModalWO && activeModalWO.id === workOrderId) {
+          setActiveModalWO((prev) => (prev ? { ...prev, status: novoStatus } : null));
+        }
+      } else {
+        alert('Erro ao atualizar status.');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Erro de conexão ao atualizar status.');
+    } finally {
+      setStatusUpdating(false);
+    }
+  }
+
+  async function handleEnviarEvento(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeModalWO) return;
+
+    if (!eventTitle.trim()) {
+      alert('Por favor, informe o título da ocorrência ou foto.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const formData = new FormData();
+      formData.append('workOrderId', activeModalWO.id);
+      formData.append('eventType', actionType);
+      formData.append('title', eventTitle);
+      formData.append('description', eventDesc);
+      formData.append('additionalAmount', eventAmount);
+      if (uploadFile) {
+        formData.append('file', uploadFile);
+      }
+
+      const res = await fetch('/manual/api/work-orders/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (res.ok) {
+        alert(
+          actionType === 'imprevisto_adicional'
+            ? '⚠️ Notificação de serviço adicional enviada ao cliente com sucesso!'
+            : '📸 Foto anexada e disponibilizada na linha do tempo do cliente!'
+        );
+        // Limpa formulário
+        setEventTitle('');
+        setEventDesc('');
+        setEventAmount('0');
+        setUploadFile(null);
+      } else {
+        const err = await res.json();
+        alert(`Erro ao registrar: ${err.error || 'Falha no envio'}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Erro de conexão ao enviar registro.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  function formatBRL(val: number) {
+    return (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      {/* Busca e Filtros */}
+      <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por cliente, OS ou modelo..."
+            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          {[
+            { id: 'todos', label: 'Todas as OS' },
+            { id: 'pendente', label: 'Pendentes' },
+            { id: 'em_deslocamento', label: 'A Caminho' },
+            { id: 'em_andamento', label: 'Em Andamento' },
+            { id: 'concluida', label: 'Concluídas' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                statusFilter === tab.id
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Lista */}
+      {filtered.length === 0 ? (
+        <div className="p-12 text-center text-slate-400">
+          <p className="text-sm">Nenhuma ordem de serviço encontrada.</p>
+        </div>
+      ) : (
+        <div className="divide-y divide-slate-100">
+          {filtered.map((o) => {
+            const cleanPhone = (o.customer_phone || '').replace(/\D/g, '');
+            const whatsUrl = cleanPhone
+              ? `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(
+                  `Olá, ${o.customer_name}! Sou o técnico da W.A. Climatização responsável pelo seu atendimento (${o.order_number}).`
+                )}`
+              : null;
+
+            const clientTrackingUrl = `/manual/acompanhar?token=${o.share_token}`;
+
+            return (
+              <div key={o.id} className="p-4 sm:p-5 hover:bg-slate-50/70 transition flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1.5 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-slate-900 text-base">{o.order_number}</span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                        o.status === 'concluida'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : o.status === 'em_andamento'
+                          ? 'bg-amber-100 text-amber-800'
+                          : o.status === 'em_deslocamento'
+                          ? 'bg-sky-100 text-sky-800'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {o.status === 'concluida' ? (
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      ) : (
+                        <Clock className="w-3 h-3" />
+                      )}
+                      {o.status.replace('_', ' ')}
+                    </span>
+                    <span className="text-xs text-slate-400">
+                      {new Date(o.created_at).toLocaleDateString('pt-BR')}
+                    </span>
+                  </div>
+
+                  <div className="text-sm">
+                    <span className="font-semibold text-slate-800">{o.customer_name}</span>
+                    <span className="text-xs text-slate-500 ml-2">
+                      <MapPin className="w-3 h-3 inline text-slate-400 mr-0.5" />
+                      {o.customer_city || 'Indaiatuba'} {o.customer_phone ? `• ${o.customer_phone}` : ''}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 pt-1">
+                    <span className="bg-slate-100 px-2.5 py-1 rounded-md font-medium flex items-center gap-1">
+                      <AirVent className="w-3.5 h-3.5 text-sky-600" />
+                      {o.equipment_brand || 'Marca n/i'} {o.equipment_model ? `• ${o.equipment_model}` : ''}
+                    </span>
+                    <span className="font-semibold text-slate-900">
+                      Total: {formatBRL((o.total_service || 0) + (o.total_additionals || 0))}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Ações Técnicas */}
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => setActiveModalWO(o)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B2545] hover:bg-[#102F59] text-white font-bold text-xs transition shadow-sm"
+                  >
+                    <Wrench className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Executar / Fotos</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCarregarNoApp(o)}
+                    className="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs transition border border-sky-200"
+                    title="Carregar modelo no Assistente Técnico"
+                  >
+                    <Bot className="w-4 h-4" />
+                  </button>
+
+                  <Link
+                    href={clientTrackingUrl}
+                    target="_blank"
+                    className="p-2 rounded-xl text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition border border-slate-200"
+                    title="Ver Portal do Cliente ao Vivo"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                  </Link>
+
+                  {whatsUrl && (
+                    <a
+                      href={whatsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition border border-slate-200"
+                      title="Chamar cliente no WhatsApp"
+                    >
+                      <MessageSquare className="w-4 h-4" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* MODAL DE EXECUÇÃO DE CAMPO DO TÉCNICO */}
+      {activeModalWO && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5 my-8">
+            
+            {/* Topo do Modal */}
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div>
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Painel de Execução em Campo
+                </span>
+                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <span>{activeModalWO.order_number}</span>
+                  <span className="text-xs font-semibold text-slate-500">
+                    ({activeModalWO.customer_name})
+                  </span>
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveModalWO(null)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Ações de Deslocamento e Status */}
+            <div className="space-y-2">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                1. Atualizar Status para o Cliente
+              </span>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <button
+                  type="button"
+                  disabled={statusUpdating}
+                  onClick={() => handleMudarStatus(activeModalWO.id, 'em_deslocamento')}
+                  className={`py-2.5 px-3 rounded-xl font-bold flex flex-col items-center justify-center gap-1 border transition ${
+                    activeModalWO.status === 'em_deslocamento'
+                      ? 'bg-sky-600 text-white border-sky-600'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-sky-50'
+                  }`}
+                >
+                  <Truck className="w-4 h-4" />
+                  <span>A Caminho</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={statusUpdating}
+                  onClick={() => handleMudarStatus(activeModalWO.id, 'em_andamento')}
+                  className={`py-2.5 px-3 rounded-xl font-bold flex flex-col items-center justify-center gap-1 border transition ${
+                    activeModalWO.status === 'em_andamento'
+                      ? 'bg-amber-500 text-white border-amber-500'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-amber-50'
+                  }`}
+                >
+                  <Wrench className="w-4 h-4" />
+                  <span>Em Execução</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={statusUpdating}
+                  onClick={() => handleMudarStatus(activeModalWO.id, 'concluida')}
+                  className={`py-2.5 px-3 rounded-xl font-bold flex flex-col items-center justify-center gap-1 border transition ${
+                    activeModalWO.status === 'concluida'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Concluída</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Formulário de Fotos ou Imprevisto */}
+            <form onSubmit={handleEnviarEvento} className="space-y-3 pt-2 border-t border-slate-100">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                2. Anexar Registro ao Atendimento
+              </span>
+
+              {/* Seletor de Tipo */}
+              <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold text-slate-600">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActionType('foto_antes');
+                    setEventTitle('Foto de início / Antes');
+                  }}
+                  className={`py-2 rounded-lg transition ${
+                    actionType === 'foto_antes' ? 'bg-white text-slate-900 shadow-sm' : ''
+                  }`}
+                >
+                  Foto Antes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActionType('foto_depois');
+                    setEventTitle('Foto concluída / Depois');
+                  }}
+                  className={`py-2 rounded-lg transition ${
+                    actionType === 'foto_depois' ? 'bg-white text-slate-900 shadow-sm' : ''
+                  }`}
+                >
+                  Foto Depois
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActionType('imprevisto_adicional');
+                    setEventTitle('Serviço Adicional Não Orçado');
+                  }}
+                  className={`py-2 rounded-lg transition text-amber-800 ${
+                    actionType === 'imprevisto_adicional' ? 'bg-amber-100 text-amber-900 shadow-sm' : ''
+                  }`}
+                >
+                  ⚠️ Imprevisto
+                </button>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-600 block mb-1">
+                  Título do Registro
+                </label>
+                <input
+                  type="text"
+                  value={eventTitle}
+                  onChange={(e) => setEventTitle(e.target.value)}
+                  placeholder="Ex: Troca de capacitor, limpeza da serpentina..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-600 block mb-1">
+                  Descrição Explicativa (Visível ao Cliente)
+                </label>
+                <textarea
+                  value={eventDesc}
+                  onChange={(e) => setEventDesc(e.target.value)}
+                  placeholder="Explique o que foi verificado para dar total segurança ao cliente..."
+                  rows={2}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500 resize-none"
+                />
+              </div>
+
+              {actionType === 'imprevisto_adicional' && (
+                <div className="bg-amber-50 p-3.5 rounded-xl border border-amber-200 space-y-1">
+                  <label className="text-xs font-bold text-amber-900 block">
+                    Valor Adicional Cobrado (R$)
+                  </label>
+                  <input
+                    type="number"
+                    step="10"
+                    min="0"
+                    value={eventAmount}
+                    onChange={(e) => setEventAmount(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-sm font-bold text-amber-900 focus:outline-none"
+                    required
+                  />
+                  <span className="text-[11px] text-amber-800 block">
+                    O cliente receberá este valor para aprovar na tela do celular dele com 1 clique.
+                  </span>
+                </div>
+              )}
+
+              {/* Upload da Foto */}
+              <div>
+                <label className="text-xs font-semibold text-slate-600 block mb-1">
+                  Foto da Câmera / Galeria
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100 cursor-pointer"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-md transition flex items-center justify-center gap-2 cursor-pointer ${
+                  actionType === 'imprevisto_adicional'
+                    ? 'bg-amber-600 hover:bg-amber-500'
+                    : 'bg-sky-600 hover:bg-sky-500'
+                }`}
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Enviando...</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-4 h-4" />
+                    <span>
+                      {actionType === 'imprevisto_adicional'
+                        ? 'Enviar Notificação de Adicional ao Cliente'
+                        : 'Salvar Foto na Linha do Tempo'}
+                    </span>
+                  </>
+                )}
+              </button>
+            </form>
+
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

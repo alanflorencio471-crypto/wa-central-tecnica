@@ -1,0 +1,202 @@
+import { NextResponse } from 'next/server';
+import { createAdminSupabase } from '@/lib/supabase/server';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const token = searchParams.get('token');
+    const quoteNumber = searchParams.get('numero');
+
+    const supabase = createAdminSupabase();
+
+    if (token) {
+      const { data, error } = await supabase
+        .from('quotes')
+        .select('*')
+        .eq('share_token', token)
+        .single();
+
+      if (error || !data) {
+        return NextResponse.json({ error: 'Orçamento não encontrado.' }, { status: 404, headers: CORS_HEADERS });
+      }
+      return NextResponse.json({ quote: data }, { status: 200, headers: CORS_HEADERS });
+    }
+
+    if (quoteNumber) {
+      const { data, error } = await supabase
+        .from('quotes')
+        .select('*')
+        .eq('quote_number', quoteNumber)
+        .single();
+
+      if (error || !data) {
+        return NextResponse.json({ error: 'Orçamento não encontrado.' }, { status: 404, headers: CORS_HEADERS });
+      }
+      return NextResponse.json({ quote: data }, { status: 200, headers: CORS_HEADERS });
+    }
+
+    // Retorna os últimos 50 orçamentos
+    const { data: quotes, error } = await supabase
+      .from('quotes')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500, headers: CORS_HEADERS });
+    }
+
+    return NextResponse.json({ quotes: quotes || [] }, { status: 200, headers: CORS_HEADERS });
+  } catch (err: any) {
+    return NextResponse.json({ error: err?.message || 'Erro ao listar orçamentos.' }, { status: 500, headers: CORS_HEADERS });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const supabase = createAdminSupabase();
+
+    const {
+      numero,
+      cliente,
+      fone,
+      cidade = 'Indaiatuba',
+      status = 'Pendente',
+      servico = 'instalacao',
+      marca,
+      modelo,
+      btus,
+      qtd = 1,
+      metros = 0,
+      total = 0,
+      totalPix = 0,
+      pixPct = 5,
+      operador = 'Alan',
+      itens = [],
+      observacoes = '',
+    } = body;
+
+    if (!numero || !cliente) {
+      return NextResponse.json({ error: 'Campos número e cliente são obrigatórios.' }, { status: 400, headers: CORS_HEADERS });
+    }
+
+    const cleanPhone = (fone || '').replace(/\D/g, '');
+
+    // 1. Cadastra ou atualiza o cliente na base unificada
+    let customerId: string | null = null;
+    if (cleanPhone) {
+      const { data: existingCustomer } = await supabase
+        .from('customers')
+        .select('id')
+        .eq('phone', cleanPhone)
+        .maybeSingle();
+
+      if (existingCustomer) {
+        customerId = existingCustomer.id;
+        await supabase
+          .from('customers')
+          .update({ name: cliente, city: cidade, updated_at: new Date().toISOString() })
+          .eq('id', customerId);
+      } else {
+        const { data: newCustomer } = await supabase
+          .from('customers')
+          .insert({ name: cliente, phone: cleanPhone, city: cidade })
+          .select('id')
+          .single();
+        if (newCustomer) customerId = newCustomer.id;
+      }
+    }
+
+    // 2. Salva ou atualiza o orçamento
+    const { data: existingQuote } = await supabase
+      .from('quotes')
+      .select('id, share_token')
+      .eq('quote_number', numero)
+      .maybeSingle();
+
+    let savedQuote;
+    if (existingQuote) {
+      const { data, error } = await supabase
+        .from('quotes')
+        .update({
+          customer_id: customerId,
+          customer_name: cliente,
+          customer_phone: cleanPhone,
+          customer_city: cidade,
+          status,
+          service_type: servico,
+          equipment_brand: marca || null,
+          equipment_model: modelo || null,
+          equipment_btus: btus ? String(btus) : null,
+          quantity: Number(qtd) || 1,
+          pipe_length_meters: Number(metros) || 0,
+          total: Number(total) || 0,
+          total_pix: Number(totalPix) || 0,
+          pix_discount_pct: Number(pixPct) || 0,
+          operator_name: operador,
+          notes: observacoes,
+          items: Array.isArray(itens) ? itens : [],
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', existingQuote.id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      savedQuote = data;
+    } else {
+      const { data, error } = await supabase
+        .from('quotes')
+        .insert({
+          quote_number: numero,
+          customer_id: customerId,
+          customer_name: cliente,
+          customer_phone: cleanPhone,
+          customer_city: cidade,
+          status,
+          service_type: servico,
+          equipment_brand: marca || null,
+          equipment_model: modelo || null,
+          equipment_btus: btus ? String(btus) : null,
+          quantity: Number(qtd) || 1,
+          pipe_length_meters: Number(metros) || 0,
+          subtotal: Number(total) || 0,
+          total: Number(total) || 0,
+          total_pix: Number(totalPix) || 0,
+          pix_discount_pct: Number(pixPct) || 0,
+          operator_name: operador,
+          notes: observacoes,
+          items: Array.isArray(itens) ? itens : [],
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      savedQuote = data;
+    }
+
+    const shareUrl = `https://waarcondicionado.com.br/manual/proposta?token=${savedQuote.share_token}`;
+
+    return NextResponse.json(
+      {
+        success: true,
+        quote: savedQuote,
+        share_url: shareUrl,
+      },
+      { status: 200, headers: CORS_HEADERS }
+    );
+  } catch (err: any) {
+    return NextResponse.json({ error: err?.message || 'Erro ao salvar orçamento.' }, { status: 500, headers: CORS_HEADERS });
+  }
+}

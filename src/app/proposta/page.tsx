@@ -1,0 +1,308 @@
+import { Metadata } from 'next';
+import Link from 'next/link';
+import { createAdminSupabase } from '@/lib/supabase/server';
+import { 
+  Snowflake, 
+  CheckCircle2, 
+  Clock, 
+  ShieldCheck, 
+  Calendar, 
+  MapPin, 
+  Phone, 
+  MessageSquare,
+  Copy,
+  AirVent,
+  Star,
+  Check,
+  Award,
+  Sparkles
+} from 'lucide-react';
+import PropostaClientActions from './PropostaClientActions';
+
+export const metadata: Metadata = {
+  title: 'Proposta Comercial | W.A. Climatização',
+  description: 'Visualização da proposta técnica e orçamento de climatização da W.A.',
+};
+
+export const dynamic = 'force-dynamic';
+
+function formatBRL(val: number) {
+  return (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export default async function PropostaPage({
+  searchParams,
+}: {
+  searchParams: { token?: string; numero?: string };
+}) {
+  const resolvedParams = await Promise.resolve(searchParams);
+  const token = resolvedParams?.token;
+  const numero = resolvedParams?.numero;
+
+  if (!token && !numero) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <div className="bg-slate-800 text-white p-8 rounded-2xl max-w-md w-full text-center border border-slate-700">
+          <Snowflake className="w-12 h-12 text-sky-400 mx-auto mb-4 animate-pulse" />
+          <h1 className="text-xl font-bold mb-2">Proposta Não Encontrada</h1>
+          <p className="text-slate-400 text-sm mb-6">
+            O link de acesso à proposta é inválido ou expirou. Por favor, solicite um novo link à nossa equipe.
+          </p>
+          <a
+            href="https://wa.me/5519971011131"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white transition text-sm"
+          >
+            <MessageSquare className="w-4 h-4" />
+            Falar com a W.A. no WhatsApp
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  const supabase = createAdminSupabase();
+  let query = supabase.from('quotes').select('*');
+
+  if (token) query = query.eq('share_token', token);
+  else if (numero) query = query.eq('quote_number', numero);
+
+  const { data: quote, error } = await query.maybeSingle();
+
+  if (error || !quote) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <div className="bg-slate-800 text-white p-8 rounded-2xl max-w-md w-full text-center border border-slate-700">
+          <Snowflake className="w-12 h-12 text-sky-400 mx-auto mb-4" />
+          <h1 className="text-xl font-bold mb-2">Orçamento Não Localizado</h1>
+          <p className="text-slate-400 text-sm mb-6">
+            Não encontramos um orçamento ativo correspondente a estes dados.
+          </p>
+          <a
+            href="https://wa.me/5519971011131"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white transition text-sm"
+          >
+            <MessageSquare className="w-4 h-4" />
+            Falar com Suporte W.A.
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  const items = Array.isArray(quote.items) ? quote.items : [];
+  const isAprovado = quote.status === 'Aprovado';
+  const createdDate = new Date(quote.created_at).toLocaleDateString('pt-BR');
+
+  return (
+    <div className="min-h-screen bg-slate-100 py-6 sm:py-10 px-4">
+      <div className="max-w-2xl mx-auto space-y-4">
+
+        {/* Card Principal da Proposta */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80">
+          
+          {/* Cabeçalho da Empresa */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-100">
+            <div className="flex items-center gap-3.5">
+              <div className="w-13 h-13 rounded-2xl bg-[#0B2545] text-white flex items-center justify-center shadow-md shadow-sky-950/20 shrink-0 p-3">
+                <Snowflake className="w-7 h-7 text-sky-400" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-lg font-black text-[#0B2545] tracking-tight">W.A. CLIMATIZAÇÃO</h1>
+                  <span className="bg-sky-50 text-sky-700 text-[10px] font-bold px-2 py-0.5 rounded-full border border-sky-200">
+                    Oficial
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 font-medium mt-0.5">
+                  Atendimento: (19) 97101-1131 • Indaiatuba & Região
+                </p>
+              </div>
+            </div>
+
+            <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center bg-slate-50 sm:bg-transparent p-3 sm:p-0 rounded-xl border sm:border-0 border-slate-100">
+              <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">Proposta</span>
+              <span className="text-base font-black text-sky-700">{quote.quote_number}</span>
+              <span className="text-[11px] text-slate-400">{createdDate}</span>
+            </div>
+          </div>
+
+          {/* Selo de Avaliações / Confiança */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/60 text-xs">
+            <div className="flex items-center gap-1.5 text-amber-900 font-semibold">
+              <div className="flex text-amber-500">
+                <Star className="w-3.5 h-3.5 fill-current" />
+                <Star className="w-3.5 h-3.5 fill-current" />
+                <Star className="w-3.5 h-3.5 fill-current" />
+                <Star className="w-3.5 h-3.5 fill-current" />
+                <Star className="w-3.5 h-3.5 fill-current" />
+              </div>
+              <span>4.9 de avaliação de clientes atendidos</span>
+            </div>
+            <span className="text-slate-500 font-medium text-[11px]">Empresa Especializada em Climatização</span>
+          </div>
+
+          {/* Status Badge */}
+          <div className="mt-5 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-slate-500">Status:</span>
+              <span
+                id="prop-status-pill"
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
+                  isAprovado
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    : quote.status === 'Recusado'
+                    ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                    : 'bg-amber-100 text-amber-800 border border-amber-300'
+                }`}
+              >
+                {isAprovado ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Clock className="w-3.5 h-3.5" />}
+                {quote.status}
+              </span>
+            </div>
+
+            <span className="text-xs text-slate-400">Consultor W.A.: <b>{quote.operator_name || 'Alan'}</b></span>
+          </div>
+
+          {/* Dados do Cliente */}
+          <div className="mt-4 bg-slate-50 rounded-2xl p-4 border border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            <div>
+              <span className="text-xs font-semibold text-slate-400 block">Cliente</span>
+              <span className="font-bold text-slate-800 text-sm">{quote.customer_name}</span>
+            </div>
+            <div>
+              <span className="text-xs font-semibold text-slate-400 block">Cidade / Local</span>
+              <span className="font-medium text-slate-700 flex items-center gap-1 text-sm">
+                <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                {quote.customer_city || 'Indaiatuba'}
+              </span>
+            </div>
+          </div>
+
+          {/* Resumo do Equipamento */}
+          {(quote.equipment_brand || quote.equipment_model || quote.equipment_btus) && (
+            <div className="mt-4 bg-sky-50/70 border border-sky-200/60 rounded-2xl p-4 flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <AirVent className="w-5 h-5" />
+              </div>
+              <div className="text-xs flex-1">
+                <span className="font-bold text-sky-950 block text-sm">Equipamento Especificado</span>
+                <span className="text-slate-600 block mt-0.5 leading-relaxed">
+                  Marca: <b>{quote.equipment_brand || 'Geral'}</b> 
+                  {quote.equipment_model ? ` • Modelo: ${quote.equipment_model}` : ''}
+                  {quote.equipment_btus ? ` • ${quote.equipment_btus} BTUs` : ''}
+                  {quote.quantity > 1 ? ` • (${quote.quantity} máquinas)` : ''}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Itens do Orçamento */}
+          <div className="mt-6">
+            <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
+              1. Descrição dos Serviços & Materiais
+            </h2>
+            <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl overflow-hidden bg-white">
+              {items.length === 0 ? (
+                <div className="p-4 text-sm text-slate-600 flex justify-between">
+                  <span>{quote.service_type === 'instalacao' ? 'Instalação de Ar-Condicionado Padrão W.A.' : 'Serviço Técnico Especializado'}</span>
+                  <span className="font-bold text-slate-900">{formatBRL(quote.total || 0)}</span>
+                </div>
+              ) : (
+                items.map((it: any, idx: number) => (
+                  <div key={idx} className="p-3.5 sm:p-4 text-sm flex items-start justify-between gap-4 hover:bg-slate-50/60 transition">
+                    <div>
+                      <span className="font-semibold text-slate-800 block">{it.desc || it.nome}</span>
+                      {it.qtd && it.qtd > 1 && (
+                        <span className="text-xs text-slate-400 block mt-0.5">Quantidade: {it.qtd}x</span>
+                      )}
+                    </div>
+                    <span className="font-bold text-slate-900 shrink-0">
+                      {formatBRL(it.valorFinal || it.preco || 0)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Checklist de Qualidade W.A. Incluso */}
+          <div className="mt-6 bg-slate-50 border border-slate-200/70 rounded-2xl p-4 sm:p-5">
+            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-sky-600" />
+              Padrão de Execução W.A. Incluso
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Tubulação 100% Cobre puro</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Isolamento térmico blindado</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Vácuo digital aferido (&lt; 500u)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Teste de dreno e estanqueidade</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Suporte e coxins antivibração</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Limpeza do local após o serviço</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Resumo Financeiro */}
+          <div className="mt-6 bg-[#0B2545] text-white rounded-3xl p-6 sm:p-7 shadow-lg shadow-sky-950/15">
+            <div className="flex items-baseline justify-between mb-2">
+              <span className="text-xs font-bold text-sky-300 uppercase tracking-wider">Valor do Serviço</span>
+              <span className="text-2xl sm:text-3xl font-black text-white">{formatBRL(quote.total || 0)}</span>
+            </div>
+
+            {quote.total_pix > 0 && quote.total_pix < quote.total && (
+              <div className="pt-3 border-t border-white/10 flex items-center justify-between text-emerald-400 font-semibold text-sm">
+                <span>À vista no PIX ({quote.pix_discount_pct || 5}% de economia):</span>
+                <span className="text-lg sm:text-xl font-black text-emerald-300">{formatBRL(quote.total_pix)}</span>
+              </div>
+            )}
+
+            <div className="mt-4 pt-3 border-t border-white/10 text-xs text-slate-300 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <Award className="w-4 h-4 text-sky-400 shrink-0" />
+                <span>Garantia de 90 dias em toda a mão de obra especializada.</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-sky-400 shrink-0" />
+                <span>Validade desta proposta: {quote.validity_days || 7} dias corridos.</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Ações do Cliente (Aprovar / WhatsApp / Copiar PIX) */}
+          <PropostaClientActions 
+            quoteId={quote.id}
+            quoteNumber={quote.quote_number}
+            shareToken={quote.share_token}
+            status={quote.status}
+            total={quote.total}
+            totalPix={quote.total_pix || quote.total}
+            customerPhone={quote.customer_phone}
+          />
+        </div>
+
+        {/* Rodapé da Proposta */}
+        <div className="text-center text-xs text-slate-400 space-y-1 py-4">
+          <p>W.A. Climatização • CNPJ: 54.075.847/0001-64 • William Andrade Mata</p>
+          <p>Sede em Indaiatuba - SP • Atendimento em toda a Região Metropolitana de Campinas</p>
+        </div>
+      </div>
+    </div>
+  );
+}
