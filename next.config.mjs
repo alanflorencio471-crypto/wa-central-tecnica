@@ -51,6 +51,12 @@ const nextConfig = {
         destination: '/manual/acompanhar',
         permanent: false,
       },
+      {
+        source: '/simulador',
+        basePath: false,
+        destination: '/manual/simulador',
+        permanent: false,
+      },
     ];
   },
   images: {

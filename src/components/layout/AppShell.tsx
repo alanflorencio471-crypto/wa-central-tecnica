@@ -20,6 +20,7 @@ import {
   Building2,
   ShieldCheck,
   Package,
+  PlayCircle,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
@@ -36,6 +37,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
 
   const navItems = [
     { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
+    { href: '/simulador', label: 'Simulador da Jornada', icon: PlayCircle },
     { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
     { href: '/ordens-servico', label: 'Ordens de Serviço', icon: ClipboardList },
     { href: '/estoque', label: 'Estoque & Insumos', icon: Package },
