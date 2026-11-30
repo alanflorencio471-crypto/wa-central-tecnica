@@ -1,9 +1,18 @@
 import { NextResponse } from 'next/server';
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { InventoryService } from '@/modules/inventory/inventory-service';
 
 export async function POST(request: Request) {
   try {
-    const { workOrderId, status, signature, signedBy, checklist, technicianNotes } = await request.json();
+    const {
+      workOrderId,
+      status,
+      signature,
+      signedBy,
+      checklist,
+      technicianNotes,
+      materialsUsed = [],
+    } = await request.json();
 
     if (!workOrderId || !status) {
       return NextResponse.json({ error: 'workOrderId e status são obrigatórios.' }, { status: 400 });
@@ -72,10 +81,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Se concluiu com assinatura, cria o evento de checkout na linha do tempo
+    // Se concluiu com assinatura, cria o evento de checkout na linha do tempo e dá baixa em estoque
     if (status === 'concluida') {
       const mediaList = signaturePublicUrl ? [signaturePublicUrl] : [];
       await supabase.from('work_order_events').insert({
+        tenant_id: data.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
         work_order_id: workOrderId,
         event_type: 'checkout',
         title: 'Atendimento Concluído com Sucesso',
@@ -85,6 +95,22 @@ export async function POST(request: Request) {
         media_urls: mediaList,
         status: 'aprovado',
       });
+
+      // Baixa automática de materiais utilizados (tubulação, gás, suporte, etc.)
+      if (Array.isArray(materialsUsed) && materialsUsed.length > 0) {
+        try {
+          await InventoryService.deductMaterialsForWorkOrder(
+            supabase,
+            data.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
+            workOrderId,
+            materialsUsed,
+            signedBy || data.technician_name || 'Técnico de Campo',
+            data.technician_id
+          );
+        } catch (stockErr: any) {
+          console.error('Alerta ao dar baixa de estoque na OS:', stockErr.message);
+        }
+      }
     }
 
     return NextResponse.json({ success: true, workOrder: data, signatureUrl: signaturePublicUrl });

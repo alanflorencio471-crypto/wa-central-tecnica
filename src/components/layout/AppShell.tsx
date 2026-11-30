@@ -19,6 +19,7 @@ import {
   ClipboardList,
   Building2,
   ShieldCheck,
+  Package,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
@@ -37,6 +38,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
     { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
     { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
     { href: '/ordens-servico', label: 'Ordens de Serviço', icon: ClipboardList },
+    { href: '/estoque', label: 'Estoque & Insumos', icon: Package },
     { href: '/pmoc', label: 'Contratos PMOC', icon: ShieldCheck },
     { href: '/assistente', label: 'IA Técnica', icon: Bot },
     { href: '/scanner', label: 'Ler Etiqueta', icon: Camera },

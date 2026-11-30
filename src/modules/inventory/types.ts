@@ -3,51 +3,52 @@
 // =============================================================================
 
 export type ItemCategory = 
-  | 'refrigerant'   // Gás refrigerante (R-410A, R-32, etc.) medido em KG/gramas
-  | 'piping'        // Tubulação de cobre (1/4", 3/8", 1/2", etc.) em metros
-  | 'insulation'    // Isolamento térmico / esponjoso em metros
-  | 'cable'         // Cabo PP em metros
-  | 'bracket'       // Suporte de condensadora em pares/unidades
-  | 'electrical'    // Capacitores, disjuntores, contatoras, relés
-  | 'chemical'      // Detergentes bactericidas, desengraxantes
-  | 'tool';         // Ferramentas rastreáveis (bomba vácuo, manômetro)
+  | 'pipe'          // Tubulação de cobre e isolamentos
+  | 'gas'           // Gás refrigerante (R-410A, R-32, R-22)
+  | 'bracket'       // Suporte de condensadora
+  | 'electrical'    // Cabos PP, capacitores, disjuntores
+  | 'chemical'      // Detergentes bactericidas Anvisa, fitas PVC
+  | 'part'          // Peças avulsas de reposição
+  | 'tool';         // Ferramentas rastreáveis
+
+export type StockLocation = 'central' | 'vehicle' | 'client_site' | 'supplier';
 
 export interface InventoryItem {
   id: string;
   tenantId: string;
+  code: string;
   name: string;
-  sku: string;
-  category: ItemCategory;
-  unit: 'un' | 'kg' | 'm' | 'par' | 'litro';
-  
-  // Saldos
-  totalStock: number;
+  category: string;
+  unit: string;
+  costPrice: number;
+  salePrice: number;
+  stockCentral: number;
+  stockVehicle: number;
   minStockAlert: number;
-  costPrice: number; // Preço de custo interno
-  sellingPrice: number; // Preço sugerido para venda/orçamento
-  
-  isActive: boolean;
+  active: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 export type MovementType = 
-  | 'purchase_in'      // Entrada por compra
-  | 'work_order_out'   // Saída/baixa por consumo em Ordem de Serviço
-  | 'vehicle_transfer' // Transferência do galpão para o carro do técnico
-  | 'adjustment';      // Ajuste de inventário com justificativa obrigatória
+  | 'in_purchase'          // Entrada por compra
+  | 'out_work_order'       // Saída/baixa por consumo em Ordem de Serviço
+  | 'transfer_to_vehicle'  // Transferência do galpão para a van do técnico
+  | 'transfer_to_central'  // Retorno da van do técnico para o galpão
+  | 'loss_adjustment'      // Ajuste por perda/dano
+  | 'return';              // Devolução de sobra de obra
 
 export interface StockMovement {
   id: string;
   tenantId: string;
   itemId: string;
-  workOrderId?: string;
-  technicianUserId?: string;
   movementType: MovementType;
-  quantity: number; // Positivo para entrada, negativo para saída
-  previousStock: number;
-  newStock: number;
-  reason: string;
-  registeredBy: string;
+  quantity: number;
+  fromLocation: StockLocation;
+  toLocation: StockLocation;
+  workOrderId?: string;
+  technicianId?: string;
+  performedBy: string;
+  reason?: string;
   createdAt: string;
 }
