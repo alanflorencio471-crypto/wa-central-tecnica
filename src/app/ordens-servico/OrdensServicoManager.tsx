@@ -24,7 +24,8 @@ import {
   ChevronRight, 
   FileText, 
   PenTool,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Calendar
 } from 'lucide-react';
 import { setActiveEquipment } from '@/lib/active-equipment';
 import { SignaturePadModal } from '@/components/SignaturePadModal';
@@ -46,6 +47,7 @@ interface WorkOrder {
   total_additionals: number;
   share_token?: string;
   created_at: string;
+  scheduled_for?: string;
   technician_notes?: string;
 }
 
@@ -253,16 +255,25 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                       )}
                       {o.status.replace('_', ' ')}
                     </span>
-                    <span className="text-xs text-slate-400">
-                      {new Date(o.created_at).toLocaleDateString('pt-BR')}
-                    </span>
+                    {o.scheduled_for ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        <Calendar className="w-3 h-3 text-indigo-600" />
+                        Agendado: {new Date(o.scheduled_for).toLocaleDateString('pt-BR')} ({new Date(o.scheduled_for).getHours() >= 18 ? 'Noite' : new Date(o.scheduled_for).getHours() >= 13 ? 'Tarde' : 'Manhã'})
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400">
+                        Criada em {new Date(o.created_at).toLocaleDateString('pt-BR')}
+                      </span>
+                    )}
                   </div>
 
                   <div className="text-sm">
                     <span className="font-semibold text-slate-800">{o.customer_name}</span>
                     <span className="text-xs text-slate-500 ml-2">
                       <MapPin className="w-3 h-3 inline text-slate-400 mr-0.5" />
-                      {o.customer_city || 'Indaiatuba'} {o.customer_phone ? `• ${o.customer_phone}` : ''}
+                      {o.customer_city || 'Indaiatuba'}
+                      {o.customer_address ? ` • ${o.customer_address}` : ''}
+                      {o.customer_phone ? ` • ${o.customer_phone}` : ''}
                     </span>
                   </div>
 
@@ -359,6 +370,30 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Informações de Agendamento e Acesso */}
+            {activeModalWO.scheduled_for && (
+              <div className="bg-indigo-50/80 border border-indigo-200 rounded-2xl p-3.5 text-xs text-indigo-950 flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <Calendar className="w-4 h-4" />
+                </div>
+                <div className="space-y-0.5">
+                  <span className="font-bold text-indigo-950 block">
+                    Data Agendada: {new Date(activeModalWO.scheduled_for).toLocaleDateString('pt-BR')} ({new Date(activeModalWO.scheduled_for).getHours() >= 18 ? 'Noite - após 18h' : new Date(activeModalWO.scheduled_for).getHours() >= 13 ? 'Tarde - 13h às 17h30' : 'Manhã - 08h30 às 12h'})
+                  </span>
+                  {activeModalWO.customer_address && (
+                    <span className="text-slate-600 block">
+                      📍 Endereço / Acesso: <strong>{activeModalWO.customer_address}</strong>
+                    </span>
+                  )}
+                  {activeModalWO.technician_notes && (
+                    <span className="text-slate-500 block italic text-[11px] pt-0.5">
+                      {activeModalWO.technician_notes}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Ações de Deslocamento e Status */}
             <div className="space-y-2">

@@ -13,7 +13,13 @@ export async function OPTIONS() {
 
 export async function POST(request: Request) {
   try {
-    const { quoteId, status = 'Aprovado' } = await request.json();
+    const { 
+      quoteId, 
+      status = 'Aprovado',
+      scheduledDate,
+      scheduledPeriod,
+      accessNotes,
+    } = await request.json();
 
     if (!quoteId) {
       return NextResponse.json({ error: 'quoteId é obrigatório.' }, { status: 400, headers: CORS_HEADERS });
@@ -21,24 +27,60 @@ export async function POST(request: Request) {
 
     const supabase = createAdminSupabase();
 
-    // 1. Atualiza o status do orçamento
+    // 1. Busca orçamento existente
     const { data: quote, error: errQ } = await supabase
       .from('quotes')
-      .update({ status, updated_at: new Date().toISOString() })
-      .eq('id', quoteId)
       .select('*')
+      .eq('id', quoteId)
       .single();
 
     if (errQ || !quote) {
       return NextResponse.json({ error: errQ?.message || 'Orçamento não encontrado.' }, { status: 404, headers: CORS_HEADERS });
     }
 
+    // Calcula data/hora de agendamento se fornecido
+    let scheduledFor: string | null = null;
+    let scheduleNote = '';
+    if (scheduledDate) {
+      let timeStr = '14:00:00';
+      const p = (scheduledPeriod || 'tarde').toLowerCase();
+      if (p.includes('manh') || p === 'manha') timeStr = '09:00:00';
+      else if (p.includes('noite')) timeStr = '18:30:00';
+      
+      try {
+        scheduledFor = new Date(`${scheduledDate}T${timeStr}-03:00`).toISOString();
+      } catch (e) {
+        scheduledFor = new Date().toISOString();
+      }
+
+      const periodLabel = p.includes('manh') ? 'Manhã (08:30 às 12:00)' : p.includes('noite') ? 'Noite (Após 18h)' : 'Tarde (13:00 às 17:30)';
+      scheduleNote = `Agendamento Solicitado: ${scheduledDate} (${periodLabel}). `;
+    }
+
+    const fullNotes = `Orçamento aprovado pelo cliente online (${quote.quote_number}). ${scheduleNote}${accessNotes ? 'Instruções: ' + accessNotes : ''}`.trim();
+
+    // Atualiza o status do orçamento
+    const updateQuotePayload: any = { 
+      status, 
+      updated_at: new Date().toISOString() 
+    };
+    if (scheduleNote) {
+      updateQuotePayload.notes = quote.notes ? `${quote.notes} | ${scheduleNote}` : scheduleNote;
+    }
+
+    const { data: updatedQuote } = await supabase
+      .from('quotes')
+      .update(updateQuotePayload)
+      .eq('id', quoteId)
+      .select('*')
+      .single();
+
     // 2. Se foi aprovado, verifica se já existe uma Ordem de Serviço criada
     let workOrder = null;
     if (status === 'Aprovado') {
       const { data: existingWO } = await supabase
         .from('work_orders')
-        .select('id, order_number')
+        .select('*')
         .eq('quote_id', quoteId)
         .maybeSingle();
 
@@ -48,40 +90,61 @@ export async function POST(request: Request) {
         const seqNumber = String((count || 0) + 1).padStart(3, '0');
         const orderNumber = `OS-2026-${seqNumber}`;
 
-        const { data: newWO, error: errWO } = await supabase
+        const insertPayload: any = {
+          order_number: orderNumber,
+          quote_id: quote.id,
+          customer_id: quote.customer_id,
+          customer_name: quote.customer_name,
+          customer_phone: quote.customer_phone,
+          customer_address: accessNotes || quote.customer_address,
+          customer_city: quote.customer_city,
+          equipment_brand: quote.equipment_brand,
+          equipment_model: quote.equipment_model,
+          service_type: quote.service_type || 'instalacao',
+          status: 'pendente',
+          total_service: quote.total || 0,
+          technician_notes: fullNotes,
+          scheduled_for: scheduledFor,
+        };
+
+        // Fallback retry com ou sem tenant_id
+        let { data: newWO, error: errWO } = await supabase
           .from('work_orders')
-          .insert({
-            tenant_id: quote.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
-            order_number: orderNumber,
-            quote_id: quote.id,
-            customer_id: quote.customer_id,
-            customer_name: quote.customer_name,
-            customer_phone: quote.customer_phone,
-            customer_address: quote.customer_address,
-            customer_city: quote.customer_city,
-            equipment_brand: quote.equipment_brand,
-            equipment_model: quote.equipment_model,
-            service_type: quote.service_type || 'instalacao',
-            status: 'pendente',
-            total_service: quote.total || 0,
-            technician_notes: `Orçamento aprovado pelo cliente online (${quote.quote_number}).`,
-          })
+          .insert({ tenant_id: quote.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c', ...insertPayload })
           .select()
           .single();
 
-        if (!errWO) {
-          workOrder = newWO;
+        if (errWO) {
+          const retryWO = await supabase.from('work_orders').insert(insertPayload).select().single();
+          newWO = retryWO.data;
         }
+
+        workOrder = newWO;
       } else {
-        workOrder = existingWO;
+        // Atualiza a OS existente com a data de agendamento e notas
+        const updateWOPayload: any = { updated_at: new Date().toISOString() };
+        if (scheduledFor) updateWOPayload.scheduled_for = scheduledFor;
+        if (fullNotes) updateWOPayload.technician_notes = fullNotes;
+        if (accessNotes && !existingWO.customer_address) updateWOPayload.customer_address = accessNotes;
+
+        const { data: woData } = await supabase
+          .from('work_orders')
+          .update(updateWOPayload)
+          .eq('id', existingWO.id)
+          .select()
+          .single();
+
+        workOrder = woData || existingWO;
       }
     }
 
     return NextResponse.json(
       {
         success: true,
-        quote,
+        quote: updatedQuote || quote,
         workOrder,
+        scheduledDate,
+        scheduledPeriod,
       },
       { status: 200, headers: CORS_HEADERS }
     );

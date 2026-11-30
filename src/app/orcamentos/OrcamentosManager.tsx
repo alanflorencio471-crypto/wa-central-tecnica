@@ -666,11 +666,26 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                   </button>
                 )}
 
-                {/* Botão WhatsApp com Domínio Oficial Correto */}
+                {/* Botão WhatsApp com Domínio Oficial Correto e Opção de Aprovação por Texto */}
                 {refiningQuote.customer_phone && (
                   <a
                     href={`https://wa.me/55${refiningQuote.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(
-                      `Olá, ${refiningQuote.customer_name}! Analisamos sua solicitação técnica e seu orçamento oficial #${refiningQuote.quote_number} está pronto: R$ ${totalPix.toFixed(2)} no PIX. Confira no link: https://waarcondicionado.com.br/manual/proposta?token=${refiningQuote.share_token}`
+                      `Olá, ${refiningQuote.customer_name}! ❄️
+Aqui é da W.A. Climatização. Analisamos sua solicitação técnica e seu orçamento oficial #${refiningQuote.quote_number} está pronto:
+
+📋 *Serviços & Materiais:*
+${refineItems.map(it => `• ${it.quantity}x ${it.description} (R$ ${(it.quantity * it.unit_price).toFixed(2)})`).join('\n') || '• Serviço Técnico Especializado Padrão W.A.'}
+
+💰 *Condições de Pagamento:*
+• À vista no PIX: *R$ ${totalPix.toFixed(2)}* (com 5% de economia)
+• Cartão de Crédito: *até 3x de R$ ${(subtotal / 3).toFixed(2)}* sem juros
+🛡️ *Garantia:* 90 dias com laudo técnico padrão fabricante.
+💳 *Segurança:* Você NÃO paga nada antecipado. Paga diretamente ao técnico no final após a conclusão e teste!
+
+👉 *Para APROVAR direto aqui pelo WhatsApp* (sem precisar abrir links), responda apenas:
+*SIM* ou *APROVAR*
+
+(Caso prefira ver o contrato completo e escolher a data do agendamento na web: https://waarcondicionado.com.br/manual/proposta?token=${refiningQuote.share_token})`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
