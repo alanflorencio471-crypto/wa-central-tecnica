@@ -44,7 +44,9 @@ export async function middleware(request: NextRequest) {
     pathname === '/acompanhar' ||
     pathname.startsWith('/acompanhar/') ||
     pathname === '/laudo' ||
-    pathname.startsWith('/laudo/');
+    pathname.startsWith('/laudo/') ||
+    pathname === '/pmoc/certificado' ||
+    pathname.startsWith('/pmoc/certificado/');
 
   if (!user && !isPublicAuthPage && !isPublicClientPage) {
     const loginUrl = request.nextUrl.clone();

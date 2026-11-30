@@ -18,6 +18,7 @@ import {
   FileText,
   ClipboardList,
   Building2,
+  ShieldCheck,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 
@@ -35,6 +36,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
     { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
     { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
     { href: '/ordens-servico', label: 'Ordens de Serviço', icon: ClipboardList },
+    { href: '/pmoc', label: 'Contratos PMOC', icon: ShieldCheck },
     { href: '/assistente', label: 'IA Técnica', icon: Bot },
     { href: '/scanner', label: 'Ler Etiqueta', icon: Camera },
     { href: '/equipamentos', label: 'Equipamentos', icon: AirVent },
