@@ -297,7 +297,7 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                   : `https://waarcondicionado.com.br/manual/proposta?numero=${encodeURIComponent(q.quote_number)}`;
                 const whatsUrl = cleanPhone
                   ? `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(
-                      `Olá, ${q.customer_name}! Tudo bem? Segue a proposta oficial ${q.quote_number} da W.A. Climatização: ${proposalLink}`
+                      `*W.A. CLIMATIZAÇÃO* ❄️\nOlá, *${q.customer_name}*! Tudo bem?\nSua proposta oficial *#${q.quote_number}* está disponível:\n👉 ${proposalLink}\n\nResponda *APROVAR* para agendar ou envie suas dúvidas por aqui!`
                     )}`
                   : null;
 
@@ -666,34 +666,61 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                   </button>
                 )}
 
-                {/* Botão WhatsApp com Domínio Oficial Correto e Opção de Aprovação por Texto */}
-                {refiningQuote.customer_phone && (
-                  <a
-                    href={`https://wa.me/55${refiningQuote.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(
-                      `Olá, ${refiningQuote.customer_name}! ❄️
-Aqui é da W.A. Climatização. Analisamos sua solicitação técnica e seu orçamento oficial #${refiningQuote.quote_number} está pronto:
+                {/* Botão WhatsApp Formatado com Opções Interativas e Domínio Oficial */}
+                {refiningQuote.customer_phone && (() => {
+                  const itemsFormatted = refineItems
+                    .map(it => `• ${it.quantity}x *${it.description}* — R$ ${(it.quantity * it.unit_price).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+                    .join('\n');
+                  const parcelado3x = (subtotal / 3).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                  const pixFormatado = totalPix.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-📋 *Serviços & Materiais:*
-${refineItems.map(it => `• ${it.quantity}x ${it.description} (R$ ${(it.quantity * it.unit_price).toFixed(2)})`).join('\n') || '• Serviço Técnico Especializado Padrão W.A.'}
+                  const whatsMsg = `*W.A. CLIMATIZAÇÃO* ❄️
+*Orçamento Oficial • #${refiningQuote.quote_number}*
+━━━━━━━━━━━━━━━━━━━━━━━━━
 
-💰 *Condições de Pagamento:*
-• À vista no PIX: *R$ ${totalPix.toFixed(2)}* (com 5% de economia)
-• Cartão de Crédito: *até 3x de R$ ${(subtotal / 3).toFixed(2)}* sem juros
-🛡️ *Garantia:* 90 dias com laudo técnico padrão fabricante.
-💳 *Segurança:* Você NÃO paga nada antecipado. Paga diretamente ao técnico no final após a conclusão e teste!
+Olá, *${refiningQuote.customer_name}*! Tudo bem?
+Analisamos sua solicitação técnica e sua proposta personalizada está pronta:
 
-👉 *Para APROVAR direto aqui pelo WhatsApp* (sem precisar abrir links), responda apenas:
-*SIM* ou *APROVAR*
+📍 *Atendimento:* ${refiningQuote.customer_city || 'Indaiatuba & Região'}
+❄️ *Equipamento:* ${refiningQuote.equipment_brand || 'Ar-Condicionado'} ${refiningQuote.equipment_btus ? `• ${refiningQuote.equipment_btus} BTUs` : ''}
 
-(Caso prefira ver o contrato completo e escolher a data do agendamento na web: https://waarcondicionado.com.br/manual/proposta?token=${refiningQuote.share_token})`
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5" /> Enviar WhatsApp
-                  </a>
-                )}
+━━━━━━━━━━━━━━━━━━━━━━━━━
+📋 *SERVIÇOS & MATERIAIS INCLUSOS:*
+${itemsFormatted || '• 1x Serviço Técnico Especializado Padrão W.A.'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━
+💰 *CONDIÇÕES ESPECIAIS:*
+• *À vista no PIX:* *R$ ${pixFormatado}* (com 5% de desconto)
+• *Cartão de Crédito:* até *3x de R$ ${parcelado3x}* sem juros
+
+🛡️ *Garantia W.A.:* 90 dias com emissão de laudo técnico padrão fabricante.
+🔒 *Pagamento Seguro:* Você *NÃO* paga nada antecipado. O pagamento é realizado ao técnico após o serviço concluído e testado!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━
+👇 *COMO DESEJA PROSSEGUIR?*
+
+1️⃣ *APROVAR E AGENDAR:*
+Responda *1* ou *APROVAR* aqui no chat.
+
+2️⃣ *TIRAR DÚVIDAS:*
+Responda *2* ou mande sua dúvida por aqui.
+
+3️⃣ *VER PROPOSTA DIGITAL & AGENDAR NA WEB:*
+👉 https://waarcondicionado.com.br/manual/proposta?token=${refiningQuote.share_token}
+━━━━━━━━━━━━━━━━━━━━━━━━━`;
+
+                  return (
+                    <a
+                      href={`https://wa.me/55${refiningQuote.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(whatsMsg)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition"
+                      title="Enviar proposta formatada no WhatsApp do cliente"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" /> Enviar WhatsApp
+                    </a>
+                  );
+                })()}
               </div>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
