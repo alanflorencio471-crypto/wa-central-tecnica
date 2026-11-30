@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     const { data: leads, error } = await supabase
       .from('quotes')
       .select('*')
-      .eq('created_by', 'Site W.A.')
+      .eq('operator_name', 'Site W.A.')
       .order('created_at', { ascending: false })
       .limit(20);
 
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
         equipment_btus: btus,
         equipment_model: detalhes,
         status: 'Pendente',
-        created_by: 'Site W.A.',
+        operator_name: 'Site W.A.',
         share_token: shareToken,
         items: [
           {
