@@ -1,6 +1,58 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   basePath: '/manual',
+  async redirects() {
+    return [
+      {
+        source: '/',
+        basePath: false,
+        destination: '/manual/dashboard',
+        permanent: false,
+      },
+      {
+        source: '/login',
+        basePath: false,
+        destination: '/manual/login',
+        permanent: false,
+      },
+      {
+        source: '/dashboard',
+        basePath: false,
+        destination: '/manual/dashboard',
+        permanent: false,
+      },
+      {
+        source: '/orcamentos',
+        basePath: false,
+        destination: '/manual/orcamentos',
+        permanent: false,
+      },
+      {
+        source: '/ordens-servico',
+        basePath: false,
+        destination: '/manual/ordens-servico',
+        permanent: false,
+      },
+      {
+        source: '/estoque',
+        basePath: false,
+        destination: '/manual/estoque',
+        permanent: false,
+      },
+      {
+        source: '/proposta',
+        basePath: false,
+        destination: '/manual/proposta',
+        permanent: false,
+      },
+      {
+        source: '/acompanhar',
+        basePath: false,
+        destination: '/manual/acompanhar',
+        permanent: false,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
