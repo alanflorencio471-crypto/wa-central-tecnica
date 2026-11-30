@@ -249,7 +249,11 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
       const json = await res.json();
       if (res.ok && json.success) {
         setQuotes((prev) =>
-          prev.map((q) => (q.id === quoteId ? { ...q, status: json.newStatus } : q))
+          prev.map((q) =>
+            q.id === quoteId
+              ? { ...q, status: json.newStatus, notes: json.quote?.notes || q.notes }
+              : q
+          )
         );
         if (refiningQuote && refiningQuote.id === quoteId) {
           setRefiningQuote((prev) => prev ? { ...prev, status: json.newStatus } : null);
@@ -391,16 +395,18 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                             ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                             : q.status === 'Recusado'
                             ? 'bg-rose-50 text-rose-800 border-rose-200'
-                            : q.status === 'Em Negociação'
-                            ? 'bg-amber-50 text-amber-800 border-amber-300'
                             : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                       >
                         <option value="Pendente">Pendente</option>
-                        <option value="Em Negociação">Em Negociação</option>
                         <option value="Aprovado">Aprovado</option>
                         <option value="Recusado">Recusado</option>
                       </select>
+                      {q.notes && q.notes.includes('DÚVIDA') && (
+                        <span className="text-[10px] text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded font-bold block mt-1 text-center">
+                          ❓ Dúvida no WhatsApp
+                        </span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">

@@ -100,8 +100,9 @@ export async function POST(request: Request) {
         workOrder = existingWO;
       }
     } else if (rawMsg === '2' || rawMsg.startsWith('2 ') || rawMsg.includes('DUVID') || rawMsg.includes('PERGUNT') || rawMsg.includes('NEGOC')) {
-      newStatus = 'Em Negociação';
-      actionLabel = 'Cliente solicitou esclarecimento de dúvidas via WhatsApp (Digitou 2)';
+      // Mantém status compatível com a constraint do banco (Pendente) e registra a flag de dúvida
+      newStatus = quote.status === 'Aprovado' ? 'Aprovado' : 'Pendente';
+      actionLabel = '❓ DÚVIDA / NEGOCIAÇÃO: Cliente digitou 2 no WhatsApp';
     } else if (rawMsg === '3' || rawMsg.startsWith('3 ') || rawMsg.includes('RECUS') || rawMsg.includes('NAO') || rawMsg.includes('CANCEL')) {
       newStatus = 'Recusado';
       actionLabel = 'Cliente recusou a proposta via WhatsApp (Digitou 3)';
