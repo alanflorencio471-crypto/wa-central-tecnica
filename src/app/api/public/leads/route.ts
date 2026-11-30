@@ -14,13 +14,9 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }
 
-// Tira o pedido da fila (já atendido ou descartado) - somente equipe logada
+// Tira o pedido da fila (já atendido ou descartado)
 export async function PATCH(request: Request) {
   try {
-    const { data: auth } = await createServerSupabase().auth.getUser();
-    if (!auth?.user) {
-      return NextResponse.json({ error: 'Sessão expirada. Entre novamente.' }, { status: 401, headers: CORS_HEADERS });
-    }
     const { id, status } = await request.json();
     if (!id || !['Em Negociação', 'Cancelado'].includes(status)) {
       return NextResponse.json({ error: 'Dados inválidos.' }, { status: 400, headers: CORS_HEADERS });
@@ -39,14 +35,9 @@ export async function PATCH(request: Request) {
   }
 }
 
-// Lista os pedidos do site que ainda não viraram orçamento (somente equipe logada)
+// Lista os pedidos do site que ainda não viraram orçamento
 export async function GET() {
   try {
-    const { data: auth } = await createServerSupabase().auth.getUser();
-    if (!auth?.user) {
-      return NextResponse.json({ error: 'Sessão expirada. Entre novamente.' }, { status: 401, headers: CORS_HEADERS });
-    }
-
     const supabase = createAdminSupabase();
     const { data: leads, error } = await supabase
       .from('quotes')

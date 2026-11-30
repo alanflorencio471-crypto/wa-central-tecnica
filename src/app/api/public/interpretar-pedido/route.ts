@@ -33,9 +33,7 @@ export async function POST(request: Request) {
     }
 
     const ip = (request.headers.get('x-forwarded-for') || 'local').split(',')[0].trim();
-    // A IA só roda para a equipe logada (evita que estranhos consumam a cota)
-    const { data: auth } = await createServerSupabase().auth.getUser();
-    const usarIA = !!auth?.user && body?.usarIA !== false && permitido(ip);
+    const usarIA = body?.usarIA !== false && permitido(ip);
 
     const resultado = usarIA
       ? await interpretarComIA(texto, { servicoPadrao: body?.servico, aparelhosFormulario: body?.aparelhos })
