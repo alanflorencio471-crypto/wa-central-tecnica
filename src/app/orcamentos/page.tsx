@@ -31,10 +31,10 @@ export default async function OrcamentosPage() {
 
   const { supabase, profile, role } = ctx;
 
-  // Busca todos os orçamentos e estatísticas
+  // Busca todos os orçamentos com a OS vinculada (para mostrar se já foi agendado)
   const { data: quotes, error } = await supabase
     .from('quotes')
-    .select('*')
+    .select('*, work_orders(id, order_number, scheduled_for, technician_name, status)')
     .order('created_at', { ascending: false });
 
   const allQuotes = quotes || [];

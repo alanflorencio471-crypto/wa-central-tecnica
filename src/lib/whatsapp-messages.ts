@@ -44,7 +44,10 @@ export function msgProposal(p: {
     '',
     'Responda com o número:',
     '*1* - Aprovar e agendar',
-    '*2* - Tenho dúvidas',
+    '*2* - Dúvida técnica',
+    '*3* - Negociar valor / parcelamento',
+    '*4* - Pedir visita técnica no local',
+    '*5* - Fazer depois / Cancelar',
     '',
     `Detalhes: ${proposalUrl(p.quoteToken)}`,
   ].join('\n');
@@ -62,12 +65,33 @@ export function msgSchedulingLink(p: { customerName: string; quoteNumber: string
   ].join('\n');
 }
 
-/** 3) ERP -> cliente: resposta para quem digitou "2". */
+/** 3) ERP -> cliente: resposta para quem digitou "2" (dúvida técnica). */
 export function msgDoubt(p: { customerName: string; quoteNumber: string }) {
   return [
-    `Claro, ${firstName(p.customerName)}! Pode mandar sua dúvida sobre o orçamento ${p.quoteNumber}.`,
+    `Claro, ${firstName(p.customerName)}! Pode mandar sua dúvida técnica sobre o orçamento ${p.quoteNumber}.`,
     'Estamos aqui para ajudar.',
   ].join('\n');
+}
+
+/** 3b) ERP -> cliente: resposta para quem digitou "3" (negociar valor/pagamento). */
+export function msgNegotiation(p: { customerName: string; quoteNumber: string }) {
+  return [
+    `Olá, ${firstName(p.customerName)}! Vamos buscar a melhor condição para você no orçamento ${p.quoteNumber} (parcelamento no cartão ou condição no PIX).`,
+    'Como fica melhor para você fechar?',
+  ].join('\n');
+}
+
+/** 3c) ERP -> cliente: resposta para quem digitou "4" (visita técnica no local). */
+export function msgSiteVisit(p: { customerName: string; quoteNumber: string }) {
+  return [
+    `Combinado, ${firstName(p.customerName)}! Vamos alinhar uma visita técnica no local para o orçamento ${p.quoteNumber}.`,
+    'Qual dia e período (manhã ou tarde) fica melhor para receber o técnico?',
+  ].join('\n');
+}
+
+/** 3d) ERP -> cliente: resposta para quem digitou "5" (fazer depois). */
+export function msgPostponed(p: { customerName: string; quoteNumber: string }) {
+  return `Sem problemas, ${firstName(p.customerName)}! Deixamos seu orçamento ${p.quoteNumber} registrado aqui. Quando precisar, é só chamar.`;
 }
 
 /** 4) ERP -> cliente: confirmação do agendamento. */

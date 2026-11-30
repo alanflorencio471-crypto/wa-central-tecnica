@@ -22,8 +22,25 @@ import {
   Check,
   ArrowRight,
 } from 'lucide-react';
-import { waLinkToCustomer } from '@/lib/agenda';
-import { msgProposal, msgSchedulingLink, msgDoubt } from '@/lib/whatsapp-messages';
+import { waLinkToCustomer, scheduleLabel } from '@/lib/agenda';
+import {
+  msgProposal,
+  msgSchedulingLink,
+  msgDoubt,
+  msgNegotiation,
+  msgSiteVisit,
+  msgPostponed,
+} from '@/lib/whatsapp-messages';
+
+type ReplyCode = '1' | '2' | '3' | '4' | '5';
+
+interface LinkedWorkOrder {
+  id: string;
+  order_number: string;
+  scheduled_for?: string | null;
+  technician_name?: string | null;
+  status: string;
+}
 
 interface QuoteItem {
   id: string;
@@ -44,6 +61,34 @@ interface QuoteItem {
   created_at: string;
   items?: any[];
   notes?: string;
+  work_orders?: LinkedWorkOrder[] | LinkedWorkOrder | null;
+}
+
+function parseClientResponse(q: QuoteItem): {
+  code: ReplyCode | 'web' | null;
+  label: string;
+  cls: string;
+} {
+  const n = q.notes || '';
+  if (n.includes('[WA:1]') || n.includes('Digitou 1')) {
+    return { code: '1', label: 'WhatsApp (1): Aprovou', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
+  }
+  if (n.includes('[WA:2]') || n.includes('DÚVIDA')) {
+    return { code: '2', label: 'WhatsApp (2): Dúvida técnica', cls: 'bg-amber-50 text-amber-800 border-amber-300' };
+  }
+  if (n.includes('[WA:3]')) {
+    return { code: '3', label: 'WhatsApp (3): Negociar valor/pgto', cls: 'bg-orange-50 text-orange-800 border-orange-300' };
+  }
+  if (n.includes('[WA:4]')) {
+    return { code: '4', label: 'WhatsApp (4): Pediu visita técnica', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' };
+  }
+  if (n.includes('[WA:5]') || n.includes('Digitou 3') || q.status === 'Recusado') {
+    return { code: '5', label: 'WhatsApp (5): Adiou / Recusou', cls: 'bg-rose-50 text-rose-800 border-rose-200' };
+  }
+  if (q.status === 'Aprovado') {
+    return { code: 'web', label: 'Link Web: Aprovou proposta', cls: 'bg-sky-50 text-sky-800 border-sky-200' };
+  }
+  return { code: null, label: 'Aguardando resposta', cls: 'bg-slate-50 text-slate-500 border-slate-200' };
 }
 
 interface RefineItem {
@@ -55,7 +100,7 @@ interface RefineItem {
 export default function OrcamentosManager({ initialQuotes }: { initialQuotes: QuoteItem[] }) {
   const [quotes, setQuotes] = useState<QuoteItem[]>(initialQuotes);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'todos' | 'Pendente' | 'Aprovado' | 'Recusado'>('todos');
+  const [statusFilter, setStatusFilter] = useState<'todos' | 'Pendente' | 'retorno' | 'Aprovado' | 'Recusado'>('todos');
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
 
   // Estado do Modal de Refinamento Humano
@@ -68,12 +113,18 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
   const [copied, setCopied] = useState<boolean>(false);
   const [syncNotice, setSyncNotice] = useState<{
     quote: QuoteItem;
-    replyCode: '1' | '2' | '3';
+    replyCode: ReplyCode;
     orderNumber?: string;
   } | null>(null);
 
   const filtered = quotes.filter((q) => {
-    const matchesStatus = statusFilter === 'todos' || q.status === statusFilter;
+    const resp = parseClientResponse(q);
+    const matchesStatus =
+      statusFilter === 'todos'
+        ? true
+        : statusFilter === 'retorno'
+        ? resp.code === '2' || resp.code === '3' || resp.code === '4'
+        : q.status === statusFilter;
     const term = search.toLowerCase();
     const matchesSearch =
       !term ||
@@ -245,8 +296,8 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     }
   }
 
-  // Sincronizar Resposta do WhatsApp (1 para Aprovar, 2 para Dúvida, 3 para Recusar)
-  async function handleSyncWhatsAppReply(quoteId: string, replyCode: '1' | '2' | '3') {
+  // Sincronizar Resposta do WhatsApp (1 a 5)
+  async function handleSyncWhatsAppReply(quoteId: string, replyCode: ReplyCode) {
     setLoadingAction(quoteId);
     try {
       const res = await fetch('/manual/api/public/quotes/whatsapp-reply', {
@@ -263,12 +314,19 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
         setQuotes((prev) =>
           prev.map((q) =>
             q.id === quoteId
-              ? { ...q, status: json.newStatus, notes: json.quote?.notes || q.notes }
+              ? {
+                  ...q,
+                  status: json.newStatus,
+                  notes: json.quote?.notes || q.notes,
+                  work_orders: json.workOrder ? [json.workOrder] : q.work_orders,
+                }
               : q
           )
         );
         if (refiningQuote && refiningQuote.id === quoteId) {
-          setRefiningQuote((prev) => (prev ? { ...prev, status: json.newStatus } : null));
+          setRefiningQuote((prev) =>
+            prev ? { ...prev, status: json.newStatus, notes: json.quote?.notes || prev.notes } : null
+          );
         }
         if (updatedQuote) {
           setSyncNotice({
@@ -291,79 +349,74 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       {/* Banner de Próxima Ação após sincronizar resposta */}
-      {syncNotice && (
-        <div className="bg-emerald-50 border-b border-emerald-200 px-4 sm:px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="text-xs text-emerald-950">
-            <span className="font-bold block">
-              {syncNotice.replyCode === '1'
-                ? `Orçamento ${syncNotice.quote.quote_number} aprovado! ${syncNotice.orderNumber ? `OS ${syncNotice.orderNumber} criada.` : ''}`
-                : `Dúvida registrada no orçamento ${syncNotice.quote.quote_number}.`}
-            </span>
-            <span className="text-emerald-800">
-              {syncNotice.replyCode === '1'
-                ? 'Próximo passo: envie o link da agenda para o cliente escolher dia e horário, ou defina na Agenda.'
-                : 'Responda a dúvida do cliente no WhatsApp.'}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {syncNotice.replyCode === '1' && (() => {
-              const waUrl = waLinkToCustomer(
-                syncNotice.quote.customer_phone,
-                msgSchedulingLink({
-                  customerName: syncNotice.quote.customer_name,
-                  quoteNumber: syncNotice.quote.quote_number,
-                  quoteToken: syncNotice.quote.share_token,
-                })
-              );
-              return waUrl ? (
+      {syncNotice && (() => {
+        const q = syncNotice.quote;
+        const code = syncNotice.replyCode;
+        const titles: Record<ReplyCode, string> = {
+          '1': `Orçamento ${q.quote_number} aprovado (Opção 1)! ${syncNotice.orderNumber ? `OS ${syncNotice.orderNumber} criada.` : ''}`,
+          '2': `Opção 2 registrada em ${q.quote_number}: Cliente com dúvida técnica.`,
+          '3': `Opção 3 registrada em ${q.quote_number}: Cliente quer negociar valor ou pagamento.`,
+          '4': `Opção 4 registrada em ${q.quote_number}: Cliente pediu visita técnica no local.`,
+          '5': `Opção 5 registrada em ${q.quote_number}: Cliente adiou / cancelou.`,
+        };
+        const subs: Record<ReplyCode, string> = {
+          '1': 'Envie o link da agenda para o cliente escolher dia e horário, ou defina direto na Agenda.',
+          '2': 'Clique ao lado para responder a dúvida técnica no WhatsApp.',
+          '3': 'Clique ao lado para enviar uma proposta de parcelamento ou condição no WhatsApp.',
+          '4': 'Combine dia e período da visita técnica pelo WhatsApp ou na Agenda.',
+          '5': 'Orçamento marcado como Recusado no funil.',
+        };
+        const replyMsg =
+          code === '1'
+            ? msgSchedulingLink({ customerName: q.customer_name, quoteNumber: q.quote_number, quoteToken: q.share_token })
+            : code === '2'
+            ? msgDoubt({ customerName: q.customer_name, quoteNumber: q.quote_number })
+            : code === '3'
+            ? msgNegotiation({ customerName: q.customer_name, quoteNumber: q.quote_number })
+            : code === '4'
+            ? msgSiteVisit({ customerName: q.customer_name, quoteNumber: q.quote_number })
+            : msgPostponed({ customerName: q.customer_name, quoteNumber: q.quote_number });
+        const waUrl = waLinkToCustomer(q.customer_phone, replyMsg);
+        const btnLabel =
+          code === '1' ? 'Enviar Link de Agenda' : code === '5' ? 'Enviar Despedida' : 'Responder no WhatsApp';
+
+        return (
+          <div className="bg-emerald-50 border-b border-emerald-200 px-4 sm:px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="text-xs text-emerald-950">
+              <span className="font-bold block">{titles[code]}</span>
+              <span className="text-emerald-800">{subs[code]}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {waUrl && (
                 <a
                   href={waUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
                 >
-                  <MessageSquare className="w-3.5 h-3.5" /> Enviar Link de Agenda
+                  <MessageSquare className="w-3.5 h-3.5" /> {btnLabel}
                 </a>
-              ) : null;
-            })()}
-            {syncNotice.replyCode === '2' && (() => {
-              const waUrl = waLinkToCustomer(
-                syncNotice.quote.customer_phone,
-                msgDoubt({
-                  customerName: syncNotice.quote.customer_name,
-                  quoteNumber: syncNotice.quote.quote_number,
-                })
-              );
-              return waUrl ? (
-                <a
-                  href={waUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+              )}
+              {code === '1' && (
+                <Link
+                  href="/agenda"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B2545] hover:bg-[#102F59] text-white text-xs font-bold transition"
                 >
-                  <MessageSquare className="w-3.5 h-3.5" /> Responder no WhatsApp
-                </a>
-              ) : null;
-            })()}
-            {syncNotice.replyCode === '1' && (
-              <Link
-                href="/agenda"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B2545] hover:bg-[#102F59] text-white text-xs font-bold transition"
+                  <Calendar className="w-3.5 h-3.5" /> Ir para Agenda <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => setSyncNotice(null)}
+                className="p-1 text-emerald-700 hover:bg-emerald-100 rounded"
+                title="Fechar aviso"
               >
-                <Calendar className="w-3.5 h-3.5" /> Ir para Agenda <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={() => setSyncNotice(null)}
-              className="p-1 text-emerald-700 hover:bg-emerald-100 rounded"
-              title="Fechar aviso"
-            >
-              <X className="w-4 h-4" />
-            </button>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
       {/* Barra de Filtros e Busca */}
       <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
@@ -378,17 +431,23 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {(['todos', 'Pendente', 'Aprovado', 'Recusado'] as const).map((st) => (
+          {([
+            { id: 'todos', label: 'Todos os Orçamentos' },
+            { id: 'Pendente', label: 'Pendente' },
+            { id: 'retorno', label: 'Com Retorno WA' },
+            { id: 'Aprovado', label: 'Aprovado' },
+            { id: 'Recusado', label: 'Recusado' },
+          ] as const).map((st) => (
             <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
+              key={st.id}
+              onClick={() => setStatusFilter(st.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                statusFilter === st
+                statusFilter === st.id
                   ? 'bg-slate-900 text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {st === 'todos' ? 'Todos os Orçamentos' : st}
+              {st.label}
             </button>
           ))}
         </div>
@@ -435,6 +494,10 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                 const viewUrl = q.share_token
                   ? `/proposta?token=${q.share_token}`
                   : `/proposta?numero=${encodeURIComponent(q.quote_number)}`;
+
+                const clientResp = parseClientResponse(q);
+                const linkedWo = Array.isArray(q.work_orders) ? q.work_orders[0] : q.work_orders;
+                const woSchedule = linkedWo?.scheduled_for ? scheduleLabel(linkedWo.scheduled_for) : null;
 
                 return (
                   <tr key={q.id} className="hover:bg-slate-50/70 transition">
@@ -495,10 +558,16 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                         <option value="Aprovado">Aprovado</option>
                         <option value="Recusado">Recusado</option>
                       </select>
-                      {q.notes && q.notes.includes('DÚVIDA') && (
-                        <span className="text-[10px] text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded font-bold block mt-1 text-center">
-                          ❓ Dúvida no WhatsApp
-                        </span>
+                      <span className={`inline-block text-[10px] border px-2 py-0.5 rounded-md font-bold mt-1.5 ${clientResp.cls}`}>
+                        {clientResp.label}
+                      </span>
+                      {linkedWo && (
+                        <Link
+                          href="/agenda"
+                          className="block text-[10px] text-sky-700 hover:underline font-semibold mt-0.5 capitalize"
+                        >
+                          {linkedWo.order_number} • {woSchedule ? woSchedule : 'Aguardando agendar'}
+                        </Link>
                       )}
                     </td>
                     <td className="py-3.5 px-4 text-right">
@@ -771,34 +840,56 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
             </div>
 
             {/* Sincronização Direta de Resposta do WhatsApp */}
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 sm:p-3.5 space-y-2.5">
               <div>
                 <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                   <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
-                  Sincronização de Resposta do WhatsApp
+                  O que o cliente respondeu no WhatsApp?
                 </span>
                 <span className="text-[11px] text-slate-500 block mt-0.5">
-                  Quando o cliente responder no chat com 1 (Aprovação) ou 2 (Dúvida), registre com 1 clique:
+                  Marque a opção que o cliente digitou para registrar na tabela e liberar o próximo passo:
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => handleSyncWhatsAppReply(refiningQuote.id, '1')}
                   disabled={loadingAction === refiningQuote.id}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition"
-                  title="Cliente respondeu 1 no WhatsApp (aprova e gera OS)"
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition"
                 >
-                  Respondeu 1 (Aprovar e Gerar OS)
+                  1 - Aprovou (Gerar OS)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSyncWhatsAppReply(refiningQuote.id, '2')}
                   disabled={loadingAction === refiningQuote.id}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition"
-                  title="Cliente respondeu 2 no WhatsApp (dúvida)"
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition"
                 >
-                  Respondeu 2 (Dúvida)
+                  2 - Dúvida técnica
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSyncWhatsAppReply(refiningQuote.id, '3')}
+                  disabled={loadingAction === refiningQuote.id}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-orange-100 hover:bg-orange-200 text-orange-900 border border-orange-300 transition"
+                >
+                  3 - Negociar valor/pgto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSyncWhatsAppReply(refiningQuote.id, '4')}
+                  disabled={loadingAction === refiningQuote.id}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border border-indigo-300 transition"
+                >
+                  4 - Pediu visita técnica
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSyncWhatsAppReply(refiningQuote.id, '5')}
+                  disabled={loadingAction === refiningQuote.id}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 transition"
+                >
+                  5 - Adiou / Recusou
                 </button>
               </div>
             </div>
