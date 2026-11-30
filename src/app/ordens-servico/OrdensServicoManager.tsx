@@ -21,9 +21,12 @@ import {
   Upload,
   Loader2,
   DollarSign,
-  ChevronRight
+  ChevronRight,
+  FileText,
+  PenTool
 } from 'lucide-react';
 import { setActiveEquipment } from '@/lib/active-equipment';
+import { SignaturePadModal } from '@/components/SignaturePadModal';
 
 interface WorkOrder {
   id: string;
@@ -59,6 +62,7 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [signatureModalWO, setSignatureModalWO] = useState<WorkOrder | null>(null);
 
   const filtered = orders.filter((o) => {
     const matchesStatus = statusFilter === 'todos' || o.status === statusFilter;
@@ -296,6 +300,15 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                     <ExternalLink className="w-4 h-4" />
                   </Link>
 
+                  <Link
+                    href={`/manual/laudo?token=${o.share_token}`}
+                    target="_blank"
+                    className="p-2 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition border border-slate-200"
+                    title="Ver Laudo Técnico Fotográfico & PDF"
+                  >
+                    <FileText className="w-4 h-4 text-emerald-600" />
+                  </Link>
+
                   {whatsUrl && (
                     <a
                       href={whatsUrl}
@@ -378,16 +391,35 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                 <button
                   type="button"
                   disabled={statusUpdating}
-                  onClick={() => handleMudarStatus(activeModalWO.id, 'concluida')}
+                  onClick={() => setSignatureModalWO(activeModalWO)}
                   className={`py-2.5 px-3 rounded-xl font-bold flex flex-col items-center justify-center gap-1 border transition ${
                     activeModalWO.status === 'concluida'
                       ? 'bg-emerald-600 text-white border-emerald-600'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
                   }`}
+                  title="Concluir serviço e coletar assinatura"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Concluída</span>
+                  <span>{activeModalWO.status === 'concluida' ? 'Concluída' : 'Concluir & Assinar'}</span>
                 </button>
+              </div>
+
+              {/* Ações Rápidas de Laudo e Assinatura */}
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSignatureModalWO(activeModalWO)}
+                  className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs border border-emerald-200 flex items-center justify-center gap-1.5 transition"
+                >
+                  <PenTool className="w-3.5 h-3.5" /> Assinatura do Cliente
+                </button>
+                <Link
+                  href={`/manual/laudo?token=${activeModalWO.share_token}`}
+                  target="_blank"
+                  className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200 flex items-center justify-center gap-1.5 transition"
+                >
+                  <FileText className="w-3.5 h-3.5" /> Ver Laudo / PDF
+                </Link>
               </div>
             </div>
 
@@ -527,6 +559,21 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
 
           </div>
         </div>
+      )}
+      {/* MODAL DE ASSINATURA DIGITAL DO CLIENTE */}
+      {signatureModalWO && (
+        <SignaturePadModal
+          isOpen={!!signatureModalWO}
+          onClose={() => setSignatureModalWO(null)}
+          workOrderId={signatureModalWO.id}
+          orderNumber={signatureModalWO.order_number}
+          customerName={signatureModalWO.customer_name}
+          onSuccess={() => {
+            alert('✅ Atendimento concluído com sucesso e assinatura coletada! O Laudo Fotográfico com Garantia de 90 dias já está emitido.');
+            setActiveModalWO((prev) => prev ? { ...prev, status: 'concluida' } : null);
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );

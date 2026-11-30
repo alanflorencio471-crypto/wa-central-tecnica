@@ -3,7 +3,7 @@ import { createAdminSupabase } from '@/lib/supabase/server';
 
 export async function POST(request: Request) {
   try {
-    const { workOrderId, status } = await request.json();
+    const { workOrderId, status, signature, signedBy, checklist, technicianNotes } = await request.json();
 
     if (!workOrderId || !status) {
       return NextResponse.json({ error: 'workOrderId e status são obrigatórios.' }, { status: 400 });
@@ -15,6 +15,45 @@ export async function POST(request: Request) {
       status,
       updated_at: new Date().toISOString(),
     };
+
+    if (technicianNotes !== undefined) {
+      updatePayload.technician_notes = technicianNotes;
+    }
+
+    let signaturePublicUrl = '';
+    if (signature && typeof signature === 'string' && signature.startsWith('data:image/')) {
+      try {
+        const base64Data = signature.replace(/^data:image\/\w+;base64,/, '');
+        const buffer = Buffer.from(base64Data, 'base64');
+        const filename = `signatures/${workOrderId}-${Date.now()}.png`;
+
+        const { error: uploadErr } = await supabase.storage
+          .from('work-order-media')
+          .upload(filename, buffer, {
+            contentType: 'image/png',
+            upsert: true,
+          });
+
+        if (!uploadErr) {
+          const { data: publicUrlData } = supabase.storage
+            .from('work-order-media')
+            .getPublicUrl(filename);
+          signaturePublicUrl = publicUrlData.publicUrl;
+        }
+      } catch (uploadExc) {
+        console.error('Erro ao salvar imagem da assinatura:', uploadExc);
+      }
+    }
+
+    if (checklist || signaturePublicUrl || signedBy) {
+      const checklistPayload = {
+        items: Array.isArray(checklist) ? checklist : (checklist?.items || []),
+        signature_url: signaturePublicUrl || (checklist?.signature_url || ''),
+        signed_by: signedBy || (checklist?.signed_by || ''),
+        signed_at: new Date().toISOString(),
+      };
+      updatePayload.checklist = checklistPayload;
+    }
 
     if (status === 'em_andamento') {
       updatePayload.started_at = new Date().toISOString();
@@ -33,8 +72,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, workOrder: data });
+    // Se concluiu com assinatura, cria o evento de checkout na linha do tempo
+    if (status === 'concluida') {
+      const mediaList = signaturePublicUrl ? [signaturePublicUrl] : [];
+      await supabase.from('work_order_events').insert({
+        work_order_id: workOrderId,
+        event_type: 'checkout',
+        title: 'Atendimento Concluído com Sucesso',
+        description: signedBy
+          ? `Serviço finalizado e inspecionado. Termo assinado por: ${signedBy}.`
+          : 'Serviço finalizado e inspecionado pelo técnico.',
+        media_urls: mediaList,
+        status: 'aprovado',
+      });
+    }
+
+    return NextResponse.json({ success: true, workOrder: data, signatureUrl: signaturePublicUrl });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Erro ao atualizar status da OS.' }, { status: 500 });
   }
 }
+

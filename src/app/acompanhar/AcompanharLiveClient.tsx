@@ -16,7 +16,11 @@ import {
   AirVent,
   Radio,
   Image as ImageIcon,
-  Check
+  Check,
+  Award,
+  FileText,
+  ShieldCheck,
+  Printer
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -274,6 +278,49 @@ export default function AcompanharLiveClient({
           </span>
         </div>
       </div>
+
+      {/* CARD DE CONCLUSÃO & LAUDO TÉCNICO OFICIAL */}
+      {(currentStage >= 4 || order.status === 'concluida') && (
+        <div className="bg-gradient-to-br from-emerald-900 to-[#0B2545] text-white rounded-3xl p-6 sm:p-7 shadow-xl space-y-4 animate-in fade-in zoom-in-95 duration-300">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-emerald-500/30">
+              <Award className="w-6 h-6" />
+            </div>
+            <div>
+              <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider block">
+                Atendimento Concluído com Sucesso
+              </span>
+              <h3 className="text-lg font-black text-white">
+                Laudo Fotográfico & Termo de Garantia de 90 Dias
+              </h3>
+            </div>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            Seu equipamento foi revisado e testado com vacuômetro digital e boas práticas de climatização.
+            O laudo técnico com o registro fotográfico e certificado de garantia já está emitido.
+          </p>
+          <div className="pt-2 flex flex-col sm:flex-row gap-3">
+            <a
+              href={`/manual/laudo?token=${order.share_token}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 py-3.5 px-5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 font-black text-xs sm:text-sm text-slate-950 text-center transition shadow-lg shadow-emerald-500/30 flex items-center justify-center gap-2"
+            >
+              <FileText className="w-4 h-4" /> Visualizar Laudo Fotográfico (PDF)
+            </a>
+            <a
+              href={`https://wa.me/5519971011131?text=${encodeURIComponent(
+                `Olá, acabei de ver a conclusão da minha OS ${order.order_number} no portal da W.A. Climatização!`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/20 font-bold text-xs text-white text-center transition flex items-center justify-center gap-2"
+            >
+              <MessageSquare className="w-4 h-4" /> Suporte W.A.
+            </a>
+          </div>
+        </div>
+      )}
 
       {/* ALERTA DE SERVIÇO ADICIONAL / IMPREVISTO (Upsell Transparente) */}
       {pendingUpsells.map((up) => (

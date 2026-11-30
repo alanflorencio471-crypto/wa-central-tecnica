@@ -42,7 +42,9 @@ export async function middleware(request: NextRequest) {
     pathname === '/proposta' ||
     pathname.startsWith('/proposta/') ||
     pathname === '/acompanhar' ||
-    pathname.startsWith('/acompanhar/');
+    pathname.startsWith('/acompanhar/') ||
+    pathname === '/laudo' ||
+    pathname.startsWith('/laudo/');
 
   if (!user && !isPublicAuthPage && !isPublicClientPage) {
     const loginUrl = request.nextUrl.clone();
