@@ -20,9 +20,9 @@ import {
   Building2,
   ShieldCheck,
   Package,
-  PlayCircle,
   Video,
   Calendar,
+  LayoutGrid,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
@@ -39,12 +39,12 @@ export function AppShell({ children, userName, role }: AppShellProps) {
 
   const navItems = [
     { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
+    { href: '/portfolio', label: 'Portfólio de Pedidos', icon: LayoutGrid },
     { href: '/orcamentos', label: 'Gestão de Orçamentos', icon: FileText },
     { href: '/agenda', label: 'Agenda & Escala', icon: Calendar },
     { href: '/ordens-servico', label: 'Ordens de Serviço', icon: ClipboardList },
     { href: '/estoque', label: 'Estoque & Insumos', icon: Package },
     { href: '/apresentacao', label: 'Vídeo Institucional', icon: Video },
-    { href: '/simulador', label: 'Simulador da Jornada', icon: PlayCircle },
     { href: '/pmoc', label: 'Contratos PMOC', icon: ShieldCheck },
     { href: '/assistente', label: 'IA Técnica', icon: Bot },
     { href: '/scanner', label: 'Ler Etiqueta', icon: Camera },
@@ -59,7 +59,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
   const allowedNavItems = navItems.filter((item) => {
     if (role === 'admin') return true;
     if (role === 'commercial') {
-      return ['/dashboard', '/orcamentos', '/agenda', '/apresentacao', '/simulador', '/equipamentos', '/manuais', '/erros'].includes(item.href);
+      return ['/dashboard', '/portfolio', '/orcamentos', '/agenda', '/apresentacao', '/equipamentos', '/manuais', '/erros'].includes(item.href);
     }
     if (role === 'technician') {
       return ['/dashboard', '/agenda', '/ordens-servico', '/estoque', '/assistente', '/scanner', '/equipamentos', '/manuais', '/erros', '/procedimentos', '/favoritos'].includes(item.href);

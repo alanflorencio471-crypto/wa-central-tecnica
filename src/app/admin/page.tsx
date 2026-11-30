@@ -80,20 +80,30 @@ export default async function AdminPage({
       redirect(`/admin?err=${encodeURIComponent(authErr?.message || 'Erro ao criar usuário.')}`);
     }
 
-    await supaAdmin.from('profiles').upsert({
+    const profilePayload = {
       id: created.user.id,
-      tenant_id: authCtx.tenantId,
       full_name: fullName,
       email,
-      role,
       status: 'active',
       ai_daily_limit: 60,
-    });
+    };
+    const { error: profErr } = await supaAdmin
+      .from('profiles')
+      .upsert({ tenant_id: authCtx.tenantId, ...profilePayload });
+    if (profErr) {
+      await supaAdmin.from('profiles').upsert(profilePayload);
+    }
 
-    await supaAdmin.from('user_roles').upsert(
+    const { error: roleErr } = await supaAdmin.from('user_roles').upsert(
       { user_id: created.user.id, tenant_id: authCtx.tenantId, role, granted_by: authCtx.user.id },
       { onConflict: 'user_id' }
     );
+    if (roleErr) {
+      await supaAdmin.from('user_roles').upsert(
+        { user_id: created.user.id, role, granted_by: authCtx.user.id },
+        { onConflict: 'user_id' }
+      );
+    }
 
     revalidatePath('/admin');
     redirect('/admin?msg=Tecnico+cadastrado+e+liberado+com+sucesso!');

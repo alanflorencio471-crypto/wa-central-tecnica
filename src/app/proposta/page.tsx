@@ -313,6 +313,10 @@ export default async function PropostaPage({
             total={quote.total}
             totalPix={quote.total_pix || quote.total}
             customerPhone={quote.customer_phone}
+            customerName={quote.customer_name}
+            customerCity={quote.customer_city || 'Indaiatuba'}
+            customerAddress={quote.customer_address || ''}
+            initialNotes={quote.notes || ''}
             pixKey={org.pix_key}
             pixReceiver={org.pix_receiver}
             whatsapp={org.whatsapp}

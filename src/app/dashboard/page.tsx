@@ -131,7 +131,7 @@ export default async function DashboardPage() {
               Pesquise por modelo, código de erro, componente ou descreva o defeito encontrado.
             </p>
 
-            <form action="/busca" method="GET" className="mt-5 flex flex-col sm:flex-row gap-2.5">
+            <form action="/manual/busca" method="GET" className="mt-5 flex flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
                 <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-3.5" />
                 <input

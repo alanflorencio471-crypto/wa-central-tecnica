@@ -37,7 +37,13 @@ export default async function AgendaPage() {
     (userRoles || []).map((r: any) => [r.user_id, r.role])
   );
 
-  // A princípio, apenas William Andrade atua como técnico de campo
+  // A princípio William Andrade e novos técnicos cadastrados em /admin (exclui contas seed de teste)
+  const SEED_NON_TECH = new Set([
+    'tecnico@waarcondicionado.com.br',
+    'testewa@waarcondicionado.com.br',
+    'natalia@waarcondicionado.com.br',
+    'flavia@waarcondicionado.com.br',
+  ]);
   const technicians = (profiles || [])
     .map((p: any) => ({
       id: p.id,
@@ -45,7 +51,11 @@ export default async function AgendaPage() {
       email: p.email,
       role: roleByUser.get(p.id) || 'technician',
     }))
-    .filter((p: any) => p.email === 'william@waarcondicionado.com.br');
+    .filter(
+      (p: any) =>
+        p.email === 'william@waarcondicionado.com.br' ||
+        (p.role === 'technician' && !SEED_NON_TECH.has((p.email || '').toLowerCase()))
+    );
 
   return (
     <AppShell userName={profile.full_name} role={role}>
