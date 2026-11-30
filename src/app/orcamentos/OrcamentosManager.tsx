@@ -170,9 +170,20 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                       </span>
                     </td>
                     <td className="py-3.5 px-4">
-                      <span className="font-bold text-slate-900 block">{formatBRL(q.total)}</span>
-                      {q.total_pix > 0 && q.total_pix < q.total && (
-                        <span className="text-[11px] text-emerald-600 block">PIX: {formatBRL(q.total_pix)}</span>
+                      {q.total > 0 ? (
+                        <>
+                          <span className="font-bold text-slate-900 block">{formatBRL(q.total)}</span>
+                          {q.total_pix > 0 && q.total_pix < q.total && (
+                            <span className="text-[11px] text-emerald-600 block">PIX: {formatBRL(q.total_pix)}</span>
+                          )}
+                        </>
+                      ) : (
+                        <div>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-800 border border-amber-300">
+                            Aguardando Refinamento
+                          </span>
+                          <span className="text-[10px] text-slate-500 block mt-0.5">Lead do Site (R$ 0,00)</span>
+                        </div>
                       )}
                     </td>
                     <td className="py-3.5 px-4">

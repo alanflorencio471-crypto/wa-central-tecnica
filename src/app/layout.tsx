@@ -5,9 +5,9 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'WA Central Técnica | Inteligência Técnica em Climatização',
+  title: 'W.A. ERP & Central Técnica | Sistema Integrado de Gestão e Climatização',
   description:
-    'Plataforma corporativa de inteligência técnica HVAC, manuais, diagramas, códigos de erro e diagnósticos da W.A. Ar-Condicionado.',
+    'Sistema integrado de gestão empresarial (ERP), orçamentos, ordens de serviço de campo, estoque auditável e inteligência técnica HVAC da W.A. Climatização.',
   manifest: '/manual/manifest.json',
   robots: {
     index: false,

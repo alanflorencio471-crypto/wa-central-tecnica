@@ -54,6 +54,44 @@ export function AppShell({ children, userName, role }: AppShellProps) {
     { href: '/configuracoes', label: 'Minha Empresa', icon: Building2 },
   ];
 
+  const allowedNavItems = navItems.filter((item) => {
+    if (role === 'admin') return true;
+    if (role === 'commercial') {
+      return ['/dashboard', '/orcamentos', '/apresentacao', '/simulador', '/equipamentos', '/manuais', '/erros'].includes(item.href);
+    }
+    if (role === 'technician') {
+      return ['/dashboard', '/ordens-servico', '/estoque', '/assistente', '/scanner', '/equipamentos', '/manuais', '/erros', '/procedimentos', '/favoritos'].includes(item.href);
+    }
+    if (role === 'client') {
+      return ['/dashboard', '/acompanhar', '/apresentacao'].includes(item.href);
+    }
+    return true;
+  });
+
+  const mobileBottomItems = role === 'technician'
+    ? [
+        { href: '/ordens-servico', label: 'Minhas OSs', icon: ClipboardList },
+        { href: '/estoque', label: 'Minha Van', icon: Package },
+        { href: '/scanner', label: 'Scanner QR', icon: Camera },
+        { href: '/assistente', label: 'IA Técnica', icon: Bot },
+        { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
+      ]
+    : role === 'commercial'
+    ? [
+        { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
+        { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
+        { href: '/apresentacao', label: 'Vídeo', icon: Video },
+        { href: '/equipamentos', label: 'Aparelhos', icon: AirVent },
+        { href: '/assistente', label: 'IA', icon: Bot },
+      ]
+    : [
+        { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
+        { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
+        { href: '/ordens-servico', label: 'OSs', icon: ClipboardList },
+        { href: '/estoque', label: 'Estoque', icon: Package },
+        { href: '/assistente', label: 'IA', icon: Bot },
+      ];
+
   async function handleLogout() {
     const supabase = createClient();
     await supabase.auth.signOut();
@@ -69,13 +107,13 @@ export function AppShell({ children, userName, role }: AppShellProps) {
             <Snowflake className="w-6 h-6 text-sky-400" />
           </div>
           <div>
-            <span className="font-bold text-sm tracking-tight block">WA CENTRAL TÉCNICA</span>
-            <span className="text-[11px] text-sky-300 block">Inteligência em Climatização</span>
+            <span className="font-extrabold text-sm tracking-tight block">W.A. ERP & CENTRAL TÉCNICA</span>
+            <span className="text-[11px] text-sky-300 block">Gestão Integrada & Climatização</span>
           </div>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
+          {allowedNavItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
@@ -174,13 +212,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
       </main>
 
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 grid grid-cols-5 py-1.5 shadow-lg">
-        {[
-          { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
-          { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
-          { href: '/ordens-servico', label: 'OSs', icon: ClipboardList },
-          { href: '/estoque', label: 'Estoque', icon: Package },
-          { href: '/assistente', label: 'IA', icon: Bot },
-        ].map((item) => {
+        {mobileBottomItems.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
