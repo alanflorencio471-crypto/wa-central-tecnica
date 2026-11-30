@@ -75,7 +75,6 @@ export async function POST(request: Request) {
       resolvedEmail.split('@')[0];
 
     // Adiciona headers de CORS para permitir requisições de waarcondicionado.com.br e localhost
-    const origin = request.headers.get('origin') || '*';
     const jsonBody = {
       success: true,
       user: {
