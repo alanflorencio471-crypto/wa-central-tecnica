@@ -30,7 +30,8 @@ import {
 import { setActiveEquipment } from '@/lib/active-equipment';
 import { SignaturePadModal } from '@/components/SignaturePadModal';
 import { compressImage } from '@/lib/image-compress';
-import { scheduleLabel } from '@/lib/agenda';
+import { scheduleLabel, waLinkToCustomer } from '@/lib/agenda';
+import { msgOnTheWay, msgReportReady } from '@/lib/whatsapp-messages';
 
 interface WorkOrder {
   id: string;
@@ -454,6 +455,53 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                   <span>{activeModalWO.status === 'concluida' ? 'Concluída' : 'Concluir & Assinar'}</span>
                 </button>
               </div>
+
+              {/* Aviso rápido no WhatsApp conforme etapa */}
+              {activeModalWO.status === 'em_deslocamento' && (() => {
+                const url = waLinkToCustomer(
+                  activeModalWO.customer_phone,
+                  msgOnTheWay({
+                    customerName: activeModalWO.customer_name,
+                    technicianName: activeModalWO.technician_name || 'William Andrade',
+                    workOrderToken: activeModalWO.share_token,
+                  })
+                );
+                if (!url) return null;
+                return (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Avisar Cliente no WhatsApp (Estou a caminho + Link)</span>
+                  </a>
+                );
+              })()}
+
+              {activeModalWO.status === 'concluida' && (() => {
+                const url = waLinkToCustomer(
+                  activeModalWO.customer_phone,
+                  msgReportReady({
+                    customerName: activeModalWO.customer_name,
+                    orderNumber: activeModalWO.order_number,
+                    workOrderToken: activeModalWO.share_token,
+                  })
+                );
+                if (!url) return null;
+                return (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Enviar Laudo Técnico no WhatsApp</span>
+                  </a>
+                );
+              })()}
 
               {/* Ações Rápidas de Laudo e Assinatura */}
               <div className="flex items-center gap-2 pt-2">

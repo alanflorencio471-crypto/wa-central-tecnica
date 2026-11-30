@@ -18,7 +18,7 @@ export default async function AgendaPage() {
   const { profile, role } = ctx;
   const admin = createAdminSupabase();
 
-  const [{ data: workOrders }, { data: profiles }] = await Promise.all([
+  const [{ data: workOrders }, { data: profiles }, { data: userRoles }] = await Promise.all([
     admin
       .from('work_orders')
       .select('*, quotes(quote_number, share_token)')
@@ -27,14 +27,25 @@ export default async function AgendaPage() {
       .order('created_at', { ascending: false }),
     admin
       .from('profiles')
-      .select('id, full_name, role, status')
+      .select('id, full_name, email, status')
       .eq('status', 'active')
       .order('full_name', { ascending: true }),
+    admin.from('user_roles').select('user_id, role'),
   ]);
 
-  const technicians = (profiles || []).filter(
-    (p: any) => p.role === 'technician' || p.role === 'admin'
+  const roleByUser = new Map<string, string>(
+    (userRoles || []).map((r: any) => [r.user_id, r.role])
   );
+
+  // A princípio, apenas William Andrade atua como técnico de campo
+  const technicians = (profiles || [])
+    .map((p: any) => ({
+      id: p.id,
+      full_name: p.full_name,
+      email: p.email,
+      role: roleByUser.get(p.id) || 'technician',
+    }))
+    .filter((p: any) => p.email === 'william@waarcondicionado.com.br');
 
   return (
     <AppShell userName={profile.full_name} role={role}>

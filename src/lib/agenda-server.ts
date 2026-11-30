@@ -20,6 +20,13 @@ export async function ensureWorkOrderForQuote(
   const { count } = await supabase.from('work_orders').select('*', { count: 'exact', head: true });
   const orderNumber = `OS-2026-${String((count || 0) + 1).padStart(3, '0')}`;
 
+  // Busca William Andrade como técnico padrão inicial
+  const { data: defaultTech } = await supabase
+    .from('profiles')
+    .select('id, full_name')
+    .eq('email', 'william@waarcondicionado.com.br')
+    .maybeSingle();
+
   const payload: any = {
     order_number: orderNumber,
     quote_id: quote.id,
@@ -28,6 +35,8 @@ export async function ensureWorkOrderForQuote(
     customer_phone: quote.customer_phone,
     customer_address: quote.customer_address,
     customer_city: quote.customer_city,
+    technician_id: defaultTech?.id || null,
+    technician_name: defaultTech?.full_name || 'William Andrade',
     equipment_brand: quote.equipment_brand,
     equipment_model: quote.equipment_model,
     service_type: quote.service_type || 'instalacao',

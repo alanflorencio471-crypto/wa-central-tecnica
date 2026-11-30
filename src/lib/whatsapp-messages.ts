@@ -94,3 +94,28 @@ export function msgClientBooked(p: { quoteNumber: string; date: string; period: 
   const info = periodInfo(p.period);
   return `Olá! Agendei pelo site o atendimento do orçamento ${p.quoteNumber} para ${formatDateLong(p.date)}, período da ${info.label.toLowerCase()} (${info.hours}).`;
 }
+
+/** 6) Técnico -> cliente: aviso de deslocamento ("Estou a caminho"). */
+export function msgOnTheWay(p: {
+  customerName: string;
+  technicianName?: string | null;
+  workOrderToken?: string | null;
+}) {
+  return [
+    `Olá, ${firstName(p.customerName)}! Aqui é o ${p.technicianName || 'William'}, da W.A. Climatização.`,
+    'Já estou a caminho do seu atendimento.',
+    '',
+    'Acompanhe minha chegada ao vivo:',
+    trackingUrl(p.workOrderToken),
+  ].join('\n');
+}
+
+/** 7) Técnico -> cliente: serviço concluído + laudo técnico. */
+export function msgReportReady(p: { customerName: string; orderNumber: string; workOrderToken?: string | null }) {
+  return [
+    `Olá, ${firstName(p.customerName)}! Atendimento da ${p.orderNumber} concluído.`,
+    '',
+    'Seu laudo técnico e garantia de 90 dias estão disponíveis aqui:',
+    `${PUBLIC_BASE_URL}/laudo?token=${p.workOrderToken || ''}`,
+  ].join('\n');
+}
