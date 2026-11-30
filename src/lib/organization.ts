@@ -24,6 +24,7 @@ export interface OrganizationSettings {
 }
 
 export const DEFAULT_ORGANIZATION: OrganizationSettings = {
+  id: '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
   slug: 'wa-climatizacao',
   company_name: 'W.A. Climatização',
   trade_name: 'W.A. Climatização & Engenharia Térmica',
@@ -45,18 +46,24 @@ export const DEFAULT_ORGANIZATION: OrganizationSettings = {
     'Garantia legal de 90 dias sobre a mão de obra técnica e conformidade com normas técnicas do fabricante e Art. 26 do Código de Defesa do Consumidor.',
 };
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
- * Busca as configurações da empresa prestadora no Supabase.
- * Caso a tabela ainda não tenha sido populada ou ocorra erro, retorna as configurações padrão da W.A.
+ * Busca as configurações da empresa prestadora no Supabase pelo UUID (id) ou pelo slug.
+ * Caso ocorra erro ou o registro não exista, retorna as configurações padrão da W.A.
  */
-export async function getOrganizationSettings(slug = 'wa-climatizacao'): Promise<OrganizationSettings> {
+export async function getOrganizationSettings(identifier = 'wa-climatizacao'): Promise<OrganizationSettings> {
   try {
     const supabase = createAdminSupabase();
-    const { data, error } = await supabase
-      .from('organization_settings')
-      .select('*')
-      .eq('slug', slug)
-      .maybeSingle();
+    let query = supabase.from('organization_settings').select('*');
+
+    if (UUID_REGEX.test(identifier)) {
+      query = query.eq('id', identifier);
+    } else {
+      query = query.eq('slug', identifier);
+    }
+
+    const { data, error } = await query.maybeSingle();
 
     if (!error && data) {
       return {

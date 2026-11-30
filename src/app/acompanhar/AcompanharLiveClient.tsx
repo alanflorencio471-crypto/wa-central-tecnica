@@ -23,6 +23,7 @@ import {
   Printer
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { OrganizationSettings } from '@/lib/organization';
 
 interface WorkOrder {
   id: string;
@@ -56,11 +57,13 @@ interface OrderEvent {
 interface Props {
   initialWorkOrder: WorkOrder;
   initialEvents: OrderEvent[];
+  org?: OrganizationSettings;
 }
 
 export default function AcompanharLiveClient({
   initialWorkOrder,
   initialEvents,
+  org,
 }: Props) {
   const [order, setOrder] = useState<WorkOrder>(initialWorkOrder);
   const [events, setEvents] = useState<OrderEvent[]>(initialEvents);
@@ -152,8 +155,8 @@ export default function AcompanharLiveClient({
   const beforePhotos = events.filter((ev) => ev.event_type === 'foto_antes');
   const afterPhotos = events.filter((ev) => ev.event_type === 'foto_depois');
 
-  const whatsUrl = `https://wa.me/5519971011131?text=${encodeURIComponent(
-    `Olá! Estou acompanhando meu atendimento ${order.order_number} pelo portal e gostaria de tirar uma dúvida.`
+  const whatsUrl = `https://wa.me/${org?.whatsapp || '5519971011131'}?text=${encodeURIComponent(
+    `Olá! Estou acompanhando meu atendimento ${order.order_number} pela ${org?.company_name || 'Central'} e gostaria de tirar uma dúvida.`
   )}`;
 
   return (
@@ -161,6 +164,26 @@ export default function AcompanharLiveClient({
       {/* Card de Status Principal */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80">
         
+        {/* Marca da Empresa Prestadora */}
+        {org && (
+          <div className="flex items-center gap-3 pb-4 mb-4 border-b border-slate-100">
+            <div
+              style={{ backgroundColor: org.primary_color || '#0B2545' }}
+              className="w-10 h-10 rounded-xl text-white flex items-center justify-center p-2 shrink-0 shadow-sm"
+            >
+              {org.logo_url ? (
+                <img src={org.logo_url} alt={org.company_name} className="h-6 w-auto object-contain" />
+              ) : (
+                <Snowflake className="w-5 h-5 text-sky-400" />
+              )}
+            </div>
+            <div>
+              <span className="font-bold text-slate-900 text-sm block leading-tight">{org.company_name}</span>
+              <span className="text-[11px] text-slate-500 block">Equipe Técnica Especializada • {org.city}</span>
+            </div>
+          </div>
+        )}
+
         {/* Topo com Indicador AO VIVO */}
         <div className="flex items-center justify-between pb-5 border-b border-slate-100">
           <div className="flex items-center gap-2.5">

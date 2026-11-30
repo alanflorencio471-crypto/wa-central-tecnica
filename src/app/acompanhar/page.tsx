@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { getOrganizationSettings } from '@/lib/organization';
 import { 
   Snowflake, 
   CheckCircle2, 
@@ -83,6 +84,8 @@ export default async function AcompanharPage({
     }
   }
 
+  const org = await getOrganizationSettings(workOrder?.tenant_id);
+
   if (!workOrder) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
@@ -93,11 +96,11 @@ export default async function AcompanharPage({
             Sua proposta foi registrada e nossa equipe está preparando a escala técnica. Assim que o técnico for despachado, a linha do tempo entrará ao vivo aqui.
           </p>
           <a
-            href="https://wa.me/5519971011131"
+            href={`https://wa.me/${org.whatsapp}`}
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white transition text-sm"
           >
             <MessageSquare className="w-4 h-4" />
-            Falar com a Equipe W.A.
+            Falar com a Equipe {org.company_name}
           </a>
         </div>
       </div>
@@ -119,12 +122,13 @@ export default async function AcompanharPage({
         <AcompanharLiveClient 
           initialWorkOrder={workOrder}
           initialEvents={events || []}
+          org={org}
         />
 
         {/* Rodapé Seguro */}
         <div className="text-center text-xs text-slate-400 space-y-1 py-4">
-          <p>W.A. Climatização • Atendimento Técnico ao Vivo • Indaiatuba - SP</p>
-          <p>Suporte direto com nosso plantão técnico: (19) 97101-1131</p>
+          <p>{org.company_name} • Atendimento Técnico ao Vivo • {org.city} - {org.state}</p>
+          <p>Suporte direto com nosso plantão técnico: {org.phone}</p>
         </div>
       </div>
     </div>

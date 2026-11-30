@@ -40,7 +40,15 @@ export default async function PropostaPage({
   const token = resolvedParams?.token;
   const numero = resolvedParams?.numero;
 
-  const org = await getOrganizationSettings();
+  const supabase = createAdminSupabase();
+  let query = supabase.from('quotes').select('*');
+
+  if (token) query = query.eq('share_token', token);
+  else if (numero) query = query.eq('quote_number', numero);
+
+  const { data: quote, error } = await query.maybeSingle();
+
+  const org = await getOrganizationSettings(quote?.tenant_id);
 
   if (!token && !numero) {
     return (
@@ -63,14 +71,6 @@ export default async function PropostaPage({
     );
   }
 
-  const supabase = createAdminSupabase();
-  let query = supabase.from('quotes').select('*');
-
-  if (token) query = query.eq('share_token', token);
-  else if (numero) query = query.eq('quote_number', numero);
-
-  const { data: quote, error } = await query.maybeSingle();
-
   if (error || !quote) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
@@ -81,11 +81,11 @@ export default async function PropostaPage({
             Não encontramos um orçamento ativo correspondente a estes dados.
           </p>
           <a
-            href="https://wa.me/5519971011131"
+            href={`https://wa.me/${org.whatsapp}`}
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white transition text-sm"
           >
             <MessageSquare className="w-4 h-4" />
-            Falar com Suporte W.A.
+            Falar com {org.company_name}
           </a>
         </div>
       </div>
@@ -106,18 +106,27 @@ export default async function PropostaPage({
           {/* Cabeçalho da Empresa */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-100">
             <div className="flex items-center gap-3.5">
-              <div className="w-13 h-13 rounded-2xl bg-[#0B2545] text-white flex items-center justify-center shadow-md shadow-sky-950/20 shrink-0 p-3">
-                <Snowflake className="w-7 h-7 text-sky-400" />
+              <div
+                style={{ backgroundColor: org.primary_color || '#0B2545' }}
+                className="w-13 h-13 rounded-2xl text-white flex items-center justify-center shadow-md shadow-sky-950/20 shrink-0 p-3"
+              >
+                {org.logo_url ? (
+                  <img src={org.logo_url} alt={org.company_name} className="h-8 w-auto object-contain" />
+                ) : (
+                  <Snowflake className="w-7 h-7 text-sky-400" />
+                )}
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-lg font-black text-[#0B2545] tracking-tight">W.A. CLIMATIZAÇÃO</h1>
+                  <h1 className="text-lg font-black tracking-tight" style={{ color: org.primary_color || '#0B2545' }}>
+                    {org.company_name.toUpperCase()}
+                  </h1>
                   <span className="bg-sky-50 text-sky-700 text-[10px] font-bold px-2 py-0.5 rounded-full border border-sky-200">
                     Oficial
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Atendimento: (19) 97101-1131 • Indaiatuba & Região
+                  Atendimento: {org.phone} • {org.city} & Região
                 </p>
               </div>
             </div>
@@ -232,7 +241,7 @@ export default async function PropostaPage({
           <div className="mt-6 bg-slate-50 border border-slate-200/70 rounded-2xl p-4 sm:p-5">
             <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-sky-600" />
-              Padrão de Execução W.A. Incluso
+              Padrão de Execução {org.company_name} Incluso
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
               <div className="flex items-center gap-2">
