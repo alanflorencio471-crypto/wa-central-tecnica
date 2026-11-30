@@ -113,47 +113,59 @@ export async function POST(request: Request) {
           .update({ name: nome, city: cidade, updated_at: new Date().toISOString() })
           .eq('id', customerId);
       } else {
-        const { data: novo } = await supabase
+        const custData: any = {
+          name: nome,
+          phone: cleanPhone,
+          city: cidade,
+          address: tipoLocal,
+        };
+        let { data: novo, error: cErr } = await supabase
           .from('customers')
-          .insert({
-            tenant_id: '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
-            name: nome,
-            phone: cleanPhone,
-            city: cidade,
-            address: tipoLocal,
-          })
+          .insert({ ...custData, tenant_id: '631cc317-1b0e-4ab7-b222-cd61a51cce8c' })
           .select('id')
           .single();
+
+        if (cErr) {
+          const retry = await supabase.from('customers').insert(custData).select('id').single();
+          novo = retry.data;
+        }
         if (novo) customerId = novo.id;
       }
     }
 
     // 2. Cria o pedido pendente (vira orçamento quando a equipe revisar)
-    const { data: newQuote, error: quoteError } = await supabase
+    const quotePayload: any = {
+      quote_number: `SITE-${Date.now().toString().slice(-6)}`,
+      customer_id: customerId,
+      customer_name: nome,
+      customer_phone: cleanPhone || 'Não informado',
+      customer_city: cidade,
+      service_type: serviceKey,
+      equipment_brand: principal?.marca || null,
+      equipment_btus: principal?.btus ? String(principal.btus) : null,
+      equipment_model: detalhes || null,
+      quantity: qtdTotal,
+      status: 'Pendente',
+      operator_name: 'Site W.A.',
+      share_token: crypto.randomUUID().replace(/-/g, ''),
+      items: analise.aparelhos.map((a) => ({
+        desc: `${servico || a.servico}${a.marca ? ' — ' + a.marca : ''}${a.btus ? ' ' + a.btus + ' BTUs' : ''}`,
+        ...a,
+      })),
+      notes: JSON.stringify({ ...analise, tipoLocal, periodo, raw }),
+    };
+
+    let { data: newQuote, error: quoteError } = await supabase
       .from('quotes')
-      .insert({
-        tenant_id: '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
-        quote_number: `SITE-${Date.now().toString().slice(-6)}`,
-        customer_id: customerId,
-        customer_name: nome,
-        customer_phone: cleanPhone || 'Não informado',
-        customer_city: cidade,
-        service_type: serviceKey,
-        equipment_brand: principal?.marca || null,
-        equipment_btus: principal?.btus ? String(principal.btus) : null,
-        equipment_model: detalhes || null,
-        quantity: qtdTotal,
-        status: 'Pendente',
-        operator_name: 'Site W.A.',
-        share_token: crypto.randomUUID().replace(/-/g, ''),
-        items: analise.aparelhos.map((a) => ({
-          desc: `${servico || a.servico}${a.marca ? ' — ' + a.marca : ''}${a.btus ? ' ' + a.btus + ' BTUs' : ''}`,
-          ...a,
-        })),
-        notes: JSON.stringify({ ...analise, tipoLocal, periodo, raw }),
-      })
+      .insert({ ...quotePayload, tenant_id: '631cc317-1b0e-4ab7-b222-cd61a51cce8c' })
       .select('*')
       .single();
+
+    if (quoteError) {
+      const retry = await supabase.from('quotes').insert(quotePayload).select('*').single();
+      newQuote = retry.data;
+      quoteError = retry.error;
+    }
 
     if (quoteError) {
       console.error('Erro ao inserir lead do site:', quoteError);

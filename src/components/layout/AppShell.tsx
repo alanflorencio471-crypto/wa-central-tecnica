@@ -38,11 +38,11 @@ export function AppShell({ children, userName, role }: AppShellProps) {
 
   const navItems = [
     { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
-    { href: '/apresentacao', label: 'Vídeo Institucional', icon: Video },
-    { href: '/simulador', label: 'Simulador da Jornada', icon: PlayCircle },
-    { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
+    { href: '/orcamentos', label: 'Gestão de Orçamentos', icon: FileText },
     { href: '/ordens-servico', label: 'Ordens de Serviço', icon: ClipboardList },
     { href: '/estoque', label: 'Estoque & Insumos', icon: Package },
+    { href: '/apresentacao', label: 'Vídeo Institucional', icon: Video },
+    { href: '/simulador', label: 'Simulador da Jornada', icon: PlayCircle },
     { href: '/pmoc', label: 'Contratos PMOC', icon: ShieldCheck },
     { href: '/assistente', label: 'IA Técnica', icon: Bot },
     { href: '/scanner', label: 'Ler Etiqueta', icon: Camera },
@@ -176,10 +176,10 @@ export function AppShell({ children, userName, role }: AppShellProps) {
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 grid grid-cols-5 py-1.5 shadow-lg">
         {[
           { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
+          { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
+          { href: '/ordens-servico', label: 'OSs', icon: ClipboardList },
+          { href: '/estoque', label: 'Estoque', icon: Package },
           { href: '/assistente', label: 'IA', icon: Bot },
-          { href: '/scanner', label: 'Etiqueta', icon: Camera },
-          { href: '/erros', label: 'Erros', icon: AlertTriangle },
-          { href: '/manuais', label: 'Manuais', icon: BookOpen },
         ].map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
