@@ -21,11 +21,12 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
+import { UserRole } from '@/modules/iam/types';
 
 interface AppShellProps {
   children: React.ReactNode;
   userName: string;
-  role: 'admin' | 'technician';
+  role: UserRole;
 }
 
 export function AppShell({ children, userName, role }: AppShellProps) {
@@ -112,7 +113,13 @@ export function AppShell({ children, userName, role }: AppShellProps) {
             <div className="min-w-0">
               <p className="text-xs font-semibold text-white truncate">{userName}</p>
               <p className="text-[11px] text-sky-300 capitalize">
-                {role === 'admin' ? 'Administrador' : 'Técnico de Campo'}
+                {role === 'admin'
+                  ? 'Administrador'
+                  : role === 'commercial'
+                  ? 'Orçamentista'
+                  : role === 'client'
+                  ? 'Cliente'
+                  : 'Técnico de Campo'}
               </p>
             </div>
             <button

@@ -85,6 +85,7 @@ export async function POST(request: Request) {
       operador = 'Alan',
       itens = [],
       observacoes = '',
+      tenantId = '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
     } = body;
 
     if (!numero || !cliente) {
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
       } else {
         const { data: newCustomer } = await supabase
           .from('customers')
-          .insert({ name: cliente, phone: cleanPhone, city: cidade })
+          .insert({ tenant_id: tenantId, name: cliente, phone: cleanPhone, city: cidade })
           .select('id')
           .single();
         if (newCustomer) customerId = newCustomer.id;
@@ -159,6 +160,7 @@ export async function POST(request: Request) {
       const { data, error } = await supabase
         .from('quotes')
         .insert({
+          tenant_id: tenantId,
           quote_number: numero,
           customer_id: customerId,
           customer_name: cliente,

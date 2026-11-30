@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { UserRole, getRolePermissions, PermissionCheck } from '@/modules/iam/types';
 
 export function createServerSupabase() {
   const cookieStore = cookies();
@@ -40,7 +41,16 @@ export function createAdminSupabase() {
   );
 }
 
-export async function getAuthenticatedUserContext() {
+export interface AuthenticatedUserContext {
+  user: any;
+  profile: any;
+  role: UserRole;
+  tenantId: string;
+  permissions: PermissionCheck;
+  supabase: ReturnType<typeof createServerSupabase>;
+}
+
+export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserContext | null> {
   const supabase = createServerSupabase();
   const {
     data: { user },
@@ -67,10 +77,20 @@ export async function getAuthenticatedUserContext() {
     .eq('user_id', user.id)
     .single();
 
+  const role = (roleRow?.role || profile.role || 'technician') as UserRole;
+  const tenantId = (profile.tenant_id as string) || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
+  const permissions = getRolePermissions(role);
+
   return {
     user,
-    profile,
-    role: (roleRow?.role || 'technician') as 'admin' | 'technician',
+    profile: {
+      ...profile,
+      tenant_id: tenantId,
+      role,
+    },
+    role,
+    tenantId,
+    permissions,
     supabase,
   };
 }

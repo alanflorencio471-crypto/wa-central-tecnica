@@ -24,7 +24,10 @@ export async function POST(request: Request) {
       const count = Math.floor(Math.random() * 900) + 100;
       const contractNumber = body.contract_number || `PMOC-${year}-${count}`;
 
+      const tenantId = body.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
+
       const payload = {
+        tenant_id: tenantId,
         contract_number: contractNumber,
         customer_name: body.customer_name,
         customer_document: body.customer_document || '',
@@ -62,7 +65,10 @@ export async function POST(request: Request) {
       const randomSeq = Math.floor(Math.random() * 900) + 100;
       const orderNumber = `OS-PMOC-${year}-${randomSeq}`;
 
+      const tenantId = body.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
+
       const osPayload = {
+        tenant_id: tenantId,
         order_number: orderNumber,
         customer_name: customerName,
         customer_phone: customerPhone || '',

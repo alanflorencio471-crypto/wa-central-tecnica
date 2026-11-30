@@ -82,14 +82,16 @@ export default async function AdminPage({
 
     await supaAdmin.from('profiles').upsert({
       id: created.user.id,
+      tenant_id: authCtx.tenantId,
       full_name: fullName,
       email,
+      role,
       status: 'active',
       ai_daily_limit: 60,
     });
 
     await supaAdmin.from('user_roles').upsert(
-      { user_id: created.user.id, role, granted_by: authCtx.user.id },
+      { user_id: created.user.id, tenant_id: authCtx.tenantId, role, granted_by: authCtx.user.id },
       { onConflict: 'user_id' }
     );
 

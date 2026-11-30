@@ -115,7 +115,13 @@ export async function POST(request: Request) {
       } else {
         const { data: novo } = await supabase
           .from('customers')
-          .insert({ name: nome, phone: cleanPhone, city: cidade, address: tipoLocal })
+          .insert({
+            tenant_id: '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
+            name: nome,
+            phone: cleanPhone,
+            city: cidade,
+            address: tipoLocal,
+          })
           .select('id')
           .single();
         if (novo) customerId = novo.id;
@@ -126,6 +132,7 @@ export async function POST(request: Request) {
     const { data: newQuote, error: quoteError } = await supabase
       .from('quotes')
       .insert({
+        tenant_id: '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
         quote_number: `SITE-${Date.now().toString().slice(-6)}`,
         customer_id: customerId,
         customer_name: nome,

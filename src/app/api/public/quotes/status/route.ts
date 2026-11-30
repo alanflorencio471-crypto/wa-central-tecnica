@@ -51,6 +51,7 @@ export async function POST(request: Request) {
         const { data: newWO, error: errWO } = await supabase
           .from('work_orders')
           .insert({
+            tenant_id: quote.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
             order_number: orderNumber,
             quote_id: quote.id,
             customer_id: quote.customer_id,
