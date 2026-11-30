@@ -237,6 +237,39 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     }
   }
 
+  // Sincronizar Resposta do WhatsApp (1 para Aprovar, 2 para Dúvida, 3 para Recusar)
+  async function handleSyncWhatsAppReply(quoteId: string, replyCode: '1' | '2' | '3') {
+    setLoadingAction(quoteId);
+    try {
+      const res = await fetch('/manual/api/public/quotes/whatsapp-reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quoteId, message: replyCode }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setQuotes((prev) =>
+          prev.map((q) => (q.id === quoteId ? { ...q, status: json.newStatus } : q))
+        );
+        if (refiningQuote && refiningQuote.id === quoteId) {
+          setRefiningQuote((prev) => prev ? { ...prev, status: json.newStatus } : null);
+        }
+        alert(
+          `✓ Resposta do WhatsApp sincronizada com o ERP!\nStatus: ${json.newStatus}.${
+            json.workOrder ? `\nOrdem de Serviço ${json.workOrder.order_number} gerada automaticamente!` : ''
+          }`
+        );
+      } else {
+        alert('Erro ao sincronizar: ' + (json.error || 'Erro desconhecido.'));
+      }
+    } catch (err: any) {
+      console.error(err);
+      alert('Erro ao comunicar com o servidor: ' + err.message);
+    } finally {
+      setLoadingAction(null);
+    }
+  }
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       {/* Barra de Filtros e Busca */}
@@ -358,16 +391,32 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                             ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                             : q.status === 'Recusado'
                             ? 'bg-rose-50 text-rose-800 border-rose-200'
+                            : q.status === 'Em Negociação'
+                            ? 'bg-amber-50 text-amber-800 border-amber-300'
                             : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                       >
                         <option value="Pendente">Pendente</option>
+                        <option value="Em Negociação">Em Negociação</option>
                         <option value="Aprovado">Aprovado</option>
                         <option value="Recusado">Recusado</option>
                       </select>
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {/* Botão Rápido: Cliente Digitou 1 (Aprovou) */}
+                        {q.status !== 'Aprovado' && q.total > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleSyncWhatsAppReply(q.id, '1')}
+                            disabled={loadingAction === q.id}
+                            title="Sincronizar: Cliente respondeu '1' ou 'APROVAR' no WhatsApp (aprova e gera OS)"
+                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
+                          >
+                            <span>1️⃣ Aprovar</span>
+                          </button>
+                        )}
+
                         {/* Botão Refinar Orçamento */}
                         <button
                           onClick={() => handleOpenRefine(q)}
@@ -622,6 +671,39 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
               </div>
             </div>
 
+            {/* Sincronização Direta de Resposta do WhatsApp */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                  Sincronização de Resposta do WhatsApp
+                </span>
+                <span className="text-[11px] text-slate-500 block mt-0.5">
+                  Quando o cliente responder no chat com 1 (Aprovação) ou 2 (Dúvida), registre com 1 clique:
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSyncWhatsAppReply(refiningQuote.id, '1')}
+                  disabled={loadingAction === refiningQuote.id}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition"
+                  title="Sincronizar que o cliente digitou 1 no WhatsApp (muda status para Aprovado e cria OS)"
+                >
+                  1️⃣ Cliente Digitou 1 (Aprovar & Gerar OS)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSyncWhatsAppReply(refiningQuote.id, '2')}
+                  disabled={loadingAction === refiningQuote.id}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition"
+                  title="Sincronizar que o cliente digitou 2 no WhatsApp (muda status para Em Negociação)"
+                >
+                  2️⃣ Cliente Digitou 2 (Dúvida)
+                </button>
+              </div>
+            </div>
+
             {/* Ações do Rodapé */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
               <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -697,13 +779,15 @@ ${itemsFormatted || '• 1x Serviço Técnico Especializado Padrão W.A.'}
 🔒 *Pagamento Seguro:* Você *NÃO* paga nada antecipado. O pagamento é realizado ao técnico após o serviço concluído e testado!
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━
-👇 *COMO DESEJA PROSSEGUIR?*
+👇 *COMO DESEJA PROSSEGUIR? (Toque para responder)*
 
 1️⃣ *APROVAR E AGENDAR:*
-Responda *1* ou *APROVAR* aqui no chat.
+Responda *1* ou toque no link:
+👉 https://wa.me/5519971011131?text=1%20-%20Aprovar%20e%20Agendar%20Proposta%20${refiningQuote.quote_number}
 
-2️⃣ *TIRAR DÚVIDAS:*
-Responda *2* ou mande sua dúvida por aqui.
+2️⃣ *TIRAR DÚVIDAS / NEGOCIAR:*
+Responda *2* ou toque no link:
+👉 https://wa.me/5519971011131?text=2%20-%20Tenho%20d%C3%BAvidas%20sobre%20o%20or%C3%A7amento%20${refiningQuote.quote_number}
 
 3️⃣ *VER PROPOSTA DIGITAL & AGENDAR NA WEB:*
 👉 https://waarcondicionado.com.br/manual/proposta?token=${refiningQuote.share_token}
