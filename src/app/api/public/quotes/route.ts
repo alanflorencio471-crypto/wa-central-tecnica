@@ -110,11 +110,16 @@ export async function POST(request: Request) {
           .update({ name: cliente, city: cidade, updated_at: new Date().toISOString() })
           .eq('id', customerId);
       } else {
-        const { data: newCustomer } = await supabase
+        const custData: any = { name: cliente, phone: cleanPhone, city: cidade };
+        let { data: newCustomer, error: cErr } = await supabase
           .from('customers')
-          .insert({ tenant_id: tenantId, name: cliente, phone: cleanPhone, city: cidade })
+          .insert({ tenant_id: tenantId, ...custData })
           .select('id')
           .single();
+        if (cErr) {
+          const retry = await supabase.from('customers').insert(custData).select('id').single();
+          newCustomer = retry.data;
+        }
         if (newCustomer) customerId = newCustomer.id;
       }
     }
@@ -128,28 +133,31 @@ export async function POST(request: Request) {
 
     let savedQuote;
     if (existingQuote) {
+      const updatePayload: any = {
+        customer_id: customerId,
+        customer_name: cliente,
+        customer_phone: cleanPhone,
+        customer_city: cidade,
+        status,
+        service_type: servico,
+        equipment_brand: marca || null,
+        equipment_model: modelo || null,
+        equipment_btus: btus ? String(btus) : null,
+        quantity: Number(qtd) || 1,
+        pipe_length_meters: Number(metros) || 0,
+        subtotal: Number(total) || 0,
+        total: Number(total) || 0,
+        total_pix: Number(totalPix) || 0,
+        pix_discount_pct: Number(pixPct) || 0,
+        operator_name: operador,
+        notes: observacoes,
+        items: Array.isArray(itens) ? itens : [],
+        updated_at: new Date().toISOString(),
+      };
+
       const { data, error } = await supabase
         .from('quotes')
-        .update({
-          customer_id: customerId,
-          customer_name: cliente,
-          customer_phone: cleanPhone,
-          customer_city: cidade,
-          status,
-          service_type: servico,
-          equipment_brand: marca || null,
-          equipment_model: modelo || null,
-          equipment_btus: btus ? String(btus) : null,
-          quantity: Number(qtd) || 1,
-          pipe_length_meters: Number(metros) || 0,
-          total: Number(total) || 0,
-          total_pix: Number(totalPix) || 0,
-          pix_discount_pct: Number(pixPct) || 0,
-          operator_name: operador,
-          notes: observacoes,
-          items: Array.isArray(itens) ? itens : [],
-          updated_at: new Date().toISOString(),
-        })
+        .update(updatePayload)
         .eq('id', existingQuote.id)
         .select()
         .single();
@@ -157,33 +165,39 @@ export async function POST(request: Request) {
       if (error) throw error;
       savedQuote = data;
     } else {
-      const { data, error } = await supabase
+      const insertPayload: any = {
+        quote_number: numero,
+        customer_id: customerId,
+        customer_name: cliente,
+        customer_phone: cleanPhone,
+        customer_city: cidade,
+        status,
+        service_type: servico,
+        equipment_brand: marca || null,
+        equipment_model: modelo || null,
+        equipment_btus: btus ? String(btus) : null,
+        quantity: Number(qtd) || 1,
+        pipe_length_meters: Number(metros) || 0,
+        subtotal: Number(total) || 0,
+        total: Number(total) || 0,
+        total_pix: Number(totalPix) || 0,
+        pix_discount_pct: Number(pixPct) || 0,
+        operator_name: operador,
+        notes: observacoes,
+        items: Array.isArray(itens) ? itens : [],
+      };
+
+      let { data, error } = await supabase
         .from('quotes')
-        .insert({
-          tenant_id: tenantId,
-          quote_number: numero,
-          customer_id: customerId,
-          customer_name: cliente,
-          customer_phone: cleanPhone,
-          customer_city: cidade,
-          status,
-          service_type: servico,
-          equipment_brand: marca || null,
-          equipment_model: modelo || null,
-          equipment_btus: btus ? String(btus) : null,
-          quantity: Number(qtd) || 1,
-          pipe_length_meters: Number(metros) || 0,
-          subtotal: Number(total) || 0,
-          total: Number(total) || 0,
-          total_pix: Number(totalPix) || 0,
-          pix_discount_pct: Number(pixPct) || 0,
-          operator_name: operador,
-          notes: observacoes,
-          items: Array.isArray(itens) ? itens : [],
-        })
+        .insert({ tenant_id: tenantId, ...insertPayload })
         .select()
         .single();
 
+      if (error) {
+        const retry = await supabase.from('quotes').insert(insertPayload).select().single();
+        data = retry.data;
+        error = retry.error;
+      }
       if (error) throw error;
       savedQuote = data;
     }

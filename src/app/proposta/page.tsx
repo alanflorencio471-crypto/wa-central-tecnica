@@ -235,7 +235,7 @@ export default async function PropostaPage({
                       )}
                     </div>
                     <span className="font-bold text-slate-900 shrink-0">
-                      {formatBRL(it.valorFinal || it.preco || 0)}
+                      {formatBRL(it.total || it.valorFinal || it.preco || (it.unit_price ? it.unit_price * (it.qtd || 1) : 0))}
                     </span>
                   </div>
                 ))

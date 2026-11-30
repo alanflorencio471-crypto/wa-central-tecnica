@@ -2,18 +2,22 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { 
-  Search, 
-  Filter, 
-  ExternalLink, 
-  MessageSquare, 
-  ClipboardCheck, 
-  CheckCircle2, 
-  Clock, 
-  XCircle, 
-  AirVent,
+import {
+  Search,
+  ExternalLink,
+  MessageSquare,
+  CheckCircle2,
   MapPin,
-  Loader2
+  Loader2,
+  Wrench,
+  X,
+  Plus,
+  Trash2,
+  DollarSign,
+  Calendar,
+  Sparkles,
+  Phone,
+  FileCheck,
 } from 'lucide-react';
 
 interface QuoteItem {
@@ -27,11 +31,20 @@ interface QuoteItem {
   equipment_brand?: string;
   equipment_model?: string;
   equipment_btus?: string;
+  subtotal?: number;
   total: number;
   total_pix: number;
+  pix_discount_pct?: number;
   share_token?: string;
   created_at: string;
   items?: any[];
+  notes?: string;
+}
+
+interface RefineItem {
+  description: string;
+  quantity: number;
+  unit_price: number;
 }
 
 export default function OrcamentosManager({ initialQuotes }: { initialQuotes: QuoteItem[] }) {
@@ -39,6 +52,14 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'todos' | 'Pendente' | 'Aprovado' | 'Recusado'>('todos');
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
+
+  // Estado do Modal de Refinamento Humano
+  const [refiningQuote, setRefiningQuote] = useState<QuoteItem | null>(null);
+  const [refineItems, setRefineItems] = useState<RefineItem[]>([]);
+  const [pixDiscountPct, setPixDiscountPct] = useState<number>(5);
+  const [refineStatus, setRefineStatus] = useState<string>('Pendente');
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [saveSuccessMessage, setSaveSuccessMessage] = useState<string | null>(null);
 
   const filtered = quotes.filter((q) => {
     const matchesStatus = statusFilter === 'todos' || q.status === statusFilter;
@@ -54,6 +75,141 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     return matchesStatus && matchesSearch;
   });
 
+  function formatBRL(val: number) {
+    return (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  // Abre o modal de refinamento carregando os itens do lead
+  function handleOpenRefine(q: QuoteItem) {
+    setRefiningQuote(q);
+    setSaveSuccessMessage(null);
+    setRefineStatus(q.status || 'Pendente');
+    setPixDiscountPct(q.pix_discount_pct || 5);
+
+    // Carrega itens existentes ou prepara o item inicial baseado no que o cliente pediu
+    let existing: RefineItem[] = [];
+    if (Array.isArray(q.items) && q.items.length > 0) {
+      existing = q.items.map((it: any) => ({
+        description: it.desc || it.description || `${q.service_type || 'Serviço'} • ${q.equipment_brand || 'Ar-Condicionado'}`,
+        quantity: Number(it.qtd || it.quantity) || 1,
+        unit_price: Number(it.unit_price || it.preco || it.valor) || (q.total > 0 ? q.total : 180),
+      }));
+    } else {
+      // Prepara item padrão a partir da solicitação
+      const desc = `${q.service_type || 'Higienização e Limpeza'} — ${q.equipment_brand || 'Aparelho'} ${q.equipment_btus ? q.equipment_btus + ' BTUs' : ''}`.trim();
+      existing = [
+        {
+          description: desc || 'Mão de Obra Especializada em Climatização',
+          quantity: 1,
+          unit_price: q.total > 0 ? q.total : 180.0,
+        },
+      ];
+    }
+    setRefineItems(existing);
+  }
+
+  function handleCloseRefine() {
+    setRefiningQuote(null);
+    setSaveSuccessMessage(null);
+  }
+
+  // Manipulação de Itens no Modal
+  function handleItemChange(index: number, field: keyof RefineItem, value: any) {
+    setRefineItems((prev) => {
+      const copy = [...prev];
+      copy[index] = { ...copy[index], [field]: value };
+      return copy;
+    });
+  }
+
+  function handleAddItem(desc: string = 'Novo Serviço / Insumo', price: number = 0) {
+    setRefineItems((prev) => [
+      ...prev,
+      { description: desc, quantity: 1, unit_price: price },
+    ]);
+  }
+
+  function handleRemoveItem(index: number) {
+    setRefineItems((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  // Cálculos do Orçamento
+  const subtotal = refineItems.reduce((acc, it) => acc + (Number(it.quantity) || 1) * (Number(it.unit_price) || 0), 0);
+  const discountAmount = (subtotal * (Number(pixDiscountPct) || 0)) / 100;
+  const totalPix = subtotal - discountAmount;
+
+  // Salvar no Banco de Dados
+  async function handleSaveRefinement() {
+    if (!refiningQuote) return;
+    setIsSaving(true);
+    setSaveSuccessMessage(null);
+
+    try {
+      const payload = {
+        numero: refiningQuote.quote_number,
+        cliente: refiningQuote.customer_name,
+        fone: refiningQuote.customer_phone,
+        cidade: refiningQuote.customer_city,
+        status: refineStatus,
+        servico: refiningQuote.service_type || 'instalacao',
+        marca: refiningQuote.equipment_brand,
+        modelo: refiningQuote.equipment_model,
+        btus: refiningQuote.equipment_btus,
+        qtd: refineItems.length,
+        total: subtotal,
+        totalPix: totalPix,
+        pixPct: pixDiscountPct,
+        operador: 'Alan (Orçamentista)',
+        itens: refineItems.map((it) => ({
+          desc: it.description,
+          nome: it.description,
+          qtd: it.quantity,
+          unit_price: it.unit_price,
+          preco: it.unit_price,
+          total: it.quantity * it.unit_price,
+          valorFinal: it.quantity * it.unit_price,
+        })),
+        observacoes: refiningQuote.notes || '',
+      };
+
+      const res = await fetch('/manual/api/public/quotes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        throw new Error('Falha ao salvar orçamento.');
+      }
+
+      const json = await res.json();
+      const updatedQuote = json.quote || json.savedQuote;
+
+      // Atualiza lista local
+      setQuotes((prev) =>
+        prev.map((q) =>
+          q.quote_number === refiningQuote.quote_number
+            ? {
+                ...q,
+                total: subtotal,
+                total_pix: totalPix,
+                status: refineStatus,
+                items: refineItems,
+              }
+            : q
+        )
+      );
+
+      setSaveSuccessMessage('Orçamento refinado e salvo com sucesso no banco de dados!');
+    } catch (err: any) {
+      console.error(err);
+      alert('Erro ao salvar refinamento: ' + err.message);
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  // Atualizar Status Rápido na Tabela
   async function handleUpdateStatus(quoteId: string, newStatus: string) {
     setLoadingAction(quoteId);
     try {
@@ -76,10 +232,6 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     } finally {
       setLoadingAction(null);
     }
-  }
-
-  function formatBRL(val: number) {
-    return (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 
   return (
@@ -139,13 +291,14 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                 const cleanPhone = (q.customer_phone || '').replace(/\D/g, '');
                 const whatsUrl = cleanPhone
                   ? `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(
-                      `Olá, ${q.customer_name}! Tudo bem? Gostaria de falar sobre a proposta ${q.quote_number} da W.A. Climatização.`
+                      `Olá, ${q.customer_name}! Tudo bem? Gostaria de falar sobre o orçamento ${q.quote_number} da W.A. Climatização.`
                     )}`
                   : null;
 
+                // Corrigido: /proposta sem prefixar /manual duplicado
                 const viewUrl = q.share_token
-                  ? `/manual/proposta?token=${q.share_token}`
-                  : `/manual/proposta?numero=${encodeURIComponent(q.quote_number)}`;
+                  ? `/proposta?token=${q.share_token}`
+                  : `/proposta?numero=${encodeURIComponent(q.quote_number)}`;
 
                 return (
                   <tr key={q.id} className="hover:bg-slate-50/70 transition">
@@ -179,9 +332,12 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                         </>
                       ) : (
                         <div>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-800 border border-amber-300">
-                            Aguardando Refinamento
-                          </span>
+                          <button
+                            onClick={() => handleOpenRefine(q)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/20 text-amber-800 border border-amber-300 hover:bg-amber-500/30 transition"
+                          >
+                            <Wrench className="w-3 h-3" /> Aguardando Refinamento
+                          </button>
                           <span className="text-[10px] text-slate-500 block mt-0.5">Lead do Site (R$ 0,00)</span>
                         </div>
                       )}
@@ -206,6 +362,17 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {/* Botão Refinar Orçamento */}
+                        <button
+                          onClick={() => handleOpenRefine(q)}
+                          title="Refinar e Precificar Orçamento"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition"
+                        >
+                          <Wrench className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Refinar</span>
+                        </button>
+
+                        {/* Botão Visualizar Proposta Oficial (Corrigido para evitar 404) */}
                         <Link
                           href={viewUrl}
                           target="_blank"
@@ -215,6 +382,7 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                           <ExternalLink className="w-4 h-4" />
                         </Link>
 
+                        {/* Botão WhatsApp */}
                         {whatsUrl && (
                           <a
                             href={whatsUrl}
@@ -233,6 +401,280 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* MODAL DE REFINAMENTO HUMANO DO ORÇAMENTO (DESIGN SYSTEM DO ERP) */}
+      {refiningQuote && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full p-5 sm:p-6 my-8 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+            
+            {/* Cabeçalho do Modal */}
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">
+                    REFINAMENTO COMERCIAL
+                  </span>
+                  <span className="text-xs text-slate-400 font-mono">W.A. ERP & Central Técnica</span>
+                </div>
+                <h2 className="text-xl font-bold text-slate-900 tracking-tight mt-1 flex items-center gap-2">
+                  Refinar Orçamento #{refiningQuote.quote_number}
+                </h2>
+              </div>
+              <button
+                onClick={handleCloseRefine}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Alerta de Sucesso */}
+            {saveSuccessMessage && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2 font-medium">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                {saveSuccessMessage}
+              </div>
+            )}
+
+            {/* Card com os Dados da Solicitação Original do Cliente */}
+            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                Dados Capturados no Site / WhatsApp
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Cliente / Solicitante</span>
+                  <span className="font-bold text-slate-800">{refiningQuote.customer_name}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Telefone / Contato</span>
+                  <span className="font-semibold text-slate-700">{refiningQuote.customer_phone || 'Não informado'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Cidade / Região</span>
+                  <span className="font-semibold text-slate-700">{refiningQuote.customer_city || 'Indaiatuba'}</span>
+                </div>
+              </div>
+              <div className="pt-2 border-t border-slate-200/80 text-xs flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>
+                  <strong className="text-slate-600">Aparelho:</strong>{' '}
+                  {refiningQuote.equipment_brand || 'VIX'} {refiningQuote.equipment_btus ? `(${refiningQuote.equipment_btus} BTUs)` : ''}
+                </span>
+                <span>
+                  <strong className="text-slate-600">Serviço:</strong> {refiningQuote.service_type || 'Higienização'}
+                </span>
+                {refiningQuote.equipment_model && (
+                  <span>
+                    <strong className="text-slate-600">Obs/Horário:</strong> {refiningQuote.equipment_model}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Tabela de Itens e Precificação Humana */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <DollarSign className="w-4 h-4 text-sky-600" /> Itens, Peças e Mão de Obra do Orçamento
+                </h3>
+                <span className="text-[11px] text-slate-400">Adicione ou ajuste os valores reais</span>
+              </div>
+
+              {/* Botões de Inserção Rápida */}
+              <div className="flex flex-wrap gap-1.5 pb-1">
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Higienização e Limpeza Bactericida (Produto ANVISA)', 180)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Higienização (R$ 180)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Instalação Padrão Fabricante Split 9k/12k (Tubulação até 3m)', 650)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Instalação Split (R$ 650)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Carga e Balanceamento de Fluido R410A', 220)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Carga de Gás (R$ 220)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Metro Adicional de Linha Frigorígena de Cobre 1/4 e 3/8', 60)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Tubo Cobre (R$ 60/m)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Item / Peça Personalizada', 0)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition"
+                >
+                  + Item Livre
+                </button>
+              </div>
+
+              {/* Tabela de Linhas de Itens */}
+              <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100 text-xs">
+                {refineItems.map((item, index) => (
+                  <div key={index} className="p-2.5 sm:p-3 bg-white flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3">
+                    <div className="flex-1 w-full sm:w-auto">
+                      <input
+                        type="text"
+                        value={item.description}
+                        onChange={(e) => handleItemChange(index, 'description', e.target.value)}
+                        placeholder="Descrição do serviço ou material..."
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-sky-500 font-medium"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-slate-400">Qtd:</span>
+                        <input
+                          type="number"
+                          min="1"
+                          value={item.quantity}
+                          onChange={(e) => handleItemChange(index, 'quantity', Number(e.target.value))}
+                          className="w-14 px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-center focus:outline-none focus:border-sky-500"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-slate-400">Unit (R$):</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={item.unit_price}
+                          onChange={(e) => handleItemChange(index, 'unit_price', Number(e.target.value))}
+                          className="w-24 px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-mono text-right focus:outline-none focus:border-sky-500"
+                        />
+                      </div>
+                      <span className="w-20 text-right font-bold text-slate-800 font-mono text-xs">
+                        {formatBRL(item.quantity * item.unit_price)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveItem(index)}
+                        className="p-1 text-slate-400 hover:text-rose-600 transition"
+                        title="Remover Item"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Resumo Financeiro & Condições Comerciais */}
+            <div className="bg-slate-900 text-white rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div className="space-y-1">
+                <span className="text-xs text-slate-400 block">Condição de Pagamento Especial</span>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-emerald-400 font-semibold">Desconto à vista no PIX:</span>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min="0"
+                      max="30"
+                      value={pixDiscountPct}
+                      onChange={(e) => setPixDiscountPct(Number(e.target.value))}
+                      className="w-12 px-1.5 py-0.5 rounded bg-slate-800 text-white text-center font-bold text-xs border border-slate-700"
+                    />
+                    <span>%</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 pt-1 text-xs">
+                  <span className="text-slate-400">Status do Orçamento:</span>
+                  <select
+                    value={refineStatus}
+                    onChange={(e) => setRefineStatus(e.target.value)}
+                    className="bg-slate-800 text-white text-xs rounded px-2 py-0.5 border border-slate-700 font-semibold"
+                  >
+                    <option value="Pendente">Pendente (Enviar para o Cliente)</option>
+                    <option value="Aprovado">Aprovado (Já negociado e aceito)</option>
+                    <option value="Recusado">Recusado</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="text-right">
+                <div className="text-xs text-slate-400">
+                  Subtotal (Cartão até 3x): <span className="font-mono">{formatBRL(subtotal)}</span>
+                </div>
+                <div className="text-2xl font-black text-emerald-400 font-mono mt-0.5">
+                  {formatBRL(totalPix)}{' '}
+                  <span className="text-xs font-normal text-slate-400 font-sans">no PIX</span>
+                </div>
+                <div className="text-[10px] text-slate-500">Validade da proposta: 7 dias úteis</div>
+              </div>
+            </div>
+
+            {/* Ações do Rodapé */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                {/* Link Direto para Ver a Proposta (Sem 404) */}
+                <Link
+                  href={
+                    refiningQuote.share_token
+                      ? `/proposta?token=${refiningQuote.share_token}`
+                      : `/proposta?numero=${encodeURIComponent(refiningQuote.quote_number)}`
+                  }
+                  target="_blank"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Ver Proposta do Cliente
+                </Link>
+
+                {/* Botão WhatsApp */}
+                {refiningQuote.customer_phone && (
+                  <a
+                    href={`https://wa.me/55${refiningQuote.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(
+                      `Olá, ${refiningQuote.customer_name}! Analisamos sua solicitação técnica e seu orçamento oficial #${refiningQuote.quote_number} está pronto: R$ ${totalPix.toFixed(2)} no PIX. Confira no link: http://wa-arcondicionado.com.br/manual/proposta?token=${refiningQuote.share_token}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" /> Enviar WhatsApp
+                  </a>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleCloseRefine}
+                  className="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-100 transition"
+                >
+                  Fechar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveRefinement}
+                  disabled={isSaving}
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shadow-md shadow-sky-600/20 transition disabled:opacity-50"
+                >
+                  {isSaving ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Salvando...
+                    </>
+                  ) : (
+                    <>
+                      <FileCheck className="w-3.5 h-3.5" /> Salvar & Gerar Proposta Oficial
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+          </div>
         </div>
       )}
     </div>
