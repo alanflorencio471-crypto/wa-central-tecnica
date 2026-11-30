@@ -32,7 +32,48 @@ export default async function AcompanharPage({
   const resolvedParams = await Promise.resolve(searchParams);
   const token = resolvedParams?.token;
 
-  if (!token) {
+  const supabase = createAdminSupabase();
+
+  // 1. Busca por work_orders (pelo share_token da OS ou pelo share_token do quote correspondente)
+  let workOrder = null;
+  if (token) {
+    const { data: woByToken } = await supabase
+      .from('work_orders')
+      .select('*')
+      .eq('share_token', token)
+      .maybeSingle();
+
+    if (woByToken) {
+      workOrder = woByToken;
+    } else {
+      // Tenta encontrar pelo token da proposta (quote)
+      const { data: quote } = await supabase
+        .from('quotes')
+        .select('id')
+        .eq('share_token', token)
+        .maybeSingle();
+
+      if (quote) {
+        const { data: woByQuote } = await supabase
+          .from('work_orders')
+          .select('*')
+          .eq('quote_id', quote.id)
+          .maybeSingle();
+        workOrder = woByQuote;
+      }
+    }
+  } else {
+    // Se não passou token, busca a Ordem de Serviço mais recente da central
+    const { data: latestWo } = await supabase
+      .from('work_orders')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    workOrder = latestWo;
+  }
+
+  if (!workOrder) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
         <div className="bg-slate-800 text-white p-8 rounded-2xl max-w-md w-full text-center border border-slate-700">
@@ -53,59 +94,7 @@ export default async function AcompanharPage({
     );
   }
 
-  const supabase = createAdminSupabase();
-
-  // 1. Busca por work_orders (pelo share_token da OS ou pelo share_token do quote correspondente)
-  let workOrder = null;
-  const { data: woByToken } = await supabase
-    .from('work_orders')
-    .select('*')
-    .eq('share_token', token)
-    .maybeSingle();
-
-  if (woByToken) {
-    workOrder = woByToken;
-  } else {
-    // Tenta encontrar pelo token da proposta (quote)
-    const { data: quote } = await supabase
-      .from('quotes')
-      .select('id')
-      .eq('share_token', token)
-      .maybeSingle();
-
-    if (quote) {
-      const { data: woByQuote } = await supabase
-        .from('work_orders')
-        .select('*')
-        .eq('quote_id', quote.id)
-        .maybeSingle();
-
-      if (woByQuote) workOrder = woByQuote;
-    }
-  }
-
   const org = await getOrganizationSettings(workOrder?.tenant_id);
-
-  if (!workOrder) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <div className="bg-slate-800 text-white p-8 rounded-2xl max-w-md w-full text-center border border-slate-700">
-          <Snowflake className="w-12 h-12 text-sky-400 mx-auto mb-4" />
-          <h1 className="text-xl font-bold mb-2">Atendimento em Preparação</h1>
-          <p className="text-slate-400 text-sm mb-6">
-            Sua proposta foi registrada e nossa equipe está preparando a escala técnica. Assim que o técnico for despachado, a linha do tempo entrará ao vivo aqui.
-          </p>
-          <a
-            href={`https://wa.me/${org.whatsapp}`}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white transition text-sm"
-          >
-            <MessageSquare className="w-4 h-4" />
-            Falar com a Equipe {org.company_name}
-          </a>
-        </div>
-      </div>
-    );
-  }
 
   // 2. Busca eventos da Ordem de Serviço (fotos antes/depois, imprevistos, check-in)
   const { data: events } = await supabase

@@ -43,14 +43,20 @@ export default async function PropostaPage({
   const supabase = createAdminSupabase();
   let query = supabase.from('quotes').select('*');
 
-  if (token) query = query.eq('share_token', token);
-  else if (numero) query = query.eq('quote_number', numero);
+  if (token) {
+    query = query.eq('share_token', token);
+  } else if (numero) {
+    query = query.eq('quote_number', numero);
+  } else {
+    // Se não passou token ou número, carrega a proposta ativa mais recente
+    query = query.order('created_at', { ascending: false }).limit(1);
+  }
 
   const { data: quote, error } = await query.maybeSingle();
 
   const org = await getOrganizationSettings(quote?.tenant_id);
 
-  if (!token && !numero) {
+  if (!quote) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
         <div className="bg-slate-800 text-white p-8 rounded-2xl max-w-md w-full text-center border border-slate-700">
