@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { getOrganizationSettings } from '@/lib/organization';
 import { 
   Snowflake, 
   CheckCircle2, 
@@ -39,6 +40,8 @@ export default async function PropostaPage({
   const token = resolvedParams?.token;
   const numero = resolvedParams?.numero;
 
+  const org = await getOrganizationSettings();
+
   if (!token && !numero) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
@@ -49,11 +52,11 @@ export default async function PropostaPage({
             O link de acesso à proposta é inválido ou expirou. Por favor, solicite um novo link à nossa equipe.
           </p>
           <a
-            href="https://wa.me/5519971011131"
+            href={`https://wa.me/${org.whatsapp}`}
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white transition text-sm"
           >
             <MessageSquare className="w-4 h-4" />
-            Falar com a W.A. no WhatsApp
+            Falar com a {org.company_name} no WhatsApp
           </a>
         </div>
       </div>
@@ -276,7 +279,7 @@ export default async function PropostaPage({
             <div className="mt-4 pt-3 border-t border-white/10 text-xs text-slate-300 space-y-1.5">
               <div className="flex items-center gap-2">
                 <Award className="w-4 h-4 text-sky-400 shrink-0" />
-                <span>Garantia de 90 dias em toda a mão de obra especializada.</span>
+                <span>Garantia de {org.warranty_days} dias em toda a mão de obra especializada.</span>
               </div>
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-sky-400 shrink-0" />
@@ -294,13 +297,16 @@ export default async function PropostaPage({
             total={quote.total}
             totalPix={quote.total_pix || quote.total}
             customerPhone={quote.customer_phone}
+            pixKey={org.pix_key}
+            pixReceiver={org.pix_receiver}
+            whatsapp={org.whatsapp}
           />
         </div>
 
         {/* Rodapé da Proposta */}
         <div className="text-center text-xs text-slate-400 space-y-1 py-4">
-          <p>W.A. Climatização • CNPJ: 54.075.847/0001-64 • William Andrade Mata</p>
-          <p>Sede em Indaiatuba - SP • Atendimento em toda a Região Metropolitana de Campinas</p>
+          <p>{org.company_name} • CNPJ: {org.cnpj} • {org.pix_receiver}</p>
+          <p>Sede em {org.city} - {org.state} • Atendimento: {(org.service_regions || []).join(', ')}</p>
         </div>
       </div>
     </div>

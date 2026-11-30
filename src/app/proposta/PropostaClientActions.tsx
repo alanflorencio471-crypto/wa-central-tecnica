@@ -20,6 +20,9 @@ interface Props {
   total: number;
   totalPix: number;
   customerPhone?: string;
+  pixKey?: string;
+  pixReceiver?: string;
+  whatsapp?: string;
 }
 
 export default function PropostaClientActions({
@@ -29,11 +32,14 @@ export default function PropostaClientActions({
   status: initialStatus,
   total,
   totalPix,
+  pixKey = '54.075.847/0001-64',
+  pixReceiver = 'William Andrade Mata',
+  whatsapp = '5519971011131',
 }: Props) {
   const [status, setStatus] = useState(initialStatus);
   const [loading, setLoading] = useState(false);
   const [pixCopiado, setPixCopiado] = useState(false);
-  const PIX_CHAVE = '54.075.847/0001-64';
+  const PIX_CHAVE = pixKey;
 
   async function handleAprovar() {
     if (status === 'Aprovado') return;
@@ -72,8 +78,8 @@ export default function PropostaClientActions({
     setTimeout(() => setPixCopiado(false), 3000);
   }
 
-  const whatsUrl = `https://wa.me/5519971011131?text=${encodeURIComponent(
-    `Olá, equipe W.A.! Estou com a proposta ${quoteNumber} em mãos e gostaria de agendar a data do atendimento.`
+  const whatsUrl = `https://wa.me/${whatsapp}?text=${encodeURIComponent(
+    `Olá! Estou com a proposta ${quoteNumber} em mãos e gostaria de agendar a data do atendimento.`
   )}`;
 
   const parcelado12x = (total / 12).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

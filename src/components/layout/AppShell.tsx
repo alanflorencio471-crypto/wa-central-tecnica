@@ -17,6 +17,7 @@ import {
   LogOut,
   FileText,
   ClipboardList,
+  Building2,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 
@@ -41,6 +42,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
     { href: '/erros', label: 'Códigos Erro', icon: AlertTriangle },
     { href: '/procedimentos', label: 'Procedimentos', icon: Wrench },
     { href: '/favoritos', label: 'Favoritos', icon: Star },
+    { href: '/configuracoes', label: 'Minha Empresa', icon: Building2 },
   ];
 
   async function handleLogout() {

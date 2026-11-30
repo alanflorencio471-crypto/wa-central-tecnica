@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { getOrganizationSettings } from '@/lib/organization';
 import { 
   Snowflake, 
   CheckCircle2, 
@@ -147,6 +148,8 @@ export default async function LaudoPage({
   const signedBy = checklistData.signed_by || order.customer_name;
   const signedAt = checklistData.signed_at || order.finished_at || order.updated_at;
 
+  const org = await getOrganizationSettings();
+
   const totalFinal = (order.total_service || 0) + (order.total_additionals || 0);
 
   return (
@@ -157,21 +160,21 @@ export default async function LaudoPage({
       <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6">
         <div className="bg-white rounded-3xl print:rounded-none shadow-xl print:shadow-none border border-slate-200 print:border-none p-6 sm:p-10 space-y-8">
           
-          {/* Cabeçalho Oficial W.A. Climatização */}
+          {/* Cabeçalho Oficial da Empresa Prestadora */}
           <header className="border-b-2 border-slate-200 pb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-14 h-14 rounded-2xl bg-[#0B2545] text-white flex items-center justify-center font-black text-xl shadow-md">
-                W.A.
+              <div className="w-14 h-14 rounded-2xl bg-[#0B2545] text-white flex items-center justify-center font-black text-xl shadow-md uppercase">
+                {org.company_name.slice(0, 4)}
               </div>
               <div>
                 <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 block">
                   Padrão Fabricante • Refrigeração & Climatização
                 </span>
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-                  W.A. Climatização
+                  {org.company_name}
                 </h1>
                 <p className="text-xs text-slate-500">
-                  CNPJ: 54.075.847/0001-64 • Indaiatuba - SP • (19) 97101-1131
+                  CNPJ: {org.cnpj} • {org.city} - {org.state} • {org.phone}
                 </p>
               </div>
             </div>
@@ -366,10 +369,10 @@ export default async function LaudoPage({
               <Award className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-sm font-black text-slate-900 uppercase">
-                  Termo de Aceite & Certificado de Garantia W.A.
+                  Termo de Aceite & Certificado de Garantia {org.company_name}
                 </h3>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  O cliente declara que o serviço acima discriminado foi executado a contento, em pleno funcionamento, sem vícios aparentes, ativando a <strong>Garantia Técnica W.A. de 90 dias</strong> sobre a mão de obra, conforme o Código de Defesa do Consumidor (Art. 26, Lei 8.078/90).
+                  O cliente declara que o serviço acima discriminado foi executado a contento, em pleno funcionamento, sem vícios aparentes, ativando a <strong>Garantia Técnica {org.company_name} de {org.warranty_days} dias</strong> sobre a mão de obra, conforme o Código de Defesa do Consumidor (Art. 26, Lei 8.078/90).
                 </p>
               </div>
             </div>
@@ -416,7 +419,7 @@ export default async function LaudoPage({
 
           {/* Rodapé do Laudo */}
           <footer className="text-center text-[11px] text-slate-400 pt-4 border-t border-slate-200">
-            W.A. Climatização — Sistema de Gestão e Laudos Técnicos • Documento gerado eletronicamente em {new Date().toLocaleDateString('pt-BR')}
+            {org.company_name} — Sistema de Gestão e Laudos Técnicos • Documento gerado eletronicamente em {new Date().toLocaleDateString('pt-BR')}
           </footer>
 
         </div>
