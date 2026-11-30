@@ -83,7 +83,8 @@ export default function PropostaClientActions({
   )}`;
 
   const parcelado12x = (total / 12).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const liveTrackingUrl = shareToken ? `/manual/acompanhar?token=${shareToken}` : null;
+  // Corrigido: /acompanhar sem prefixo /manual duplicado pelo <Link>
+  const liveTrackingUrl = shareToken ? `/acompanhar?token=${shareToken}` : null;
 
   return (
     <div className="mt-8 space-y-4 pt-6 border-t border-slate-100">
