@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { setActiveEquipment } from '@/lib/active-equipment';
 import { SignaturePadModal } from '@/components/SignaturePadModal';
+import { compressImage } from '@/lib/image-compress';
 
 interface WorkOrder {
   id: string;
@@ -134,7 +135,8 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
       formData.append('description', eventDesc);
       formData.append('additionalAmount', eventAmount);
       if (uploadFile) {
-        formData.append('file', uploadFile);
+        const compressedFile = await compressImage(uploadFile);
+        formData.append('file', compressedFile);
       }
 
       const res = await fetch('/manual/api/work-orders/upload', {
