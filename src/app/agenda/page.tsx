@@ -1,0 +1,60 @@
+import { redirect } from 'next/navigation';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { AppShell } from '@/components/layout/AppShell';
+import { Calendar } from 'lucide-react';
+import AgendaManager from './AgendaManager';
+
+export const metadata = {
+  title: 'Agenda & Escala | WA Central Técnica',
+  description: 'Controle de agendamentos aprovados, definição de datas, períodos e alocação de técnicos.',
+};
+
+export const dynamic = 'force-dynamic';
+
+export default async function AgendaPage() {
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx) redirect('/login');
+
+  const { profile, role } = ctx;
+  const admin = createAdminSupabase();
+
+  const [{ data: workOrders }, { data: profiles }] = await Promise.all([
+    admin
+      .from('work_orders')
+      .select('*, quotes(quote_number, share_token)')
+      .neq('status', 'cancelada')
+      .order('scheduled_for', { ascending: true, nullsFirst: true })
+      .order('created_at', { ascending: false }),
+    admin
+      .from('profiles')
+      .select('id, full_name, role, status')
+      .eq('status', 'active')
+      .order('full_name', { ascending: true }),
+  ]);
+
+  const technicians = (profiles || []).filter(
+    (p: any) => p.role === 'technician' || p.role === 'admin'
+  );
+
+  return (
+    <AppShell userName={profile.full_name} role={role}>
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <Calendar className="w-7 h-7 text-sky-600" />
+            Agenda & Escala de Atendimentos
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Visualize os pedidos aprovados aguardando data, agende dia e período e atribua o técnico responsável.
+          </p>
+        </div>
+
+        <AgendaManager
+          initialOrders={workOrders || []}
+          technicians={technicians}
+          userRole={role}
+        />
+      </div>
+    </AppShell>
+  );
+}

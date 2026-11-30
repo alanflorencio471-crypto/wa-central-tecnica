@@ -22,6 +22,7 @@ import {
   Package,
   PlayCircle,
   Video,
+  Calendar,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
@@ -39,6 +40,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
   const navItems = [
     { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
     { href: '/orcamentos', label: 'Gestão de Orçamentos', icon: FileText },
+    { href: '/agenda', label: 'Agenda & Escala', icon: Calendar },
     { href: '/ordens-servico', label: 'Ordens de Serviço', icon: ClipboardList },
     { href: '/estoque', label: 'Estoque & Insumos', icon: Package },
     { href: '/apresentacao', label: 'Vídeo Institucional', icon: Video },
@@ -57,10 +59,10 @@ export function AppShell({ children, userName, role }: AppShellProps) {
   const allowedNavItems = navItems.filter((item) => {
     if (role === 'admin') return true;
     if (role === 'commercial') {
-      return ['/dashboard', '/orcamentos', '/apresentacao', '/simulador', '/equipamentos', '/manuais', '/erros'].includes(item.href);
+      return ['/dashboard', '/orcamentos', '/agenda', '/apresentacao', '/simulador', '/equipamentos', '/manuais', '/erros'].includes(item.href);
     }
     if (role === 'technician') {
-      return ['/dashboard', '/ordens-servico', '/estoque', '/assistente', '/scanner', '/equipamentos', '/manuais', '/erros', '/procedimentos', '/favoritos'].includes(item.href);
+      return ['/dashboard', '/agenda', '/ordens-servico', '/estoque', '/assistente', '/scanner', '/equipamentos', '/manuais', '/erros', '/procedimentos', '/favoritos'].includes(item.href);
     }
     if (role === 'client') {
       return ['/dashboard', '/acompanhar', '/apresentacao'].includes(item.href);
@@ -70,26 +72,26 @@ export function AppShell({ children, userName, role }: AppShellProps) {
 
   const mobileBottomItems = role === 'technician'
     ? [
+        { href: '/agenda', label: 'Agenda', icon: Calendar },
         { href: '/ordens-servico', label: 'Minhas OSs', icon: ClipboardList },
         { href: '/estoque', label: 'Minha Van', icon: Package },
         { href: '/scanner', label: 'Scanner QR', icon: Camera },
         { href: '/assistente', label: 'IA Técnica', icon: Bot },
-        { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
       ]
     : role === 'commercial'
     ? [
         { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
         { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
+        { href: '/agenda', label: 'Agenda', icon: Calendar },
         { href: '/apresentacao', label: 'Vídeo', icon: Video },
         { href: '/equipamentos', label: 'Aparelhos', icon: AirVent },
-        { href: '/assistente', label: 'IA', icon: Bot },
       ]
     : [
         { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
         { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
+        { href: '/agenda', label: 'Agenda', icon: Calendar },
         { href: '/ordens-servico', label: 'OSs', icon: ClipboardList },
         { href: '/estoque', label: 'Estoque', icon: Package },
-        { href: '/assistente', label: 'IA', icon: Bot },
       ];
 
   async function handleLogout() {

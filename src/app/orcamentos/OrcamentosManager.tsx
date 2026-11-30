@@ -20,7 +20,10 @@ import {
   FileCheck,
   Copy,
   Check,
+  ArrowRight,
 } from 'lucide-react';
+import { waLinkToCustomer } from '@/lib/agenda';
+import { msgProposal, msgSchedulingLink, msgDoubt } from '@/lib/whatsapp-messages';
 
 interface QuoteItem {
   id: string;
@@ -63,6 +66,11 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveSuccessMessage, setSaveSuccessMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+  const [syncNotice, setSyncNotice] = useState<{
+    quote: QuoteItem;
+    replyCode: '1' | '2' | '3';
+    orderNumber?: string;
+  } | null>(null);
 
   const filtered = quotes.filter((q) => {
     const matchesStatus = statusFilter === 'todos' || q.status === statusFilter;
@@ -248,6 +256,10 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
       });
       const json = await res.json();
       if (res.ok && json.success) {
+        const target = quotes.find((q) => q.id === quoteId);
+        const updatedQuote = target
+          ? { ...target, status: json.newStatus, notes: json.quote?.notes || target.notes }
+          : null;
         setQuotes((prev) =>
           prev.map((q) =>
             q.id === quoteId
@@ -256,13 +268,15 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
           )
         );
         if (refiningQuote && refiningQuote.id === quoteId) {
-          setRefiningQuote((prev) => prev ? { ...prev, status: json.newStatus } : null);
+          setRefiningQuote((prev) => (prev ? { ...prev, status: json.newStatus } : null));
         }
-        alert(
-          `✓ Resposta do WhatsApp sincronizada com o ERP!\nStatus: ${json.newStatus}.${
-            json.workOrder ? `\nOrdem de Serviço ${json.workOrder.order_number} gerada automaticamente!` : ''
-          }`
-        );
+        if (updatedQuote) {
+          setSyncNotice({
+            quote: updatedQuote,
+            replyCode,
+            orderNumber: json.workOrder?.order_number,
+          });
+        }
       } else {
         alert('Erro ao sincronizar: ' + (json.error || 'Erro desconhecido.'));
       }
@@ -276,6 +290,80 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      {/* Banner de Próxima Ação após sincronizar resposta */}
+      {syncNotice && (
+        <div className="bg-emerald-50 border-b border-emerald-200 px-4 sm:px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="text-xs text-emerald-950">
+            <span className="font-bold block">
+              {syncNotice.replyCode === '1'
+                ? `Orçamento ${syncNotice.quote.quote_number} aprovado! ${syncNotice.orderNumber ? `OS ${syncNotice.orderNumber} criada.` : ''}`
+                : `Dúvida registrada no orçamento ${syncNotice.quote.quote_number}.`}
+            </span>
+            <span className="text-emerald-800">
+              {syncNotice.replyCode === '1'
+                ? 'Próximo passo: envie o link da agenda para o cliente escolher dia e horário, ou defina na Agenda.'
+                : 'Responda a dúvida do cliente no WhatsApp.'}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {syncNotice.replyCode === '1' && (() => {
+              const waUrl = waLinkToCustomer(
+                syncNotice.quote.customer_phone,
+                msgSchedulingLink({
+                  customerName: syncNotice.quote.customer_name,
+                  quoteNumber: syncNotice.quote.quote_number,
+                  quoteToken: syncNotice.quote.share_token,
+                })
+              );
+              return waUrl ? (
+                <a
+                  href={waUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" /> Enviar Link de Agenda
+                </a>
+              ) : null;
+            })()}
+            {syncNotice.replyCode === '2' && (() => {
+              const waUrl = waLinkToCustomer(
+                syncNotice.quote.customer_phone,
+                msgDoubt({
+                  customerName: syncNotice.quote.customer_name,
+                  quoteNumber: syncNotice.quote.quote_number,
+                })
+              );
+              return waUrl ? (
+                <a
+                  href={waUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" /> Responder no WhatsApp
+                </a>
+              ) : null;
+            })()}
+            {syncNotice.replyCode === '1' && (
+              <Link
+                href="/agenda"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B2545] hover:bg-[#102F59] text-white text-xs font-bold transition"
+              >
+                <Calendar className="w-3.5 h-3.5" /> Ir para Agenda <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setSyncNotice(null)}
+              className="p-1 text-emerald-700 hover:bg-emerald-100 rounded"
+              title="Fechar aviso"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
       {/* Barra de Filtros e Busca */}
       <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
@@ -328,15 +416,20 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
               {filtered.map((q) => {
                 const isAprovado = q.status === 'Aprovado';
                 const createdDate = new Date(q.created_at).toLocaleDateString('pt-BR');
-                const cleanPhone = (q.customer_phone || '').replace(/\D/g, '');
-                const proposalLink = q.share_token
-                  ? `https://waarcondicionado.com.br/manual/proposta?token=${q.share_token}`
-                  : `https://waarcondicionado.com.br/manual/proposta?numero=${encodeURIComponent(q.quote_number)}`;
-                const whatsUrl = cleanPhone
-                  ? `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(
-                      `*W.A. CLIMATIZAÇÃO* ❄️\nOlá, *${q.customer_name}*! Tudo bem?\nSua proposta oficial *#${q.quote_number}* está disponível:\n👉 ${proposalLink}\n\nResponda *APROVAR* para agendar ou envie suas dúvidas por aqui!`
-                    )}`
-                  : null;
+                const serviceSummary = Array.isArray(q.items) && q.items.length > 0
+                  ? q.items.map((it: any) => it.desc || it.nome).filter(Boolean).slice(0, 2).join(' + ')
+                  : `${q.equipment_brand || 'Ar-Condicionado'}${q.equipment_btus ? ` ${q.equipment_btus} BTUs` : ''}`;
+                const whatsUrl = waLinkToCustomer(
+                  q.customer_phone,
+                  msgProposal({
+                    customerName: q.customer_name,
+                    quoteNumber: q.quote_number,
+                    serviceSummary,
+                    total: q.total,
+                    totalPix: q.total_pix,
+                    quoteToken: q.share_token,
+                  })
+                );
 
                 // Corrigido: /proposta sem prefixar /manual duplicado
                 const viewUrl = q.share_token
@@ -416,10 +509,10 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                             type="button"
                             onClick={() => handleSyncWhatsAppReply(q.id, '1')}
                             disabled={loadingAction === q.id}
-                            title="Sincronizar: Cliente respondeu '1' ou 'APROVAR' no WhatsApp (aprova e gera OS)"
+                            title="Cliente respondeu 1 no WhatsApp (aprova e cria OS)"
                             className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
                           >
-                            <span>1️⃣ Aprovar</span>
+                            <span>Aprovou (1)</span>
                           </button>
                         )}
 
@@ -694,18 +787,18 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                   onClick={() => handleSyncWhatsAppReply(refiningQuote.id, '1')}
                   disabled={loadingAction === refiningQuote.id}
                   className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition"
-                  title="Sincronizar que o cliente digitou 1 no WhatsApp (muda status para Aprovado e cria OS)"
+                  title="Cliente respondeu 1 no WhatsApp (aprova e gera OS)"
                 >
-                  1️⃣ Cliente Digitou 1 (Aprovar & Gerar OS)
+                  Respondeu 1 (Aprovar e Gerar OS)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSyncWhatsAppReply(refiningQuote.id, '2')}
                   disabled={loadingAction === refiningQuote.id}
                   className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition"
-                  title="Sincronizar que o cliente digitou 2 no WhatsApp (muda status para Em Negociação)"
+                  title="Cliente respondeu 2 no WhatsApp (dúvida)"
                 >
-                  2️⃣ Cliente Digitou 2 (Dúvida)
+                  Respondeu 2 (Dúvida)
                 </button>
               </div>
             </div>
@@ -754,58 +847,31 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                   </button>
                 )}
 
-                {/* Botão WhatsApp Formatado com Opções Interativas e Domínio Oficial */}
-                {refiningQuote.customer_phone && (() => {
-                  const itemsFormatted = refineItems
-                    .map(it => `• ${it.quantity}x *${it.description}* — R$ ${(it.quantity * it.unit_price).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
-                    .join('\n');
-                  const parcelado3x = (subtotal / 3).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                  const pixFormatado = totalPix.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-                  const whatsMsg = `*W.A. CLIMATIZAÇÃO* ❄️
-*Orçamento Oficial • #${refiningQuote.quote_number}*
-━━━━━━━━━━━━━━━━━━━━━━━━━
-
-Olá, *${refiningQuote.customer_name}*! Tudo bem?
-Analisamos sua solicitação técnica e sua proposta personalizada está pronta:
-
-📍 *Atendimento:* ${refiningQuote.customer_city || 'Indaiatuba & Região'}
-❄️ *Equipamento:* ${refiningQuote.equipment_brand || 'Ar-Condicionado'} ${refiningQuote.equipment_btus ? `• ${refiningQuote.equipment_btus} BTUs` : ''}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━
-📋 *SERVIÇOS & MATERIAIS INCLUSOS:*
-${itemsFormatted || '• 1x Serviço Técnico Especializado Padrão W.A.'}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━
-💰 *CONDIÇÕES ESPECIAIS:*
-• *À vista no PIX:* *R$ ${pixFormatado}* (com 5% de desconto)
-• *Cartão de Crédito:* até *3x de R$ ${parcelado3x}* sem juros
-
-🛡️ *Garantia W.A.:* 90 dias com emissão de laudo técnico padrão fabricante.
-🔒 *Pagamento Seguro:* Você *NÃO* paga nada antecipado. O pagamento é realizado ao técnico após o serviço concluído e testado!
-
-━━━━━━━━━━━━━━━━━━━━━━━━━
-👇 *COMO DESEJA PROSSEGUIR? (Toque para responder)*
-
-1️⃣ *APROVAR E AGENDAR:*
-Responda *1* ou toque no link:
-👉 https://wa.me/5519971011131?text=1%20-%20Aprovar%20e%20Agendar%20Proposta%20${refiningQuote.quote_number}
-
-2️⃣ *TIRAR DÚVIDAS / NEGOCIAR:*
-Responda *2* ou toque no link:
-👉 https://wa.me/5519971011131?text=2%20-%20Tenho%20d%C3%BAvidas%20sobre%20o%20or%C3%A7amento%20${refiningQuote.quote_number}
-
-3️⃣ *VER PROPOSTA DIGITAL & AGENDAR NA WEB:*
-👉 https://waarcondicionado.com.br/manual/proposta?token=${refiningQuote.share_token}
-━━━━━━━━━━━━━━━━━━━━━━━━━`;
-
+                {/* Botão WhatsApp curto e limpo */}
+                {(() => {
+                  const summary = refineItems
+                    .map((it) => `${it.quantity}x ${it.description}`)
+                    .slice(0, 2)
+                    .join(' + ') || 'Serviço técnico especializado';
+                  const waHref = waLinkToCustomer(
+                    refiningQuote.customer_phone,
+                    msgProposal({
+                      customerName: refiningQuote.customer_name,
+                      quoteNumber: refiningQuote.quote_number,
+                      serviceSummary: summary,
+                      total: subtotal,
+                      totalPix,
+                      quoteToken: refiningQuote.share_token,
+                    })
+                  );
+                  if (!waHref) return null;
                   return (
                     <a
-                      href={`https://wa.me/55${refiningQuote.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(whatsMsg)}`}
+                      href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition"
-                      title="Enviar proposta formatada no WhatsApp do cliente"
+                      title="Enviar proposta limpa no WhatsApp do cliente"
                     >
                       <MessageSquare className="w-3.5 h-3.5" /> Enviar WhatsApp
                     </a>

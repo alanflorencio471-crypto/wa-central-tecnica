@@ -41,6 +41,8 @@ export async function middleware(request: NextRequest) {
   const isPublicClientPage =
     pathname === '/proposta' ||
     pathname.startsWith('/proposta/') ||
+    pathname === '/agendar' ||
+    pathname.startsWith('/agendar/') ||
     pathname === '/acompanhar' ||
     pathname.startsWith('/acompanhar/') ||
     pathname === '/laudo' ||

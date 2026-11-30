@@ -30,6 +30,7 @@ import {
 import { setActiveEquipment } from '@/lib/active-equipment';
 import { SignaturePadModal } from '@/components/SignaturePadModal';
 import { compressImage } from '@/lib/image-compress';
+import { scheduleLabel } from '@/lib/agenda';
 
 interface WorkOrder {
   id: string;
@@ -48,6 +49,7 @@ interface WorkOrder {
   share_token?: string;
   created_at: string;
   scheduled_for?: string;
+  technician_name?: string;
   technician_notes?: string;
 }
 
@@ -230,7 +232,7 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                 )}`
               : null;
 
-            const clientTrackingUrl = `/manual/acompanhar?token=${o.share_token}`;
+            const clientTrackingUrl = `/acompanhar?token=${o.share_token}`;
 
             return (
               <div key={o.id} className="p-4 sm:p-5 hover:bg-slate-50/70 transition flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -256,13 +258,21 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                       {o.status.replace('_', ' ')}
                     </span>
                     {o.scheduled_for ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 capitalize">
                         <Calendar className="w-3 h-3 text-indigo-600" />
-                        Agendado: {new Date(o.scheduled_for).toLocaleDateString('pt-BR')} ({new Date(o.scheduled_for).getHours() >= 18 ? 'Noite' : new Date(o.scheduled_for).getHours() >= 13 ? 'Tarde' : 'Manhã'})
+                        {scheduleLabel(o.scheduled_for)}
                       </span>
                     ) : (
-                      <span className="text-xs text-slate-400">
-                        Criada em {new Date(o.created_at).toLocaleDateString('pt-BR')}
+                      <Link
+                        href="/agenda"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
+                      >
+                        <Calendar className="w-3 h-3" /> Aguardando Agenda
+                      </Link>
+                    )}
+                    {o.technician_name && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+                        Técnico: {o.technician_name}
                       </span>
                     )}
                   </div>
@@ -318,7 +328,7 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                   </Link>
 
                   <Link
-                    href={`/manual/laudo?token=${o.share_token}`}
+                    href={`/laudo?token=${o.share_token}`}
                     target="_blank"
                     className="p-2 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition border border-slate-200"
                     title="Ver Laudo Técnico Fotográfico & PDF"
@@ -378,8 +388,8 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                   <Calendar className="w-4 h-4" />
                 </div>
                 <div className="space-y-0.5">
-                  <span className="font-bold text-indigo-950 block">
-                    Data Agendada: {new Date(activeModalWO.scheduled_for).toLocaleDateString('pt-BR')} ({new Date(activeModalWO.scheduled_for).getHours() >= 18 ? 'Noite - após 18h' : new Date(activeModalWO.scheduled_for).getHours() >= 13 ? 'Tarde - 13h às 17h30' : 'Manhã - 08h30 às 12h'})
+                  <span className="font-bold text-indigo-950 block capitalize">
+                    Data Agendada: {scheduleLabel(activeModalWO.scheduled_for)}
                   </span>
                   {activeModalWO.customer_address && (
                     <span className="text-slate-600 block">
@@ -455,7 +465,7 @@ export default function OrdensServicoManager({ initialOrders }: { initialOrders:
                   <PenTool className="w-3.5 h-3.5" /> Assinatura do Cliente
                 </button>
                 <Link
-                  href={`/manual/laudo?token=${activeModalWO.share_token}`}
+                  href={`/laudo?token=${activeModalWO.share_token}`}
                   target="_blank"
                   className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200 flex items-center justify-center gap-1.5 transition"
                 >
