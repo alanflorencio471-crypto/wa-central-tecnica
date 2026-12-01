@@ -36,6 +36,7 @@ import {
   buildInstallationItems,
   sumItems,
 } from '@/lib/install-configurator';
+import { DEFAULT_PRICING, PricingTable } from '@/lib/pricing';
 
 type ReplyCode = '1' | '2' | '3' | '4' | '5';
 
@@ -104,10 +105,20 @@ interface RefineItem {
   unit_price: number;
 }
 
-export default function OrcamentosManager({ initialQuotes }: { initialQuotes: QuoteItem[] }) {
+export default function OrcamentosManager({
+  initialQuotes,
+  pricing = DEFAULT_PRICING,
+}: {
+  initialQuotes: QuoteItem[];
+  pricing?: PricingTable;
+}) {
   const [quotes, setQuotes] = useState<QuoteItem[]>(initialQuotes);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'todos' | 'Pendente' | 'retorno' | 'Aprovado' | 'Recusado'>('todos');
+  const [cityFilter, setCityFilter] = useState<string>('todas');
+  const [originFilter, setOriginFilter] = useState<string>('todas');
+  const [serviceFilter, setServiceFilter] = useState<string>('todos');
+  const [selectedExtra, setSelectedExtra] = useState<string>('cleaning');
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
 
   // Estado do Modal de Refinamento Humano
@@ -206,6 +217,16 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     }
   }
 
+  const uniqueCities = Array.from(
+    new Set(quotes.map((q) => (q.customer_city || 'Indaiatuba').trim()).filter(Boolean))
+  ).sort();
+
+  function getOriginTag(q: QuoteItem): 'site' | 'whatsapp' | 'erp' {
+    if (q.operator_name === 'WhatsApp Direto') return 'whatsapp';
+    if (q.operator_name === 'Site W.A.' || q.quote_number.startsWith('SITE-')) return 'site';
+    return 'erp';
+  }
+
   const filtered = quotes.filter((q) => {
     const resp = parseClientResponse(q);
     const matchesStatus =
@@ -214,6 +235,17 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
         : statusFilter === 'retorno'
         ? resp.code === '2' || resp.code === '3' || resp.code === '4'
         : q.status === statusFilter;
+    const matchesCity =
+      cityFilter === 'todas' || (q.customer_city || 'Indaiatuba').trim() === cityFilter;
+    const matchesOrigin = originFilter === 'todas' || getOriginTag(q) === originFilter;
+    const svc = (q.service_type || '').toLowerCase();
+    const matchesService =
+      serviceFilter === 'todos' ||
+      (serviceFilter === 'instalacao' && (svc.includes('instal') || svc.includes('desinst'))) ||
+      (serviceFilter === 'higienizacao' && (svc.includes('higien') || svc.includes('limp'))) ||
+      (serviceFilter === 'manutencao' && (svc.includes('manut') || svc.includes('consert'))) ||
+      (serviceFilter === 'infra' && (svc.includes('infra') || svc.includes('obra'))) ||
+      (serviceFilter === 'pmoc' && svc.includes('pmoc'));
     const term = search.toLowerCase();
     const matchesSearch =
       !term ||
@@ -223,7 +255,7 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
       (q.equipment_brand && q.equipment_brand.toLowerCase().includes(term)) ||
       (q.equipment_model && q.equipment_model.toLowerCase().includes(term));
 
-    return matchesStatus && matchesSearch;
+    return matchesStatus && matchesCity && matchesOrigin && matchesService && matchesSearch;
   });
 
   function formatBRL(val: number) {
@@ -281,14 +313,14 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
       .join(' ');
 
     if (svc.includes('instal') || svc.includes('desinst')) {
-      const base = buildInstallationItems(nextCfg).map((it) => ({ ...it, quantity: it.quantity * qty }));
+      const base = buildInstallationItems(nextCfg, pricing).map((it) => ({ ...it, quantity: it.quantity * qty }));
       setRefineItems(base);
     } else if (svc.includes('higien') || svc.includes('limp')) {
       setRefineItems([
         {
           description: `Higienização e Limpeza Bactericida (Produto ANVISA)${equipSuffix ? ` — ${equipSuffix}` : ''}`,
           quantity: qty,
-          unit_price: 180,
+          unit_price: pricing.cleaning_split,
         },
       ]);
     } else if (svc.includes('infra') || svc.includes('obra')) {
@@ -296,7 +328,7 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
         {
           description: `Infraestrutura Frigorígena em Obra (Cobre + Isolamento + Dreno)${equipSuffix ? ` — ${equipSuffix}` : ''}`,
           quantity: qty,
-          unit_price: 650,
+          unit_price: pricing.infra_rough_in,
         },
       ]);
     } else if (svc.includes('pmoc')) {
@@ -304,7 +336,7 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
         {
           description: 'Contrato Mensal PMOC — Manutenção Preventiva e Laudo Técnico',
           quantity: qty,
-          unit_price: 250,
+          unit_price: pricing.pmoc_monthly,
         },
       ]);
     } else {
@@ -312,7 +344,7 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
         {
           description: `Visita Técnica e Diagnóstico Especializado${equipSuffix ? ` — ${equipSuffix}` : ''}`,
           quantity: qty,
-          unit_price: 150,
+          unit_price: pricing.diagnostic_visit,
         },
       ]);
     }
@@ -601,45 +633,101 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
         );
       })()}
       {/* Barra de Filtros e Busca */}
-      <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por cliente, telefone, número ou modelo..."
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
-          />
+      <div className="p-4 sm:p-5 border-b border-slate-200 space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por cliente, telefone, número ou modelo..."
+              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            {([
+              { id: 'todos', label: 'Todos' },
+              { id: 'Pendente', label: 'Pendente' },
+              { id: 'retorno', label: 'Retorno WA' },
+              { id: 'Aprovado', label: 'Aprovado' },
+              { id: 'Recusado', label: 'Recusado' },
+            ] as const).map((st) => (
+              <button
+                key={st.id}
+                onClick={() => setStatusFilter(st.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                  statusFilter === st.id
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setNewLeadOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white whitespace-nowrap transition shadow-sm ml-auto"
+            >
+              <Plus className="w-3.5 h-3.5" /> Novo Cliente / Orçamento
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {([
-            { id: 'todos', label: 'Todos os Orçamentos' },
-            { id: 'Pendente', label: 'Pendente' },
-            { id: 'retorno', label: 'Com Retorno WA' },
-            { id: 'Aprovado', label: 'Aprovado' },
-            { id: 'Recusado', label: 'Recusado' },
-          ] as const).map((st) => (
-            <button
-              key={st.id}
-              onClick={() => setStatusFilter(st.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                statusFilter === st.id
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {st.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setNewLeadOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white whitespace-nowrap transition shadow-sm ml-auto"
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <select
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium"
           >
-            <Plus className="w-3.5 h-3.5" /> Novo Cliente / Orçamento
-          </button>
+            <option value="todas">Todas as cidades</option>
+            {uniqueCities.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={serviceFilter}
+            onChange={(e) => setServiceFilter(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium"
+          >
+            <option value="todos">Todos os serviços</option>
+            <option value="instalacao">Instalação</option>
+            <option value="higienizacao">Higienização</option>
+            <option value="manutencao">Manutenção / Conserto</option>
+            <option value="infra">Infraestrutura</option>
+            <option value="pmoc">PMOC</option>
+          </select>
+
+          <select
+            value={originFilter}
+            onChange={(e) => setOriginFilter(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium"
+          >
+            <option value="todas">Todas as origens</option>
+            <option value="site">Formulário do Site</option>
+            <option value="whatsapp">WhatsApp Direto</option>
+            <option value="erp">ERP Manual</option>
+          </select>
+
+          {(cityFilter !== 'todas' || serviceFilter !== 'todos' || originFilter !== 'todas' || search) && (
+            <button
+              type="button"
+              onClick={() => {
+                setCityFilter('todas');
+                setServiceFilter('todos');
+                setOriginFilter('todas');
+                setSearch('');
+              }}
+              className="text-xs font-semibold text-sky-700 hover:underline px-2"
+            >
+              Limpar filtros
+            </button>
+          )}
         </div>
       </div>
 
@@ -1107,8 +1195,8 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
 
                 {/* Prévia comparativa Com vs Sem Elétrica + Aplicar */}
                 {(() => {
-                  const totalNoElec = sumItems(buildInstallationItems({ ...installCfg, withElectrical: false }));
-                  const totalWithElec = sumItems(buildInstallationItems({ ...installCfg, withElectrical: true }));
+                  const totalNoElec = sumItems(buildInstallationItems({ ...installCfg, withElectrical: false }, pricing));
+                  const totalWithElec = sumItems(buildInstallationItems({ ...installCfg, withElectrical: true }, pricing));
                   return (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200">
                       <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-2">
@@ -1140,7 +1228,7 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                         </button>
                         <button
                           type="button"
-                          onClick={() => setRefineItems(buildInstallationItems(installCfg))}
+                          onClick={() => setRefineItems(buildInstallationItems(installCfg, pricing))}
                           className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition"
                         >
                           Aplicar nos Itens
@@ -1151,107 +1239,56 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                 })()}
               </div>
 
-              {/* Itens Individuais Rápidos (1 clique para somar ou ajustar) */}
-              <div className="flex flex-wrap gap-1.5 pb-1">
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Tubulação de Cobre + Isolamento (1/4 e 3/8)', 60)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Tubo Cobre (R$ 60/m)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Cabo PP 4x1,5mm (Interligação)', 12, 3)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
-                >
-                  + Cabo PP (R$ 12/m)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Cabo Elétrico Alimentação 3x2,5mm', 15, 5)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
-                >
-                  + Cabo Alimentação (R$ 15/m)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Disjuntor DIN + Caixa Sobrepor', 95)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
-                >
-                  + Disjuntor + Caixa (R$ 95)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Mão de Obra Elétrica Dedicada', 180)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
-                >
-                  + Mão de Obra Elétrica (R$ 180)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Suporte Mão Francesa + Coxins (Base Condensadora)', 65)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 transition"
-                >
-                  + Suporte Parede (R$ 65)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Base de Piso / Laje + Coxins Antivibração', 45)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 transition"
-                >
-                  + Base Piso (R$ 45)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Canaleta PVC Acabamento Aparente', 45)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Canaleta (R$ 45/m)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Bomba de Remoção de Dreno', 380)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Bomba Dreno (R$ 380)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Adicional Trabalho em Altura (Escada Alta)', 120)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Escada Alta (R$ 120)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Desinstalação com Recolhimento de Gás', 180)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Desinstalar (R$ 180)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Higienização e Limpeza Bactericida (Produto ANVISA)', 180)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Higienização (R$ 180)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Carga e Balanceamento de Fluido R410A / R32', 220)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Carga de Gás (R$ 220)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Item / Peça Personalizada', 0)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition"
-                >
-                  + Item Livre
-                </button>
-              </div>
+              {/* Barra Limpa para Adicionar Item da Tabela de Preços ou Livre */}
+              {(() => {
+                const catalogExtras: Record<string, { label: string; desc: string; price: number; qty?: number }> = {
+                  cleaning: { label: `Higienização Bactericida (${formatBRL(pricing.cleaning_split)})`, desc: 'Higienização e Limpeza Bactericida (Produto ANVISA)', price: pricing.cleaning_split },
+                  copper9: { label: `Tubo Cobre 1/4 + 3/8 + PP (${formatBRL(pricing.piping_9k_12k_per_meter)}/m)`, desc: 'Tubulação de Cobre + Isolamento + Cabo PP (1/4 e 3/8)', price: pricing.piping_9k_12k_per_meter },
+                  copper18: { label: `Tubo Cobre 1/4 + 1/2 + PP (${formatBRL(pricing.piping_18k_24k_per_meter)}/m)`, desc: 'Tubulação de Cobre + Isolamento + Cabo PP (1/4 e 1/2)', price: pricing.piping_18k_24k_per_meter },
+                  wall9: { label: `Suporte Parede 9k/12k (${formatBRL(pricing.support_wall_9k_12k)})`, desc: 'Suporte Mão Francesa + Coxins (Base Condensadora)', price: pricing.support_wall_9k_12k },
+                  floor: { label: `Base de Piso / Laje (${formatBRL(pricing.support_floor)})`, desc: 'Base de Piso / Laje + Coxins Antivibração', price: pricing.support_floor },
+                  elecLabor: { label: `Mão de Obra Elétrica (${formatBRL(pricing.electrical_labor)})`, desc: 'Mão de Obra Elétrica Dedicada', price: pricing.electrical_labor },
+                  elecCable: { label: `Cabo Alimentação 3x2,5mm (${formatBRL(pricing.electrical_cable_9k_12k_per_meter)}/m)`, desc: 'Cabo Elétrico Alimentação 3x2,5mm', price: pricing.electrical_cable_9k_12k_per_meter, qty: 5 },
+                  breaker: { label: `Disjuntor DIN + Caixa (${formatBRL(pricing.electrical_breaker_box)})`, desc: 'Disjuntor DIN + Caixa Sobrepor', price: pricing.electrical_breaker_box },
+                  gas: { label: `Carga de Gás (${formatBRL(pricing.gas_charge)})`, desc: 'Carga e Balanceamento de Fluido R410A / R32', price: pricing.gas_charge },
+                  pump: { label: `Bomba de Dreno (${formatBRL(pricing.drain_pump)})`, desc: 'Bomba de Remoção de Dreno', price: pricing.drain_pump },
+                  ladder: { label: `Escada Alta / Altura (${formatBRL(pricing.high_ladder)})`, desc: 'Adicional Trabalho em Altura (Escada Alta)', price: pricing.high_ladder },
+                  uninstall: { label: `Desinstalar Antigo (${formatBRL(pricing.uninstall)})`, desc: 'Desinstalação com Recolhimento de Gás', price: pricing.uninstall },
+                  trunking: { label: `Canaleta PVC (${formatBRL(pricing.trunking_per_meter)}/m)`, desc: 'Canaleta PVC Acabamento Aparente', price: pricing.trunking_per_meter },
+                };
+                return (
+                  <div className="flex flex-wrap items-center gap-2 pb-1">
+                    <select
+                      value={selectedExtra}
+                      onChange={(e) => setSelectedExtra(e.target.value)}
+                      className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
+                    >
+                      {Object.entries(catalogExtras).map(([k, v]) => (
+                        <option key={k} value={k}>
+                          {v.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const item = catalogExtras[selectedExtra];
+                        if (item) handleAddItem(item.desc, item.price, item.qty || 1);
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition"
+                    >
+                      + Adicionar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAddItem('Item / Peça Personalizada', 0)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition"
+                    >
+                      + Item Livre
+                    </button>
+                  </div>
+                );
+              })()}
 
               {/* Tabela de Linhas de Itens */}
               <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100 text-xs">

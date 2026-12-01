@@ -14,6 +14,7 @@ import {
   X,
   Loader2,
   Send,
+  Search,
 } from 'lucide-react';
 import {
   PERIODS,
@@ -80,22 +81,58 @@ export default function AgendaManager({
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
 
+  // Filtros
+  const [search, setSearch] = useState('');
+  const [cityFilter, setCityFilter] = useState('all');
+  const [periodFilter, setPeriodFilter] = useState<'all' | PeriodId>('all');
+  const [techFilter, setTechFilter] = useState('all');
+
   const canManage = userRole === 'admin' || userRole === 'commercial';
 
-  const unscheduled = useMemo(
-    () => orders.filter((o) => !o.scheduled_for && o.status !== 'concluida'),
+  const cities = useMemo(
+    () => Array.from(new Set(orders.map((o) => o.customer_city).filter(Boolean) as string[])).sort(),
     [orders]
+  );
+
+  const filteredOrders = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (cityFilter !== 'all' && (o.customer_city || '') !== cityFilter) return false;
+      if (periodFilter !== 'all') {
+        const s = fromScheduledIso(o.scheduled_for);
+        if (!s || s.period !== periodFilter) return false;
+      }
+      if (techFilter === 'unassigned' && o.technician_name) return false;
+      if (techFilter !== 'all' && techFilter !== 'unassigned' && o.technician_name !== techFilter) return false;
+      if (!term) return true;
+      return (
+        o.customer_name.toLowerCase().includes(term) ||
+        o.order_number.toLowerCase().includes(term) ||
+        (o.quotes?.quote_number || '').toLowerCase().includes(term) ||
+        (o.customer_city || '').toLowerCase().includes(term) ||
+        (o.equipment_brand || '').toLowerCase().includes(term)
+      );
+    });
+  }, [orders, search, cityFilter, periodFilter, techFilter]);
+
+  const hasActiveFilter = Boolean(
+    search.trim() || cityFilter !== 'all' || periodFilter !== 'all' || techFilter !== 'all'
+  );
+
+  const unscheduled = useMemo(
+    () => filteredOrders.filter((o) => !o.scheduled_for && o.status !== 'concluida'),
+    [filteredOrders]
   );
 
   const scheduledActive = useMemo(
     () =>
-      orders
+      filteredOrders
         .filter((o) => !!o.scheduled_for && o.status !== 'concluida')
         .sort((a, b) => (a.scheduled_for || '').localeCompare(b.scheduled_for || '')),
-    [orders]
+    [filteredOrders]
   );
 
-  const completed = useMemo(() => orders.filter((o) => o.status === 'concluida'), [orders]);
+  const completed = useMemo(() => filteredOrders.filter((o) => o.status === 'concluida'), [filteredOrders]);
 
   // Agrupa a agenda confirmada por dia (YYYY-MM-DD)
   const groupedByDay = useMemo(() => {
@@ -245,6 +282,80 @@ export default function AgendaManager({
           <CheckCircle2 className="w-4 h-4" />
           <span>Concluídas ({completed.length})</span>
         </button>
+      </div>
+
+      {/* Barra de Filtros */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar cliente, OS, cidade ou aparelho..."
+            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:outline-none focus:border-sky-500"
+          />
+        </div>
+
+        <select
+          value={cityFilter}
+          onChange={(e) => setCityFilter(e.target.value)}
+          aria-label="Filtrar por cidade"
+          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+        >
+          <option value="all">Todas as cidades</option>
+          {cities.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={periodFilter}
+          onChange={(e) => setPeriodFilter(e.target.value as 'all' | PeriodId)}
+          aria-label="Filtrar por período"
+          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+        >
+          <option value="all">Todos os períodos</option>
+          {PERIODS.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label} ({p.hours})
+            </option>
+          ))}
+        </select>
+
+        {canManage && (
+          <select
+            value={techFilter}
+            onChange={(e) => setTechFilter(e.target.value)}
+            aria-label="Filtrar por técnico"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+          >
+            <option value="all">Todos os técnicos</option>
+            <option value="unassigned">Sem técnico definido</option>
+            {technicians.map((t) => (
+              <option key={t.id} value={t.full_name}>
+                {t.full_name}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {hasActiveFilter && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setCityFilter('all');
+              setPeriodFilter('all');
+              setTechFilter('all');
+            }}
+            className="px-2.5 py-1.5 rounded-lg text-sky-700 hover:bg-sky-50 font-semibold transition"
+          >
+            Limpar filtros
+          </button>
+        )}
       </div>
 
       {/* ABA 1: AGUARDANDO AGENDAMENTO */}

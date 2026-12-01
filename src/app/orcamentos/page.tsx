@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { getPricingTable } from '@/lib/pricing-server';
 import { AppShell } from '@/components/layout/AppShell';
 import { 
   FileText, 
@@ -31,11 +32,14 @@ export default async function OrcamentosPage() {
 
   const { supabase, profile, role } = ctx;
 
-  // Busca todos os orçamentos com a OS vinculada (para mostrar se já foi agendado)
-  const { data: quotes, error } = await supabase
-    .from('quotes')
-    .select('*, work_orders(id, order_number, scheduled_for, technician_name, status)')
-    .order('created_at', { ascending: false });
+  // Busca todos os orçamentos com a OS vinculada e tabela de preços atual
+  const [{ data: quotes }, pricing] = await Promise.all([
+    supabase
+      .from('quotes')
+      .select('*, work_orders(id, order_number, scheduled_for, technician_name, status)')
+      .order('created_at', { ascending: false }),
+    getPricingTable(supabase),
+  ]);
 
   const allQuotes = quotes || [];
   const pendentes = allQuotes.filter((q) => q.status === 'Pendente');
@@ -109,7 +113,7 @@ export default async function OrcamentosPage() {
         </div>
 
         {/* Gerenciador de Lista Interativo */}
-        <OrcamentosManager initialQuotes={allQuotes} />
+        <OrcamentosManager initialQuotes={allQuotes} pricing={pricing} />
       </div>
     </AppShell>
   );

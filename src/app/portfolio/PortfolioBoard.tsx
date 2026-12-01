@@ -26,6 +26,7 @@ export type PortfolioStage =
 export interface PortfolioItem {
   id: string;
   stage: PortfolioStage;
+  origin?: 'site' | 'whatsapp' | 'erp';
   quoteNumber: string | null;
   orderNumber: string | null;
   customerName: string;
@@ -113,20 +114,42 @@ function brl(v: number) {
 
 export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
   const [search, setSearch] = useState('');
+  const [cityFilter, setCityFilter] = useState('all');
+  const [originFilter, setOriginFilter] = useState('all');
+  const [techFilter, setTechFilter] = useState('all');
   const [showRefused, setShowRefused] = useState(false);
+
+  const cities = useMemo(
+    () => Array.from(new Set(items.map((it) => it.city).filter(Boolean))).sort(),
+    [items]
+  );
+
+  const technicians = useMemo(
+    () => Array.from(new Set(items.map((it) => it.technicianName).filter(Boolean) as string[])).sort(),
+    [items]
+  );
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return items;
-    return items.filter(
-      (it) =>
+    return items.filter((it) => {
+      if (cityFilter !== 'all' && it.city !== cityFilter) return false;
+      if (originFilter !== 'all' && (it.origin || 'erp') !== originFilter) return false;
+      if (techFilter === 'unassigned' && it.technicianName) return false;
+      if (techFilter !== 'all' && techFilter !== 'unassigned' && it.technicianName !== techFilter) return false;
+      if (!term) return true;
+      return (
         it.customerName.toLowerCase().includes(term) ||
         (it.quoteNumber || '').toLowerCase().includes(term) ||
         (it.orderNumber || '').toLowerCase().includes(term) ||
         it.city.toLowerCase().includes(term) ||
         it.equipment.toLowerCase().includes(term)
-    );
-  }, [items, search]);
+      );
+    });
+  }, [items, search, cityFilter, originFilter, techFilter]);
+
+  const hasActiveFilter = Boolean(
+    search.trim() || cityFilter !== 'all' || originFilter !== 'all' || techFilter !== 'all'
+  );
 
   const byStage = useMemo(() => {
     const map: Record<PortfolioStage, PortfolioItem[]> = {
@@ -151,44 +174,104 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
 
   return (
     <div className="space-y-4">
-      {/* Barra de resumo e busca */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filtrar por cliente, número (SITE/OS), cidade ou aparelho..."
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500"
-          />
+      {/* Barra de resumo, busca e filtros */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filtrar por cliente, número (SITE/OS), cidade ou aparelho..."
+              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+              <span className="text-slate-500">Pedidos ativos: </span>
+              <strong className="text-slate-900">{activeCount}</strong>
+            </div>
+            <div className="bg-sky-50 border border-sky-200 rounded-xl px-3 py-2">
+              <span className="text-sky-700">Em aberto/escala: </span>
+              <strong className="text-sky-900">{brl(openValue)}</strong>
+            </div>
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+              <span className="text-emerald-700">Concluídos: </span>
+              <strong className="text-emerald-900">{brl(doneValue)}</strong>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowRefused((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border font-semibold transition ${
+                showRefused
+                  ? 'bg-rose-50 border-rose-300 text-rose-800'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <Archive className="w-3.5 h-3.5" />
+              Recusados ({byStage.recusado.length})
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <span className="text-slate-500">Pedidos ativos: </span>
-            <strong className="text-slate-900">{activeCount}</strong>
-          </div>
-          <div className="bg-sky-50 border border-sky-200 rounded-xl px-3 py-2">
-            <span className="text-sky-700">Em aberto/escala: </span>
-            <strong className="text-sky-900">{brl(openValue)}</strong>
-          </div>
-          <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
-            <span className="text-emerald-700">Concluídos: </span>
-            <strong className="text-emerald-900">{brl(doneValue)}</strong>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowRefused((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border font-semibold transition ${
-              showRefused
-                ? 'bg-rose-50 border-rose-300 text-rose-800'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
+        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100 text-xs">
+          <select
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            aria-label="Filtrar por cidade"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
           >
-            <Archive className="w-3.5 h-3.5" />
-            Recusados ({byStage.recusado.length})
-          </button>
+            <option value="all">Todas as cidades</option>
+            {cities.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={originFilter}
+            onChange={(e) => setOriginFilter(e.target.value)}
+            aria-label="Filtrar por origem"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+          >
+            <option value="all">Todas as origens</option>
+            <option value="site">Site / Simulador</option>
+            <option value="whatsapp">WhatsApp</option>
+            <option value="erp">ERP Interno</option>
+          </select>
+
+          <select
+            value={techFilter}
+            onChange={(e) => setTechFilter(e.target.value)}
+            aria-label="Filtrar por técnico"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+          >
+            <option value="all">Todos os técnicos</option>
+            <option value="unassigned">Sem técnico definido</option>
+            {technicians.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setCityFilter('all');
+                setOriginFilter('all');
+                setTechFilter('all');
+              }}
+              className="px-2.5 py-1.5 rounded-lg text-sky-700 hover:bg-sky-50 font-semibold transition"
+            >
+              Limpar filtros
+            </button>
+          )}
         </div>
       </div>
 

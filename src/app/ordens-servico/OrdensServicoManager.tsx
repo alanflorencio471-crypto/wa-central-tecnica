@@ -77,8 +77,12 @@ export default function OrdensServicoManager({
   const [events, setEvents] = useState<WorkOrderEvent[]>(initialEvents);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('todos');
+  const [cityFilter, setCityFilter] = useState<string>('all');
+  const [scheduleFilter, setScheduleFilter] = useState<'todos' | 'agendadas' | 'sem_data'>('todos');
   const [activeModalWO, setActiveModalWO] = useState<WorkOrder | null>(null);
   const hidePrices = userRole === 'technician';
+
+  const cities = Array.from(new Set(orders.map((o) => o.customer_city).filter(Boolean) as string[])).sort();
 
   // Estados do formulário de upload / imprevisto
   const [actionType, setActionType] = useState<'foto_antes' | 'foto_depois' | 'imprevisto_adicional'>('foto_antes');
@@ -120,15 +124,21 @@ export default function OrdensServicoManager({
 
   const filtered = orders.filter((o) => {
     const matchesStatus = statusFilter === 'todos' || o.status === statusFilter;
+    const matchesCity = cityFilter === 'all' || (o.customer_city || '') === cityFilter;
+    const matchesSchedule =
+      scheduleFilter === 'todos' ||
+      (scheduleFilter === 'agendadas' && !!o.scheduled_for) ||
+      (scheduleFilter === 'sem_data' && !o.scheduled_for);
     const term = search.toLowerCase();
     const matchesSearch =
       !term ||
       o.order_number.toLowerCase().includes(term) ||
       o.customer_name.toLowerCase().includes(term) ||
+      (o.customer_city && o.customer_city.toLowerCase().includes(term)) ||
       (o.equipment_brand && o.equipment_brand.toLowerCase().includes(term)) ||
       (o.equipment_model && o.equipment_model.toLowerCase().includes(term));
 
-    return matchesStatus && matchesSearch;
+    return matchesStatus && matchesCity && matchesSchedule && matchesSearch;
   });
 
   function handleCarregarNoApp(order: WorkOrder) {
@@ -243,38 +253,82 @@ export default function OrdensServicoManager({
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       {/* Busca e Filtros */}
-      <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por cliente, OS ou modelo..."
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
-          />
+      <div className="p-4 sm:p-5 border-b border-slate-200 space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por cliente, cidade, OS ou modelo..."
+              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            {[
+              { id: 'todos', label: 'Todas as OS' },
+              { id: 'pendente', label: 'Pendentes' },
+              { id: 'em_deslocamento', label: 'A Caminho' },
+              { id: 'em_andamento', label: 'Em Andamento' },
+              { id: 'concluida', label: 'Concluídas' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                  statusFilter === tab.id
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {[
-            { id: 'todos', label: 'Todas as OS' },
-            { id: 'pendente', label: 'Pendentes' },
-            { id: 'em_deslocamento', label: 'A Caminho' },
-            { id: 'em_andamento', label: 'Em Andamento' },
-            { id: 'concluida', label: 'Concluídas' },
-          ].map((tab) => (
+        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100 text-xs">
+          <select
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            aria-label="Filtrar por cidade"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+          >
+            <option value="all">Todas as cidades</option>
+            {cities.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={scheduleFilter}
+            onChange={(e) => setScheduleFilter(e.target.value as 'todos' | 'agendadas' | 'sem_data')}
+            aria-label="Filtrar por agendamento"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+          >
+            <option value="todos">Agenda: Todas</option>
+            <option value="agendadas">Agendadas</option>
+            <option value="sem_data">Aguardando agenda</option>
+          </select>
+
+          {(search || statusFilter !== 'todos' || cityFilter !== 'all' || scheduleFilter !== 'todos') && (
             <button
-              key={tab.id}
-              onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                statusFilter === tab.id
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('todos');
+                setCityFilter('all');
+                setScheduleFilter('todos');
+              }}
+              className="px-2.5 py-1.5 rounded-lg text-sky-700 hover:bg-sky-50 font-semibold transition"
             >
-              {tab.label}
+              Limpar filtros
             </button>
-          ))}
+          )}
         </div>
       </div>
 
@@ -372,43 +426,49 @@ export default function OrdensServicoManager({
                     <span>Executar / Fotos</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleCarregarNoApp(o)}
-                    className="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs transition border border-sky-200"
-                    title="Carregar modelo no Assistente Técnico"
-                  >
-                    <Bot className="w-4 h-4" />
-                  </button>
-
-                  <Link
-                    href={clientTrackingUrl}
-                    target="_blank"
-                    className="p-2 rounded-xl text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition border border-slate-200"
-                    title="Ver Portal do Cliente ao Vivo"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                  </Link>
-
-                  <Link
-                    href={`/laudo?token=${o.share_token}`}
-                    target="_blank"
-                    className="p-2 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition border border-slate-200"
-                    title="Ver Laudo Técnico Fotográfico & PDF"
-                  >
-                    <FileText className="w-4 h-4 text-emerald-600" />
-                  </Link>
-
                   {whatsUrl && (
                     <a
                       href={whatsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-2 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition border border-slate-200"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition border border-emerald-200 text-xs font-semibold"
                       title="Chamar cliente no WhatsApp"
                     >
-                      <MessageSquare className="w-4 h-4" />
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>WhatsApp</span>
                     </a>
+                  )}
+
+                  <Link
+                    href={`/laudo?token=${o.share_token}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-slate-700 hover:text-emerald-700 hover:bg-emerald-50 transition border border-slate-200 text-xs font-semibold"
+                    title="Ver Laudo Técnico Fotográfico & PDF"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Laudo</span>
+                  </Link>
+
+                  {!hidePrices && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleCarregarNoApp(o)}
+                        className="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs transition border border-sky-200"
+                        title="Carregar modelo no Assistente Técnico"
+                      >
+                        <Bot className="w-4 h-4" />
+                      </button>
+
+                      <Link
+                        href={clientTrackingUrl}
+                        target="_blank"
+                        className="p-2 rounded-xl text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition border border-slate-200"
+                        title="Ver Portal do Cliente ao Vivo"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </Link>
+                    </>
                   )}
                 </div>
               </div>

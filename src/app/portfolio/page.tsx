@@ -61,11 +61,20 @@ export default async function PortfolioPage() {
 
   const items: PortfolioItem[] = [];
 
+  const detectOrigin = (quoteNumber?: string | null, notes?: string | null): 'site' | 'whatsapp' | 'erp' => {
+    const num = (quoteNumber || '').toUpperCase();
+    const n = (notes || '').toLowerCase();
+    if (num.startsWith('SITE-') || n.includes('[simulador') || n.includes('site oficial')) return 'site';
+    if (n.includes('whatsapp') || n.includes('[wa') || num.startsWith('WA-')) return 'whatsapp';
+    return 'erp';
+  };
+
   (quotes || []).forEach((q: any) => {
     const wo = woByQuote.get(q.id) || null;
     items.push({
       id: `q-${q.id}`,
       stage: classifyStage(q, wo),
+      origin: detectOrigin(q.quote_number, q.notes),
       quoteNumber: q.quote_number,
       orderNumber: wo?.order_number || null,
       customerName: q.customer_name,
@@ -89,6 +98,7 @@ export default async function PortfolioPage() {
     items.push({
       id: `wo-${wo.id}`,
       stage: classifyStage(null, wo),
+      origin: detectOrigin(null, wo.notes),
       quoteNumber: null,
       orderNumber: wo.order_number,
       customerName: wo.customer_name,
