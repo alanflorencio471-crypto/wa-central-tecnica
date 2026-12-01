@@ -166,7 +166,7 @@ export async function POST(request: Request) {
   }
 
   let documentId = '';
-  const db = createAdminSupabase();
+  let db = createAdminSupabase();
 
   try {
     const body = await request.json();
@@ -175,17 +175,46 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'documentId é obrigatório.' }, { status: 400 });
     }
 
-    const [{ data: doc, error: docErr }, { data: allMfgs }] = await Promise.all([
-      db
+    const docCols = 'id, name, file_name, storage_path, mime_type, document_type, manufacturer_id, manufacturers(name)';
+    let { data: doc, error: docErr } = await db
+      .from('documents')
+      .select(docCols)
+      .eq('id', documentId)
+      .single();
+
+    // Fallback para o client autenticado do admin caso SUPABASE_SERVICE_ROLE_KEY falhe no ambiente
+    if (docErr || !doc) {
+      const userAttempt = await ctx.supabase
         .from('documents')
-        .select('id, name, file_name, storage_path, mime_type, document_type, manufacturer_id, manufacturers(name)')
+        .select(docCols)
         .eq('id', documentId)
-        .single(),
-      db.from('manufacturers').select('id, name, slug').eq('active', true),
-    ]);
+        .single();
+      if (!userAttempt.error && userAttempt.data) {
+        doc = userAttempt.data;
+        docErr = null;
+        db = ctx.supabase as any;
+      } else {
+        // Último retry sem join de manufacturers
+        const plainAttempt = await ctx.supabase
+          .from('documents')
+          .select('id, name, file_name, storage_path, mime_type, document_type, manufacturer_id')
+          .eq('id', documentId)
+          .single();
+        if (!plainAttempt.error && plainAttempt.data) {
+          doc = { ...plainAttempt.data, manufacturers: null } as any;
+          docErr = null;
+          db = ctx.supabase as any;
+        }
+      }
+    }
+
+    const { data: allMfgs } = await db.from('manufacturers').select('id, name, slug').eq('active', true);
 
     if (docErr || !doc) {
-      return NextResponse.json({ error: 'Documento não encontrado no banco.' }, { status: 404 });
+      return NextResponse.json(
+        { error: `Documento não encontrado no banco (${docErr?.message || documentId}).` },
+        { status: 404 }
+      );
     }
 
     await db
