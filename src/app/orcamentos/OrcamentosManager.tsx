@@ -248,10 +248,21 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     });
   }
 
-  function handleAddItem(desc: string = 'Novo Serviço / Insumo', price: number = 0) {
+  function handleAddItem(desc: string = 'Novo Serviço / Insumo', price: number = 0, qty: number = 1) {
     setRefineItems((prev) => [
       ...prev,
-      { description: desc, quantity: 1, unit_price: price },
+      { description: desc, quantity: qty, unit_price: price },
+    ]);
+  }
+
+  function handleAddInstallationKit() {
+    setRefineItems([
+      { description: 'Mão de Obra Instalação Split (Vácuo Digital + Testes)', quantity: 1, unit_price: 450 },
+      { description: 'Tubulação de Cobre + Isolamento Blindado (1/4 e 3/8)', quantity: 3, unit_price: 55 },
+      { description: 'Cabo PP 4x1,5mm (Interligação Elétrica)', quantity: 4, unit_price: 12 },
+      { description: 'Suporte Mão Francesa + Coxins (Base Condensadora)', quantity: 1, unit_price: 65 },
+      { description: 'Disjuntor DIN + Caixa Sobrepor + Cabo Alimentação', quantity: 1, unit_price: 95 },
+      { description: 'Mangueira Dreno + Fita PVC + Buchas e Parafusos', quantity: 1, unit_price: 45 },
     ]);
   }
 
@@ -777,42 +788,105 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
               </div>
 
               {/* Botões de Inserção Rápida */}
-              <div className="flex flex-wrap gap-1.5 pb-1">
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Higienização e Limpeza Bactericida (Produto ANVISA)', 180)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Higienização (R$ 180)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Instalação Padrão Fabricante Split 9k/12k (Tubulação até 3m)', 650)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Instalação Split (R$ 650)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Carga e Balanceamento de Fluido R410A', 220)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Carga de Gás (R$ 220)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Metro Adicional de Linha Frigorígena de Cobre 1/4 e 3/8', 60)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                >
-                  + Tubo Cobre (R$ 60/m)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddItem('Item / Peça Personalizada', 0)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition"
-                >
-                  + Item Livre
-                </button>
+              {/* Botões Rápidos de Inserção (Serviços, Kit Completo, Elétrica e Base) */}
+              <div className="space-y-1.5 pb-1">
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleAddInstallationKit}
+                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition"
+                    title="Preenche automaticamente Mão de Obra, Tubo Cobre, Cabo PP, Suporte/Base, Disjuntor e Dreno"
+                  >
+                    + Kit Instalação Completa s/ Infra (3m)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Higienização e Limpeza Bactericida (Produto ANVISA)', 180)}
+                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  >
+                    + Higienização (R$ 180)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Instalação Padrão Fabricante Split 9k/12k (Mão de Obra)', 450)}
+                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  >
+                    + Mão de Obra Split (R$ 450)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Carga e Balanceamento de Fluido R410A / R32', 220)}
+                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  >
+                    + Carga de Gás (R$ 220)
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Cabo PP 4x1,5mm (Interligação Elétrica)', 12, 3)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
+                  >
+                    + Cabo PP (R$ 12/m)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Cabo Elétrico Alimentação 3x2,5mm', 15, 5)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
+                  >
+                    + Cabo Alimentação (R$ 15/m)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Disjuntor DIN (16A/20A) + Caixa de Sobrepor', 95)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
+                  >
+                    + Disjuntor + Caixa (R$ 95)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Ponto Elétrico Dedicado 220V (Elétrica Completa)', 160)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
+                  >
+                    + Ponto Elétrico 220V (R$ 160)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Suporte Mão Francesa + Coxins (Base Condensadora)', 65)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 transition"
+                  >
+                    + Suporte / Base Condensadora (R$ 65)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Tubulação de Cobre + Isolamento Blindado', 60)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  >
+                    + Tubo Cobre (R$ 60/m)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Canaleta PVC Acabamento Aparente', 45)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  >
+                    + Canaleta (R$ 45/m)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Mangueira Dreno + Fita PVC + Acabamento', 45)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  >
+                    + Dreno + Fita PVC (R$ 45)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddItem('Item / Peça Personalizada', 0)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition"
+                  >
+                    + Item Livre
+                  </button>
+                </div>
               </div>
 
               {/* Tabela de Linhas de Itens */}
