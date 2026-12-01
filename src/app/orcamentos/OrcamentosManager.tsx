@@ -1046,54 +1046,103 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                 })()}
               </div>
 
-              {/* Extras Rápidos (1 clique) */}
+              {/* Itens Individuais Rápidos (1 clique para somar ou ajustar) */}
               <div className="flex flex-wrap gap-1.5 pb-1">
                 <button
                   type="button"
-                  onClick={() => handleAddItem('Higienização e Limpeza Bactericida (Produto ANVISA)', 180)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  onClick={() => handleAddItem('Tubulação de Cobre + Isolamento (1/4 e 3/8)', 60)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
                 >
-                  + Higienização (R$ 180)
+                  + Tubo Cobre (R$ 60/m)
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleAddItem('Bomba de Remoção de Dreno', 380)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  onClick={() => handleAddItem('Cabo PP 4x1,5mm (Interligação)', 12, 3)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
                 >
-                  + Bomba de Dreno (R$ 380)
+                  + Cabo PP (R$ 12/m)
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleAddItem('Adicional Trabalho em Altura (Escada Alta / Acesso)', 120)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  onClick={() => handleAddItem('Cabo Elétrico Alimentação 3x2,5mm', 15, 5)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
                 >
-                  + Escada Alta / Altura (R$ 120)
+                  + Cabo Alimentação (R$ 15/m)
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleAddItem('Desinstalação com Recolhimento de Gás', 180)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  onClick={() => handleAddItem('Disjuntor DIN + Caixa Sobrepor', 95)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
                 >
-                  + Desinstalar Antigo (R$ 180)
+                  + Disjuntor + Caixa (R$ 95)
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleAddItem('Carga e Balanceamento de Fluido R410A / R32', 220)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  onClick={() => handleAddItem('Mão de Obra Elétrica Dedicada', 180)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
                 >
-                  + Carga de Gás (R$ 220)
+                  + Mão de Obra Elétrica (R$ 180)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Suporte Mão Francesa + Coxins (Base Condensadora)', 65)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 transition"
+                >
+                  + Suporte Parede (R$ 65)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Base de Piso / Laje + Coxins Antivibração', 45)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 transition"
+                >
+                  + Base Piso (R$ 45)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAddItem('Canaleta PVC Acabamento Aparente', 45)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
                 >
                   + Canaleta (R$ 45/m)
                 </button>
                 <button
                   type="button"
+                  onClick={() => handleAddItem('Bomba de Remoção de Dreno', 380)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Bomba Dreno (R$ 380)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Adicional Trabalho em Altura (Escada Alta)', 120)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Escada Alta (R$ 120)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Desinstalação com Recolhimento de Gás', 180)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Desinstalar (R$ 180)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Higienização e Limpeza Bactericida (Produto ANVISA)', 180)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Higienização (R$ 180)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Carga e Balanceamento de Fluido R410A / R32', 220)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Carga de Gás (R$ 220)
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleAddItem('Item / Peça Personalizada', 0)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition"
+                  className="px-2 py-1 rounded-lg text-[11px] font-medium bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition"
                 >
                   + Item Livre
                 </button>
