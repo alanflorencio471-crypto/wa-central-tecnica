@@ -419,8 +419,8 @@ export default function OrdensServicoManager({
 
       {/* MODAL DE EXECUÇÃO DE CAMPO DO TÉCNICO */}
       {activeModalWO && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5 my-8">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7 shadow-2xl border border-slate-200 space-y-5">
             
             {/* Topo do Modal */}
             <div className="flex items-start justify-between gap-2 pb-4 border-b border-slate-100">

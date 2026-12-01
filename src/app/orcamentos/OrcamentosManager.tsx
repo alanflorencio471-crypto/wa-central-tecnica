@@ -819,11 +819,11 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
 
       {/* MODAL DE REFINAMENTO HUMANO DO ORÇAMENTO (DESIGN SYSTEM DO ERP) */}
       {refiningQuote && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full p-5 sm:p-6 my-8 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             
-            {/* Cabeçalho do Modal */}
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+            {/* Cabeçalho Fixo do Modal */}
+            <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-200 shrink-0 bg-white">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">
@@ -831,7 +831,7 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                   </span>
                   <span className="text-xs text-slate-400 font-mono">W.A. ERP & Central Técnica</span>
                 </div>
-                <h2 className="text-xl font-bold text-slate-900 tracking-tight mt-1 flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mt-1 flex items-center gap-2">
                   Refinar Orçamento #{refiningQuote.quote_number}
                 </h2>
               </div>
@@ -842,6 +842,9 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Corpo Rolável */}
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
 
             {/* Alerta de Sucesso */}
             {saveSuccessMessage && (
@@ -1400,8 +1403,10 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
               </div>
             </div>
 
-            {/* Ações do Rodapé */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+            </div>
+
+            {/* Rodapé Fixo com Ações */}
+            <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50/90 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 {/* Link Direto para Ver a Proposta (Sem 404) */}
                 <Link
@@ -1509,10 +1514,10 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
 
       {/* MODAL DE CADASTRO RÁPIDO (CLIENTE DIRETO DO WHATSAPP / TELEFONE) */}
       {newLeadOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
           <form
             onSubmit={handleCreateDirectLead}
-            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-5 sm:p-6 space-y-4 my-8"
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
             <div className="flex items-start justify-between pb-3 border-b border-slate-100">
               <div>
