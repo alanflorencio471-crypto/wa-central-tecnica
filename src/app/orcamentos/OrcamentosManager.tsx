@@ -31,6 +31,11 @@ import {
   msgSiteVisit,
   msgPostponed,
 } from '@/lib/whatsapp-messages';
+import {
+  InstallConfig,
+  buildInstallationItems,
+  sumItems,
+} from '@/lib/install-configurator';
 
 type ReplyCode = '1' | '2' | '3' | '4' | '5';
 
@@ -111,6 +116,15 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveSuccessMessage, setSaveSuccessMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+  const [copiedComp, setCopiedComp] = useState<boolean>(false);
+  const [installCfg, setInstallCfg] = useState<InstallConfig>({
+    btuTier: '9k_12k',
+    hasInfra: false,
+    copperMeters: 3,
+    mountType: 'parede',
+    withElectrical: false,
+    electricalMeters: 10,
+  });
   const [syncNotice, setSyncNotice] = useState<{
     quote: QuoteItem;
     replyCode: ReplyCode;
@@ -211,6 +225,11 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     setSaveSuccessMessage(null);
     setRefineStatus(q.status || 'Pendente');
     setPixDiscountPct(q.pix_discount_pct || 5);
+    const btuNum = parseInt(String(q.equipment_btus || '').replace(/\D/g, ''), 10);
+    setInstallCfg((prev) => ({
+      ...prev,
+      btuTier: btuNum >= 18000 ? '18k_24k' : '9k_12k',
+    }));
 
     // Carrega itens existentes ou prepara o item inicial baseado no que o cliente pediu
     let existing: RefineItem[] = [];
@@ -788,105 +807,249 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
               </div>
 
               {/* Botões de Inserção Rápida */}
-              {/* Botões Rápidos de Inserção (Serviços, Kit Completo, Elétrica e Base) */}
-              <div className="space-y-1.5 pb-1">
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleAddInstallationKit}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition"
-                    title="Preenche automaticamente Mão de Obra, Tubo Cobre, Cabo PP, Suporte/Base, Disjuntor e Dreno"
-                  >
-                    + Kit Instalação Completa s/ Infra (3m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Higienização e Limpeza Bactericida (Produto ANVISA)', 180)}
-                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                  >
-                    + Higienização (R$ 180)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Instalação Padrão Fabricante Split 9k/12k (Mão de Obra)', 450)}
-                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                  >
-                    + Mão de Obra Split (R$ 450)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Carga e Balanceamento de Fluido R410A / R32', 220)}
-                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                  >
-                    + Carga de Gás (R$ 220)
-                  </button>
+              {/* Configurador Simples de Instalação (Com/Sem Elétrica, Com/Sem Infra, Distância) */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    Montagem Rápida de Instalação (Opcional)
+                  </span>
+                  <div className="flex items-center gap-1.5 text-[11px]">
+                    {(['9k_12k', '18k_24k'] as const).map((tier) => (
+                      <button
+                        key={tier}
+                        type="button"
+                        onClick={() => setInstallCfg((c) => ({ ...c, btuTier: tier }))}
+                        className={`px-2.5 py-1 rounded-lg font-bold border transition ${
+                          installCfg.btuTier === tier
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {tier === '9k_12k' ? '9k / 12k BTUs' : '18k / 24k BTUs'}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Cabo PP 4x1,5mm (Interligação Elétrica)', 12, 3)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
-                  >
-                    + Cabo PP (R$ 12/m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Cabo Elétrico Alimentação 3x2,5mm', 15, 5)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
-                  >
-                    + Cabo Alimentação (R$ 15/m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Disjuntor DIN (16A/20A) + Caixa de Sobrepor', 95)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
-                  >
-                    + Disjuntor + Caixa (R$ 95)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Ponto Elétrico Dedicado 220V (Elétrica Completa)', 160)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
-                  >
-                    + Ponto Elétrico 220V (R$ 160)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Suporte Mão Francesa + Coxins (Base Condensadora)', 65)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 transition"
-                  >
-                    + Suporte / Base Condensadora (R$ 65)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Tubulação de Cobre + Isolamento Blindado', 60)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                  >
-                    + Tubo Cobre (R$ 60/m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Canaleta PVC Acabamento Aparente', 45)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                  >
-                    + Canaleta (R$ 45/m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Mangueira Dreno + Fita PVC + Acabamento', 45)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                  >
-                    + Dreno + Fita PVC (R$ 45)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem('Item / Peça Personalizada', 0)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition"
-                  >
-                    + Item Livre
-                  </button>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  {/* Com / Sem Infra */}
+                  <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">Infraestrutura</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setInstallCfg((c) => ({ ...c, hasInfra: false }))}
+                        className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
+                          !installCfg.hasInfra
+                            ? 'bg-sky-600 text-white border-sky-600'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        Sem Infra
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInstallCfg((c) => ({ ...c, hasInfra: true }))}
+                        className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
+                          installCfg.hasInfra
+                            ? 'bg-sky-600 text-white border-sky-600'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        Com Infra
+                      </button>
+                    </div>
+                    {!installCfg.hasInfra && (
+                      <div className="flex items-center justify-between gap-1 pt-1 text-[11px]">
+                        <span className="text-slate-500">Tubulação (m):</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="30"
+                          value={installCfg.copperMeters}
+                          onChange={(e) =>
+                            setInstallCfg((c) => ({ ...c, copperMeters: Math.max(1, Number(e.target.value) || 1) }))
+                          }
+                          className="w-14 px-2 py-0.5 rounded border border-slate-300 text-center font-bold"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Base da Condensadora */}
+                  <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">Base Condensadora</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setInstallCfg((c) => ({ ...c, mountType: 'parede' }))}
+                        className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
+                          installCfg.mountType === 'parede'
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        Parede
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInstallCfg((c) => ({ ...c, mountType: 'piso' }))}
+                        className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
+                          installCfg.mountType === 'piso'
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        Piso / Laje
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Com / Sem Elétrica + Distância */}
+                  <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">Parte Elétrica</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setInstallCfg((c) => ({ ...c, withElectrical: false }))}
+                        className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
+                          !installCfg.withElectrical
+                            ? 'bg-amber-600 text-white border-amber-600'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        Sem Elétrica
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInstallCfg((c) => ({ ...c, withElectrical: true }))}
+                        className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
+                          installCfg.withElectrical
+                            ? 'bg-amber-600 text-white border-amber-600'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        Com Elétrica
+                      </button>
+                    </div>
+                    {installCfg.withElectrical && (
+                      <div className="flex items-center justify-between gap-1 pt-1 text-[11px]">
+                        <span className="text-slate-500">Dist. Quadro (m):</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="100"
+                          value={installCfg.electricalMeters}
+                          onChange={(e) =>
+                            setInstallCfg((c) => ({
+                              ...c,
+                              electricalMeters: Math.max(1, Number(e.target.value) || 1),
+                            }))
+                          }
+                          className="w-14 px-2 py-0.5 rounded border border-slate-300 text-center font-bold"
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
+
+                {/* Prévia comparativa Com vs Sem Elétrica + Aplicar */}
+                {(() => {
+                  const totalNoElec = sumItems(buildInstallationItems({ ...installCfg, withElectrical: false }));
+                  const totalWithElec = sumItems(buildInstallationItems({ ...installCfg, withElectrical: true }));
+                  return (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200">
+                      <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-2">
+                        <span>
+                          Sem Elétrica: <strong className="text-slate-900">{formatBRL(totalNoElec)}</strong>
+                        </span>
+                        <span className="text-slate-300">|</span>
+                        <span>
+                          Com Elétrica ({installCfg.electricalMeters}m):{' '}
+                          <strong className="text-amber-800">{formatBRL(totalWithElec)}</strong>
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const txt = [
+                              `Comparativo para instalação ${installCfg.hasInfra ? 'com infra pronta' : `completa (${installCfg.copperMeters}m cobre)`}:`,
+                              `- Sem parte elétrica (ponto 220V pronto): ${formatBRL(totalNoElec)}`,
+                              `- Com parte elétrica completa (${installCfg.electricalMeters}m até o quadro + disjuntor): ${formatBRL(totalWithElec)}`,
+                            ].join('\n');
+                            navigator.clipboard.writeText(txt);
+                            setCopiedComp(true);
+                            setTimeout(() => setCopiedComp(false), 2000);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition"
+                        >
+                          {copiedComp ? 'Copiado!' : 'Copiar 2 Opções'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRefineItems(buildInstallationItems(installCfg))}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition"
+                        >
+                          Aplicar nos Itens
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Extras Rápidos (1 clique) */}
+              <div className="flex flex-wrap gap-1.5 pb-1">
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Higienização e Limpeza Bactericida (Produto ANVISA)', 180)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Higienização (R$ 180)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Bomba de Remoção de Dreno', 380)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Bomba de Dreno (R$ 380)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Adicional Trabalho em Altura (Escada Alta / Acesso)', 120)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Escada Alta / Altura (R$ 120)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Desinstalação com Recolhimento de Gás', 180)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Desinstalar Antigo (R$ 180)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Carga e Balanceamento de Fluido R410A / R32', 220)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Carga de Gás (R$ 220)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Canaleta PVC Acabamento Aparente', 45)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
+                >
+                  + Canaleta (R$ 45/m)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddItem('Item / Peça Personalizada', 0)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition"
+                >
+                  + Item Livre
+                </button>
               </div>
 
               {/* Tabela de Linhas de Itens */}
