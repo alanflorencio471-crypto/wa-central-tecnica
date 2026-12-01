@@ -280,7 +280,9 @@ export default function AgendaManager({
                       <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
                         Sem data definida
                       </span>
-                      <span className="text-xs font-semibold text-slate-700">{brl(o.total_service)}</span>
+                      {canManage && (
+                        <span className="text-xs font-semibold text-slate-700">{brl(o.total_service)}</span>
+                      )}
                     </div>
                     <p className="text-sm font-bold text-slate-800">{o.customer_name}</p>
                     <p className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
@@ -384,10 +386,12 @@ export default function AgendaManager({
                             </div>
 
                             <p className="text-sm font-bold text-slate-800">
-                              {o.customer_name}{' '}
-                              <span className="text-xs font-normal text-slate-500">
-                                • {brl(o.total_service)}
-                              </span>
+                              {o.customer_name}
+                              {canManage && (
+                                <span className="text-xs font-normal text-slate-500">
+                                  {' '}• {brl(o.total_service)}
+                                </span>
+                              )}
                             </p>
 
                             <p className="text-xs text-slate-500 flex flex-wrap items-center gap-3">
@@ -493,7 +497,7 @@ export default function AgendaManager({
                   </span>
                 </div>
                 <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-                  Concluída • {brl(o.total_service)}
+                  Concluída{canManage ? ` • ${brl(o.total_service)}` : ''}
                 </span>
               </div>
             ))

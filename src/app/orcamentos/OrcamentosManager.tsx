@@ -117,6 +117,70 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     orderNumber?: string;
   } | null>(null);
 
+  // Modal de Cadastro Rápido (Cliente que veio direto pelo WhatsApp / Telefone)
+  const [newLeadOpen, setNewLeadOpen] = useState(false);
+  const [newLeadSaving, setNewLeadSaving] = useState(false);
+  const [newLeadForm, setNewLeadForm] = useState({
+    nome: '',
+    telefone: '',
+    cidade: 'Indaiatuba',
+    servico: 'Instalação Padrão Fabricante',
+    marca: '',
+    btus: '12000',
+    detalhes: '',
+  });
+
+  async function handleCreateDirectLead(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newLeadForm.nome.trim() || !newLeadForm.telefone.trim()) {
+      alert('Informe o nome (ou apelido) e o telefone do cliente.');
+      return;
+    }
+    setNewLeadSaving(true);
+    try {
+      const res = await fetch('/manual/api/public/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nome: newLeadForm.nome.trim(),
+          telefone: newLeadForm.telefone.trim(),
+          cidade: newLeadForm.cidade,
+          servico: newLeadForm.servico,
+          detalhes: newLeadForm.detalhes.trim(),
+          aparelhos: [
+            {
+              qtd: 1,
+              marca: newLeadForm.marca.trim() || 'A definir',
+              btus: newLeadForm.btus || '12000',
+            },
+          ],
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.quote) {
+        throw new Error(json.error || 'Não foi possível cadastrar o cliente.');
+      }
+
+      setQuotes((prev) => [json.quote, ...prev]);
+      setNewLeadOpen(false);
+      setNewLeadForm({
+        nome: '',
+        telefone: '',
+        cidade: 'Indaiatuba',
+        servico: 'Instalação Padrão Fabricante',
+        marca: '',
+        btus: '12000',
+        detalhes: '',
+      });
+      // Já abre o modal de refino para o operador colocar os valores na hora, se quiser
+      handleOpenRefine(json.quote);
+    } catch (err: any) {
+      alert(err.message || 'Erro ao cadastrar orçamento.');
+    } finally {
+      setNewLeadSaving(false);
+    }
+  }
+
   const filtered = quotes.filter((q) => {
     const resp = parseClientResponse(q);
     const matchesStatus =
@@ -450,6 +514,13 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
               {st.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setNewLeadOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white whitespace-nowrap transition shadow-sm ml-auto"
+          >
+            <Plus className="w-3.5 h-3.5" /> Novo Cliente / Orçamento
+          </button>
         </div>
       </div>
 
@@ -998,6 +1069,149 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
             </div>
 
           </div>
+        </div>
+      )}
+
+      {/* MODAL DE CADASTRO RÁPIDO (CLIENTE DIRETO DO WHATSAPP / TELEFONE) */}
+      {newLeadOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleCreateDirectLead}
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-5 sm:p-6 space-y-4 my-8"
+          >
+            <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+              <div>
+                <span className="text-[11px] font-bold text-sky-600 uppercase tracking-wider block">
+                  Contato Direto (WhatsApp / Telefone)
+                </span>
+                <h2 className="text-lg font-black text-slate-900">
+                  Cadastrar Novo Cliente & Orçamento
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNewLeadOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Nome / Apelido *</label>
+                <input
+                  type="text"
+                  required
+                  value={newLeadForm.nome}
+                  onChange={(e) => setNewLeadForm({ ...newLeadForm, nome: e.target.value })}
+                  placeholder="Ex: Cliente Parede Verde"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-500"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">WhatsApp / Telefone *</label>
+                <input
+                  type="tel"
+                  required
+                  value={newLeadForm.telefone}
+                  onChange={(e) => setNewLeadForm({ ...newLeadForm, telefone: e.target.value })}
+                  placeholder="Ex: 11 98078-4670"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-500"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Cidade</label>
+                <select
+                  value={newLeadForm.cidade}
+                  onChange={(e) => setNewLeadForm({ ...newLeadForm, cidade: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                >
+                  <option value="Indaiatuba">Indaiatuba</option>
+                  <option value="Salto">Salto</option>
+                  <option value="Itu">Itu</option>
+                  <option value="Elias Fausto">Elias Fausto</option>
+                  <option value="Monte Mor">Monte Mor</option>
+                  <option value="Outra cidade">Outra cidade</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Tipo de Serviço</label>
+                <select
+                  value={newLeadForm.servico}
+                  onChange={(e) => setNewLeadForm({ ...newLeadForm, servico: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                >
+                  <option value="Instalação Padrão Fabricante">Instalação</option>
+                  <option value="Higienização e Limpeza Bactericida">Higienização / Limpeza</option>
+                  <option value="Conserto / Manutenção">Conserto / Manutenção</option>
+                  <option value="Infraestrutura / Cobre">Infraestrutura / Obra</option>
+                  <option value="Contrato PMOC">Contrato PMOC</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Marca (Opcional)</label>
+                <input
+                  type="text"
+                  value={newLeadForm.marca}
+                  onChange={(e) => setNewLeadForm({ ...newLeadForm, marca: e.target.value })}
+                  placeholder="Ex: LG, Daikin, Midea..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">BTUs</label>
+                <select
+                  value={newLeadForm.btus}
+                  onChange={(e) => setNewLeadForm({ ...newLeadForm, btus: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                >
+                  <option value="9000">9.000 BTUs</option>
+                  <option value="12000">12.000 BTUs</option>
+                  <option value="18000">18.000 BTUs</option>
+                  <option value="24000">24.000 BTUs</option>
+                  <option value="30000">30.000+ BTUs</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">
+                Detalhes da Conversa (Opcional)
+              </label>
+              <textarea
+                rows={2}
+                value={newLeadForm.detalhes}
+                onChange={(e) => setNewLeadForm({ ...newLeadForm, detalhes: e.target.value })}
+                placeholder="Ex: Parede branca/verde, precisa parte elétrica, condensadora na parede..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm resize-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setNewLeadOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={newLeadSaving}
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm disabled:opacity-50"
+              >
+                {newLeadSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                Cadastrar & Precificar
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

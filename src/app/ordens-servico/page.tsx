@@ -27,12 +27,20 @@ export default async function OrdensServicoPage() {
 
   const { supabase, profile, role } = ctx;
 
-  const { data: workOrders, error } = await supabase
-    .from('work_orders')
-    .select('*')
-    .order('created_at', { ascending: false });
+  const [{ data: workOrders }, { data: workOrderEvents }] = await Promise.all([
+    supabase
+      .from('work_orders')
+      .select('*')
+      .order('scheduled_for', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('work_order_events')
+      .select('id, work_order_id, event_type, title, media_urls, created_at')
+      .order('created_at', { ascending: true }),
+  ]);
 
   const allOrders = workOrders || [];
+  const allEvents = workOrderEvents || [];
   const pendentes = allOrders.filter((o) => o.status === 'pendente');
   const emAndamento = allOrders.filter((o) => o.status === 'em_andamento' || o.status === 'em_deslocamento');
   const concluidas = allOrders.filter((o) => o.status === 'concluida');
@@ -87,7 +95,7 @@ export default async function OrdensServicoPage() {
         </div>
 
         {/* Gerenciador */}
-        <OrdensServicoManager initialOrders={allOrders} />
+        <OrdensServicoManager initialOrders={allOrders} initialEvents={allEvents} userRole={role} />
       </div>
     </AppShell>
   );

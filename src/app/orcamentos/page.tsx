@@ -47,28 +47,14 @@ export default async function OrcamentosPage() {
     <AppShell userName={profile.full_name} role={role}>
       <div className="space-y-6">
         {/* Cabeçalho da Página */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <FileText className="w-7 h-7 text-sky-600" />
-              Gestão de Orçamentos
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Acompanhe as propostas comerciais geradas, status de aprovação e converta em Ordens de Serviço.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <a
-              href="https://waarcondicionado.com.br/orcamentos.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm shadow-sm transition"
-            >
-              <PlusCircle className="w-4 h-4" />
-              Novo Orçamento
-            </a>
-          </div>
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <FileText className="w-7 h-7 text-sky-600" />
+            Gestão de Orçamentos
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Acompanhe as propostas comerciais geradas, status de aprovação, clientes diretos do WhatsApp e converta em Ordens de Serviço.
+          </p>
         </div>
 
         {/* Métricas Comerciais */}
