@@ -6,8 +6,6 @@ import { useRouter } from 'next/navigation';
 import {
   CheckCircle2,
   MessageSquare,
-  Copy,
-  Check,
   Loader2,
   ArrowRight,
   CreditCard,
@@ -39,12 +37,12 @@ export default function PropostaClientActions({
   total,
   totalPix,
   pixKey = '54.075.847/0001-64',
+  pixReceiver = 'William Andrade Mata',
   whatsapp = '5519971011131',
 }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
   const [loading, setLoading] = useState(false);
-  const [pixCopiado, setPixCopiado] = useState(false);
 
   async function handleAprovar() {
     if (status === 'Aprovado') {
@@ -81,45 +79,60 @@ export default function PropostaClientActions({
     }
   }
 
-  function handleCopiarPix() {
-    navigator.clipboard.writeText(pixKey);
-    setPixCopiado(true);
-    setTimeout(() => setPixCopiado(false), 3000);
-  }
-
   const whatsDirectUrl = `https://wa.me/${whatsapp}?text=${encodeURIComponent(
     `Olá! Estou com a proposta ${quoteNumber} em mãos e gostaria de tirar uma dúvida.`
   )}`;
 
+  const basePix = totalPix > 0 ? totalPix : total;
+  const sinal20 = basePix * 0.2;
+  const restante80 = basePix * 0.8;
   const parcelado12x = (total / 12).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
   return (
     <div className="mt-8 space-y-5 pt-6 border-t border-slate-100">
       {/* Condições de Pagamento */}
-      <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 text-xs text-slate-600 space-y-2.5">
-        <div className="flex items-center justify-between font-bold text-slate-800 text-sm">
+      <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 text-xs text-slate-600 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-800 text-sm">
           <span className="flex items-center gap-1.5">
             <CreditCard className="w-4 h-4 text-sky-600" />
             Condições de Pagamento
           </span>
           <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[11px]">
-            Pagamento Somente no Final
+            Sinal 20% + 80% na Entrega
           </span>
         </div>
         <p className="text-slate-500 leading-relaxed">
-          Você não paga nada antecipado. O pagamento é realizado diretamente ao técnico somente após o serviço concluído e testado.
+          Pagamento facilitado: <strong className="text-slate-700">sinal de 20% na aprovação</strong> para reserva de agenda e materiais, e os <strong className="text-slate-700">80% restantes na entrega</strong> após o serviço concluído e testado.
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 font-medium text-slate-700">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-medium text-slate-700">
           <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
-            <span>PIX com Desconto:</span>
+            <span>Sinal (20% no PIX):</span>
+            <strong className="text-sky-700 font-bold">
+              {sinal20.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+            </strong>
+          </div>
+          <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
+            <span>Na Entrega (80%):</span>
+            <strong className="text-emerald-700 font-bold">
+              {restante80.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+            </strong>
+          </div>
+          <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
+            <span>Total à vista no PIX:</span>
             <strong className="text-emerald-600 font-bold">
-              {totalPix.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+              {basePix.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
             </strong>
           </div>
           <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
             <span>Cartão de Crédito:</span>
             <span className="text-slate-900 font-semibold">até 12x de ~{parcelado12x}</span>
           </div>
+        </div>
+        <div className="bg-white p-3 rounded-xl border border-slate-200 text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <span>
+            <strong>Chave PIX (CNPJ):</strong> <span className="font-mono text-slate-900 select-all">{pixKey}</span>
+          </span>
+          <span className="text-[11px] text-slate-500">Favorecido: {pixReceiver}</span>
         </div>
       </div>
 
@@ -165,36 +178,16 @@ export default function PropostaClientActions({
         </div>
       )}
 
-      {/* Ações Rápidas */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <a
-          href={whatsDirectUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="py-3 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 border border-slate-200 shadow-sm"
-        >
-          <MessageSquare className="w-4 h-4 text-emerald-600" />
-          <span>Falar no WhatsApp com o Técnico</span>
-        </a>
-
-        <button
-          type="button"
-          onClick={handleCopiarPix}
-          className="py-3 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 border border-slate-200 shadow-sm cursor-pointer"
-        >
-          {pixCopiado ? (
-            <>
-              <Check className="w-4 h-4 text-emerald-600" />
-              <span className="text-emerald-700 font-bold">Chave PIX Copiada!</span>
-            </>
-          ) : (
-            <>
-              <Copy className="w-4 h-4 text-slate-400" />
-              <span>Copiar Chave PIX (CNPJ)</span>
-            </>
-          )}
-        </button>
-      </div>
+      {/* Ação de Apoio */}
+      <a
+        href={whatsDirectUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 border border-slate-200 shadow-sm"
+      >
+        <MessageSquare className="w-4 h-4 text-emerald-600" />
+        <span>Falar no WhatsApp com o Técnico</span>
+      </a>
     </div>
   );
 }

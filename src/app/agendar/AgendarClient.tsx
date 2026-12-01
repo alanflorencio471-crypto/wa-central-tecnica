@@ -175,7 +175,7 @@ export default function AgendarClient({ token }: { token: string }) {
         </div>
       </div>
       <p className="mt-3 text-[11px] text-slate-500 bg-slate-50 rounded-lg px-3 py-2">
-        Pagamento somente após o serviço concluído e testado.
+        Condição: sinal de 20% na confirmação e 80% restantes na entrega após testes.
       </p>
     </div>
   );

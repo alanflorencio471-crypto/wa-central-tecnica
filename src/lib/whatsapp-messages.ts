@@ -40,7 +40,7 @@ export function msgProposal(p: {
     `Seu orçamento *${p.quoteNumber}* está pronto:`,
     p.serviceSummary,
     `*${brl(p.total)}*${pix}`,
-    'Você só paga depois do serviço concluído.',
+    'Sinal de 20% na confirmação e 80% na entrega.',
     '',
     'Responda com o número:',
     '*1* - Aprovar e agendar',
