@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     const supabase = createAdminSupabase();
 
     const {
-      nome,
+      nome: rawNome = '',
       telefone = '',
       cidade = 'Indaiatuba',
       servico = '',
@@ -83,13 +83,15 @@ export async function POST(request: Request) {
       periodo = '',
       raw = '',
       aparelhos = [],
+      origem = 'Site W.A.',
     } = body;
 
-    if (!nome) {
-      return NextResponse.json({ error: 'Nome do cliente é obrigatório.' }, { status: 400, headers: CORS_HEADERS });
-    }
-
     const cleanPhone = String(telefone).replace(/\D/g, '');
+    const nome = String(rawNome).trim() || (cleanPhone ? `Cliente ${cleanPhone.slice(-4)}` : '');
+
+    if (!nome) {
+      return NextResponse.json({ error: 'Informe o nome ou telefone do cliente.' }, { status: 400, headers: CORS_HEADERS });
+    }
     const serviceKey = extrairServico(String(servico)) || 'instalacao';
 
     // Interpreta o pedido (formulário estruturado + texto livre + IA quando faltar algo)
@@ -146,7 +148,7 @@ export async function POST(request: Request) {
       equipment_model: detalhes || null,
       quantity: qtdTotal,
       status: 'Pendente',
-      operator_name: 'Site W.A.',
+      operator_name: String(origem || 'Site W.A.'),
       share_token: crypto.randomUUID().replace(/-/g, ''),
       items: analise.aparelhos.map((a) => ({
         desc: `${servico || a.servico}${a.marca ? ' — ' + a.marca : ''}${a.btus ? ' ' + a.btus + ' BTUs' : ''}`,
@@ -173,7 +175,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { success: true, message: 'Lead registrado com sucesso!', lead: newQuote, analise },
+      { success: true, message: 'Lead registrado com sucesso!', lead: newQuote, quote: newQuote, analise },
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (err: any) {

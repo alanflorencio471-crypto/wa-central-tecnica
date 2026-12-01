@@ -127,7 +127,7 @@ export async function POST(request: Request) {
     // 2. Salva ou atualiza o orçamento
     const { data: existingQuote } = await supabase
       .from('quotes')
-      .select('id, share_token')
+      .select('id, share_token, operator_name')
       .eq('quote_number', numero)
       .maybeSingle();
 
@@ -149,7 +149,7 @@ export async function POST(request: Request) {
         total: Number(total) || 0,
         total_pix: Number(totalPix) || 0,
         pix_discount_pct: Number(pixPct) || 0,
-        operator_name: operador,
+        operator_name: existingQuote.operator_name || operador,
         notes: observacoes,
         items: Array.isArray(itens) ? itens : [],
         updated_at: new Date().toISOString(),
@@ -164,6 +164,20 @@ export async function POST(request: Request) {
 
       if (error) throw error;
       savedQuote = data;
+
+      // Mantém eventual OS vinculada sincronizada caso nome/cidade/aparelho sejam editados
+      await supabase
+        .from('work_orders')
+        .update({
+          customer_name: cliente,
+          customer_phone: cleanPhone,
+          customer_city: cidade,
+          equipment_brand: marca || null,
+          equipment_model: modelo || null,
+          total_service: Number(total) || 0,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('quote_id', existingQuote.id);
     } else {
       const insertPayload: any = {
         quote_number: numero,

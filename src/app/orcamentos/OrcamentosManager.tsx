@@ -65,6 +65,7 @@ interface QuoteItem {
   pix_discount_pct?: number;
   share_token?: string;
   created_at: string;
+  operator_name?: string;
   items?: any[];
   notes?: string;
   work_orders?: LinkedWorkOrder[] | LinkedWorkOrder | null;
@@ -118,6 +119,12 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
   const [saveSuccessMessage, setSaveSuccessMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
   const [copiedComp, setCopiedComp] = useState<boolean>(false);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editCity, setEditCity] = useState('');
+  const [editBrand, setEditBrand] = useState('');
+  const [editModel, setEditModel] = useState('');
+  const [editBtus, setEditBtus] = useState('');
   const [installCfg, setInstallCfg] = useState<InstallConfig>({
     btuTier: '9k_12k',
     hasInfra: false,
@@ -147,12 +154,13 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
 
   async function handleCreateDirectLead(e: React.FormEvent) {
     e.preventDefault();
-    if (!newLeadForm.nome.trim() || !newLeadForm.telefone.trim()) {
-      alert('Informe o nome (ou apelido) e o telefone do cliente.');
+    if (!newLeadForm.nome.trim() && !newLeadForm.telefone.trim()) {
+      alert('Informe o nome ou o telefone do cliente.');
       return;
     }
     setNewLeadSaving(true);
     try {
+      const cleanBtus = newLeadForm.btus.replace(/\D/g, '');
       const res = await fetch('/manual/api/public/leads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -162,21 +170,23 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
           cidade: newLeadForm.cidade,
           servico: newLeadForm.servico,
           detalhes: newLeadForm.detalhes.trim(),
+          origem: 'WhatsApp Direto',
           aparelhos: [
             {
               qtd: 1,
               marca: newLeadForm.marca.trim() || 'A definir',
-              btus: newLeadForm.btus || '12000',
+              btus: cleanBtus || '12000',
             },
           ],
         }),
       });
       const json = await res.json();
-      if (!res.ok || !json.quote) {
+      const createdQuote = json.quote || json.lead;
+      if (!res.ok || !createdQuote) {
         throw new Error(json.error || 'Não foi possível cadastrar o cliente.');
       }
 
-      setQuotes((prev) => [json.quote, ...prev]);
+      setQuotes((prev) => [createdQuote, ...prev]);
       setNewLeadOpen(false);
       setNewLeadForm({
         nome: '',
@@ -188,7 +198,7 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
         detalhes: '',
       });
       // Já abre o modal de refino para o operador colocar os valores na hora, se quiser
-      handleOpenRefine(json.quote);
+      handleOpenRefine(createdQuote);
     } catch (err: any) {
       alert(err.message || 'Erro ao cadastrar orçamento.');
     } finally {
@@ -226,10 +236,18 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     setSaveSuccessMessage(null);
     setRefineStatus(q.status || 'Pendente');
     setPixDiscountPct(q.pix_discount_pct || 5);
-    const btuNum = parseInt(String(q.equipment_btus || '').replace(/\D/g, ''), 10);
+    setEditName(q.customer_name || '');
+    setEditPhone(q.customer_phone || '');
+    setEditCity(q.customer_city || 'Indaiatuba');
+    setEditBrand(q.equipment_brand || '');
+    setEditModel(q.equipment_model || '');
+    const rawBtu = String(q.equipment_btus || '').replace(/\D/g, '');
+    setEditBtus(rawBtu);
+    const btuNum = parseInt(rawBtu, 10);
     const tier: '9k_12k' | '18k_24k' = btuNum >= 18000 ? '18k_24k' : '9k_12k';
     const nextCfg: InstallConfig = {
       btuTier: tier,
+      exactBtus: rawBtu || undefined,
       hasInfra: false,
       copperMeters: 3,
       mountType: 'parede',
@@ -348,21 +366,22 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     setSaveSuccessMessage(null);
 
     try {
+      const cleanBtus = editBtus.replace(/\D/g, '');
       const payload = {
         numero: refiningQuote.quote_number,
-        cliente: refiningQuote.customer_name,
-        fone: refiningQuote.customer_phone,
-        cidade: refiningQuote.customer_city,
+        cliente: editName.trim() || refiningQuote.customer_name,
+        fone: editPhone.trim(),
+        cidade: editCity.trim() || 'Indaiatuba',
         status: refineStatus,
         servico: refiningQuote.service_type || 'instalacao',
-        marca: refiningQuote.equipment_brand,
-        modelo: refiningQuote.equipment_model,
-        btus: refiningQuote.equipment_btus,
+        marca: editBrand.trim() || null,
+        modelo: editModel.trim() || null,
+        btus: cleanBtus || null,
         qtd: refineItems.length,
         total: subtotal,
         totalPix: totalPix,
         pixPct: pixDiscountPct,
-        operador: 'Alan (Orçamentista)',
+        operador: refiningQuote.operator_name || 'ERP Manual',
         itens: refineItems.map((it) => ({
           desc: it.description,
           nome: it.description,
@@ -388,19 +407,42 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
       const json = await res.json();
       const updatedQuote = json.quote || json.savedQuote;
 
-      // Atualiza lista local
+      // Atualiza lista local com os dados editados
       setQuotes((prev) =>
         prev.map((q) =>
           q.quote_number === refiningQuote.quote_number
             ? {
                 ...q,
+                customer_name: payload.cliente,
+                customer_phone: payload.fone,
+                customer_city: payload.cidade,
+                equipment_brand: payload.marca || undefined,
+                equipment_model: payload.modelo || undefined,
+                equipment_btus: payload.btus || undefined,
                 total: subtotal,
                 total_pix: totalPix,
                 status: refineStatus,
                 items: refineItems,
+                share_token: updatedQuote?.share_token || q.share_token,
               }
             : q
         )
+      );
+      setRefiningQuote((prev) =>
+        prev
+          ? {
+              ...prev,
+              customer_name: payload.cliente,
+              customer_phone: payload.fone,
+              customer_city: payload.cidade,
+              equipment_brand: payload.marca || undefined,
+              equipment_model: payload.modelo || undefined,
+              equipment_btus: payload.btus || undefined,
+              total: subtotal,
+              total_pix: totalPix,
+              status: refineStatus,
+            }
+          : null
       );
 
       setSaveSuccessMessage('Orçamento refinado e salvo com sucesso no banco de dados!');
@@ -809,38 +851,98 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
               </div>
             )}
 
-            {/* Card com os Dados da Solicitação Original do Cliente */}
-            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                Dados Capturados no Site / WhatsApp
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            {/* Dados Editáveis do Cliente & Equipamento + Rastreabilidade de Origem */}
+            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  Dados do Cliente & Equipamento (Editável)
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-slate-600">
+                  Origem:{' '}
+                  {refiningQuote.operator_name === 'WhatsApp Direto'
+                    ? 'WhatsApp Direto'
+                    : refiningQuote.operator_name === 'Site W.A.' || refiningQuote.quote_number.startsWith('SITE-')
+                    ? 'Formulário do Site'
+                    : refiningQuote.operator_name || 'ERP Manual'}{' '}
+                  • {new Date(refiningQuote.created_at).toLocaleDateString('pt-BR')}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Cliente / Solicitante</span>
-                  <span className="font-bold text-slate-800">{refiningQuote.customer_name}</span>
+                  <label className="text-slate-500 block text-[10px] font-semibold mb-1">Nome do Cliente *</label>
+                  <input
+                    type="text"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder="Nome completo do cliente"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-800 focus:outline-none focus:border-sky-500"
+                  />
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Telefone / Contato</span>
-                  <span className="font-semibold text-slate-700">{refiningQuote.customer_phone || 'Não informado'}</span>
+                  <label className="text-slate-500 block text-[10px] font-semibold mb-1">Telefone / WhatsApp</label>
+                  <input
+                    type="tel"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    placeholder="Ex: 11 98078-4670"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700 focus:outline-none focus:border-sky-500"
+                  />
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Cidade / Região</span>
-                  <span className="font-semibold text-slate-700">{refiningQuote.customer_city || 'Indaiatuba'}</span>
+                  <label className="text-slate-500 block text-[10px] font-semibold mb-1">Cidade / Região</label>
+                  <input
+                    type="text"
+                    value={editCity}
+                    onChange={(e) => setEditCity(e.target.value)}
+                    placeholder="Ex: Indaiatuba"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700 focus:outline-none focus:border-sky-500"
+                  />
                 </div>
               </div>
-              <div className="pt-2 border-t border-slate-200/80 text-xs flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span>
-                  <strong className="text-slate-600">Aparelho:</strong>{' '}
-                  {refiningQuote.equipment_brand || 'VIX'} {refiningQuote.equipment_btus ? `(${refiningQuote.equipment_btus} BTUs)` : ''}
-                </span>
-                <span>
-                  <strong className="text-slate-600">Serviço:</strong> {refiningQuote.service_type || 'Higienização'}
-                </span>
-                {refiningQuote.equipment_model && (
-                  <span>
-                    <strong className="text-slate-600">Obs/Horário:</strong> {refiningQuote.equipment_model}
-                  </span>
-                )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs pt-1 border-t border-slate-200/80">
+                <div>
+                  <label className="text-slate-500 block text-[10px] font-semibold mb-1">Marca do Aparelho</label>
+                  <input
+                    type="text"
+                    value={editBrand}
+                    onChange={(e) => setEditBrand(e.target.value)}
+                    placeholder="Ex: LG, Daikin, Midea"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-medium text-slate-800 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-500 block text-[10px] font-semibold mb-1">BTUs Exatos</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    list="wa-btus-exact"
+                    value={editBtus}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      setEditBtus(val);
+                      const num = parseInt(val, 10);
+                      setInstallCfg((c) => ({
+                        ...c,
+                        exactBtus: val || undefined,
+                        btuTier: num >= 18000 ? '18k_24k' : '9k_12k',
+                      }));
+                    }}
+                    placeholder="Ex: 12000"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-800 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-500 block text-[10px] font-semibold mb-1">Modelo / Observações</label>
+                  <input
+                    type="text"
+                    value={editModel}
+                    onChange={(e) => setEditModel(e.target.value)}
+                    placeholder="Modelo ou detalhes do local"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
               </div>
             </div>
 
@@ -1432,13 +1534,12 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Nome / Apelido *</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Nome do Cliente (Opcional se tiver fone)</label>
                 <input
                   type="text"
-                  required
                   value={newLeadForm.nome}
                   onChange={(e) => setNewLeadForm({ ...newLeadForm, nome: e.target.value })}
-                  placeholder="Ex: Cliente Parede Verde"
+                  placeholder="Ex: Marcos Oliveira"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-500"
                 />
               </div>
@@ -1499,18 +1600,16 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">BTUs</label>
-                <select
+                <label className="text-xs font-bold text-slate-700 block mb-1">BTUs Exatos</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  list="wa-btus-exact"
                   value={newLeadForm.btus}
-                  onChange={(e) => setNewLeadForm({ ...newLeadForm, btus: e.target.value })}
+                  onChange={(e) => setNewLeadForm({ ...newLeadForm, btus: e.target.value.replace(/\D/g, '') })}
+                  placeholder="Ex: 12000, 18000, 30000"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-                >
-                  <option value="9000">9.000 BTUs</option>
-                  <option value="12000">12.000 BTUs</option>
-                  <option value="18000">18.000 BTUs</option>
-                  <option value="24000">24.000 BTUs</option>
-                  <option value="30000">30.000+ BTUs</option>
-                </select>
+                />
               </div>
             </div>
 
@@ -1547,6 +1646,17 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
           </form>
         </div>
       )}
+      <datalist id="wa-btus-exact">
+        <option value="9000">9.000 BTUs</option>
+        <option value="12000">12.000 BTUs</option>
+        <option value="18000">18.000 BTUs</option>
+        <option value="22000">22.000 BTUs</option>
+        <option value="24000">24.000 BTUs</option>
+        <option value="30000">30.000 BTUs</option>
+        <option value="36000">36.000 BTUs</option>
+        <option value="48000">48.000 BTUs</option>
+        <option value="60000">60.000 BTUs</option>
+      </datalist>
     </div>
   );
 }

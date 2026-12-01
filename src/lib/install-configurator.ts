@@ -1,5 +1,6 @@
 export interface InstallConfig {
   btuTier: '9k_12k' | '18k_24k';
+  exactBtus?: string | number | null;
   hasInfra: boolean;
   copperMeters: number;
   mountType: 'parede' | 'piso';
@@ -13,14 +14,21 @@ export interface ConfiguredItem {
   unit_price: number;
 }
 
+function formatBtuLabel(exactBtus: string | number | null | undefined, large: boolean): string {
+  const num = parseInt(String(exactBtus || '').replace(/\D/g, ''), 10);
+  if (num > 0) return `${num.toLocaleString('pt-BR')} BTUs`;
+  return large ? '18.000/24.000 BTUs' : '9.000/12.000 BTUs';
+}
+
 /**
  * Monta os itens reais do orçamento de forma clara e editável:
  * - Furo padrão, dreno, fita PVC e vácuo digital já ficam inclusos na Mão de Obra (sem cobrar miudezas).
  * - Tubulação de Cobre + Cabo PP, Suporte/Base e Parte Elétrica ficam em linhas claras e ajustáveis.
  */
 export function buildInstallationItems(cfg: InstallConfig): ConfiguredItem[] {
-  const large = cfg.btuTier === '18k_24k';
-  const btuLabel = large ? '18k/24k BTUs' : '9k/12k BTUs';
+  const exactNum = parseInt(String(cfg.exactBtus || '').replace(/\D/g, ''), 10);
+  const large = exactNum >= 18000 || cfg.btuTier === '18k_24k';
+  const btuLabel = formatBtuLabel(cfg.exactBtus, large);
   const items: ConfiguredItem[] = [];
 
   // 1. Mão de obra de instalação (inclui furo padrão, dreno, acabamento e vácuo digital)
