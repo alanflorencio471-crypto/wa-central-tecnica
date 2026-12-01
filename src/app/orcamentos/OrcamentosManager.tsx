@@ -58,6 +58,7 @@ interface QuoteItem {
   equipment_brand?: string;
   equipment_model?: string;
   equipment_btus?: string;
+  quantity?: number;
   subtotal?: number;
   total: number;
   total_pix: number;
@@ -219,38 +220,84 @@ export default function OrcamentosManager({ initialQuotes }: { initialQuotes: Qu
     return (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 
-  // Abre o modal de refinamento carregando os itens do lead
+  // Abre o modal de refinamento carregando os itens reais ou sugestão correta por serviço/BTU
   function handleOpenRefine(q: QuoteItem) {
     setRefiningQuote(q);
     setSaveSuccessMessage(null);
     setRefineStatus(q.status || 'Pendente');
     setPixDiscountPct(q.pix_discount_pct || 5);
     const btuNum = parseInt(String(q.equipment_btus || '').replace(/\D/g, ''), 10);
-    setInstallCfg((prev) => ({
-      ...prev,
-      btuTier: btuNum >= 18000 ? '18k_24k' : '9k_12k',
-    }));
+    const tier: '9k_12k' | '18k_24k' = btuNum >= 18000 ? '18k_24k' : '9k_12k';
+    const nextCfg: InstallConfig = {
+      btuTier: tier,
+      hasInfra: false,
+      copperMeters: 3,
+      mountType: 'parede',
+      withElectrical: false,
+      electricalMeters: 10,
+    };
+    setInstallCfg(nextCfg);
 
-    // Carrega itens existentes ou prepara o item inicial baseado no que o cliente pediu
-    let existing: RefineItem[] = [];
-    if (Array.isArray(q.items) && q.items.length > 0) {
-      existing = q.items.map((it: any) => ({
-        description: it.desc || it.description || `${q.service_type || 'Serviço'} • ${q.equipment_brand || 'Ar-Condicionado'}`,
-        quantity: Number(it.qtd || it.quantity) || 1,
-        unit_price: Number(it.unit_price || it.preco || it.valor) || (q.total > 0 ? q.total : 180),
-      }));
-    } else {
-      // Prepara item padrão a partir da solicitação
-      const desc = `${q.service_type || 'Higienização e Limpeza'} — ${q.equipment_brand || 'Aparelho'} ${q.equipment_btus ? q.equipment_btus + ' BTUs' : ''}`.trim();
-      existing = [
-        {
-          description: desc || 'Mão de Obra Especializada em Climatização',
-          quantity: 1,
-          unit_price: q.total > 0 ? q.total : 180.0,
-        },
-      ];
+    const hasSavedPrices =
+      q.total > 0 &&
+      Array.isArray(q.items) &&
+      q.items.length > 0 &&
+      q.items.some((it: any) => Number(it.unit_price || it.preco || it.valor || it.valorFinal) > 0);
+
+    if (hasSavedPrices) {
+      setRefineItems(
+        (q.items || []).map((it: any) => ({
+          description: it.desc || it.description || it.nome || 'Serviço Técnico Especializado',
+          quantity: Number(it.qtd || it.quantity) || 1,
+          unit_price: Number(it.unit_price || it.preco || it.valor || it.valorFinal) || q.total,
+        }))
+      );
+      return;
     }
-    setRefineItems(existing);
+
+    // Lead ainda não precificado (total = 0): sugere o pacote e preço corretos para o tipo de serviço
+    const svc = (q.service_type || '').toLowerCase();
+    const qty = Math.max(1, Number(q.quantity) || 1);
+    const equipSuffix = [q.equipment_brand && q.equipment_brand !== 'A definir' ? q.equipment_brand : '', q.equipment_btus ? `${q.equipment_btus} BTUs` : '']
+      .filter(Boolean)
+      .join(' ');
+
+    if (svc.includes('instal') || svc.includes('desinst')) {
+      const base = buildInstallationItems(nextCfg).map((it) => ({ ...it, quantity: it.quantity * qty }));
+      setRefineItems(base);
+    } else if (svc.includes('higien') || svc.includes('limp')) {
+      setRefineItems([
+        {
+          description: `Higienização e Limpeza Bactericida (Produto ANVISA)${equipSuffix ? ` — ${equipSuffix}` : ''}`,
+          quantity: qty,
+          unit_price: 180,
+        },
+      ]);
+    } else if (svc.includes('infra') || svc.includes('obra')) {
+      setRefineItems([
+        {
+          description: `Infraestrutura Frigorígena em Obra (Cobre + Isolamento + Dreno)${equipSuffix ? ` — ${equipSuffix}` : ''}`,
+          quantity: qty,
+          unit_price: 650,
+        },
+      ]);
+    } else if (svc.includes('pmoc')) {
+      setRefineItems([
+        {
+          description: 'Contrato Mensal PMOC — Manutenção Preventiva e Laudo Técnico',
+          quantity: qty,
+          unit_price: 250,
+        },
+      ]);
+    } else {
+      setRefineItems([
+        {
+          description: `Visita Técnica e Diagnóstico Especializado${equipSuffix ? ` — ${equipSuffix}` : ''}`,
+          quantity: qty,
+          unit_price: 150,
+        },
+      ]);
+    }
   }
 
   function handleCloseRefine() {
