@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getAuthenticatedUserContext, createAdminSupabase } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
 import { AppShell } from '@/components/layout/AppShell';
 import { BatchManualUploader } from '@/components/admin/BatchManualUploader';
 import { PublishedManualsManager } from '@/components/admin/PublishedManualsManager';
@@ -30,9 +32,11 @@ export default async function AdminPage({
     { data: userMfg },
     { data: equipmentTypes },
     { data: documents },
-    { data: profiles },
+    { data: adminProfiles },
+    { data: userProfiles },
     { data: roles },
     { data: procedures },
+    authUsersRes,
   ] = await Promise.all([
     admin.from('manufacturers').select('id, name').eq('active', true).order('name'),
     ctx.supabase.from('manufacturers').select('id, name').eq('active', true).order('name'),
@@ -43,13 +47,33 @@ export default async function AdminPage({
       .order('created_at', { ascending: false })
       .limit(500),
     admin.from('profiles').select('*').order('created_at', { ascending: false }),
+    ctx.supabase.from('profiles').select('*').order('created_at', { ascending: false }),
     admin.from('user_roles').select('user_id, role'),
     admin
       .from('technical_procedures')
       .select('id, title, category, manufacturers(name)')
       .order('created_at', { ascending: false })
       .limit(20),
+    admin.auth.admin.listUsers({ perPage: 200 }),
   ]);
+
+  const phoneByUser = new Map<string, string>(
+    (authUsersRes?.data?.users || []).map((u: any) => [
+      u.id,
+      String(u.user_metadata?.phone || '').replace(/\D/g, ''),
+    ])
+  );
+  const profiles =
+    adminProfiles && adminProfiles.length > 0
+      ? adminProfiles
+      : userProfiles && userProfiles.length > 0
+      ? userProfiles
+      : (authUsersRes?.data?.users || []).map((u: any) => ({
+          id: u.id,
+          full_name: u.user_metadata?.full_name || u.email,
+          email: u.email,
+          status: 'active',
+        }));
 
   const manufacturers = (adminMfg && adminMfg.length > 0 ? adminMfg : userMfg) || [];
   const roleMap = new Map((roles || []).map((r) => [r.user_id, r.role]));
@@ -581,32 +605,48 @@ export default async function AdminPage({
               <Users className="w-4 h-4 text-sky-600" /> Equipe Cadastrada ({profiles?.length || 0})
             </h2>
             <ul className="divide-y divide-slate-100 text-xs">
-              {(profiles || []).map((p) => (
-                <li key={p.id} className="py-2.5 flex items-center justify-between gap-2">
-                  <div>
-                    <p className="font-bold text-slate-800">
-                      {p.full_name} <span className="text-sky-600 font-normal">({roleMap.get(p.id) || 'technician'})</span>
-                    </p>
-                    <p className="text-slate-500">{p.email}</p>
-                  </div>
-                  {p.id !== ctx.user.id && (
-                    <form action={toggleUserStatusAction}>
-                      <input type="hidden" name="user_id" value={p.id} />
-                      <input type="hidden" name="next_status" value={p.status === 'active' ? 'blocked' : 'active'} />
-                      <button
-                        type="submit"
-                        className={`px-2.5 py-1 rounded-lg font-semibold ${
-                          p.status === 'active'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-red-50 text-red-700 border border-red-200'
-                        }`}
-                      >
-                        {p.status === 'active' ? 'Ativo (Bloquear)' : 'Bloqueado (Ativar)'}
-                      </button>
-                    </form>
-                  )}
-                </li>
-              ))}
+              {(profiles || []).map((p: any) => {
+                const phone = phoneByUser.get(p.id);
+                const userRole = roleMap.get(p.id) || 'technician';
+                const roleLabel =
+                  userRole === 'admin'
+                    ? 'Administrador'
+                    : userRole === 'commercial'
+                    ? 'Orçamentista'
+                    : 'Técnico';
+                return (
+                  <li key={p.id} className="py-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-slate-800">
+                        {p.full_name}{' '}
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-semibold ml-1">
+                          {roleLabel}
+                        </span>
+                      </p>
+                      <p className="text-slate-500">
+                        {p.email}
+                        {phone ? ` • WhatsApp: ${phone}` : ''}
+                      </p>
+                    </div>
+                    {p.id !== ctx.user.id && (
+                      <form action={toggleUserStatusAction}>
+                        <input type="hidden" name="user_id" value={p.id} />
+                        <input type="hidden" name="next_status" value={p.status === 'active' ? 'blocked' : 'active'} />
+                        <button
+                          type="submit"
+                          className={`px-2.5 py-1 rounded-lg font-semibold ${
+                            p.status === 'active'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-red-50 text-red-700 border border-red-200'
+                          }`}
+                        >
+                          {p.status === 'active' ? 'Ativo (Bloquear)' : 'Bloqueado (Ativar)'}
+                        </button>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
 

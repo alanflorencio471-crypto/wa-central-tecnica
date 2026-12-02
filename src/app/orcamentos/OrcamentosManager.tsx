@@ -876,6 +876,15 @@ export default function OrcamentosManager({
                 </button>
 
                 {!isCollapsed && (
+                  <>
+                  <div className="hidden lg:grid lg:grid-cols-12 gap-3 px-4 py-2 border-b border-slate-100 text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
+                    <div className="col-span-2">Pedido</div>
+                    <div className="col-span-3">Cliente</div>
+                    <div className="col-span-2">Equipamento</div>
+                    <div className="col-span-2 text-center">Status</div>
+                    <div className="col-span-1 text-right">Valor</div>
+                    <div className="col-span-2 text-right">Ações</div>
+                  </div>
                   <div className="divide-y divide-slate-100">
                     {group.rows.map((q) => {
                       const isAprovado = q.status === 'Aprovado';
@@ -934,59 +943,40 @@ export default function OrcamentosManager({
                               </span>
                             </div>
 
-                            {/* Bloco 3: Equipamento + OS/Retorno */}
-                            <div className="lg:col-span-3 min-w-0">
+                            {/* Bloco 3: Equipamento + OS/Retorno (2 cols) */}
+                            <div className="lg:col-span-2 min-w-0">
                               <span className="text-slate-800 font-medium text-xs block truncate">
                                 {q.equipment_brand || 'Marca a definir'}
                                 {q.equipment_btus ? ` • ${q.equipment_btus} BTUs` : ''}
                               </span>
-                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <div className="flex flex-wrap items-center gap-1 mt-0.5">
                                 {linkedWo && !isRecusado ? (
                                   <Link
                                     href="/agenda"
-                                    className="text-[11px] px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 font-semibold capitalize"
+                                    className="text-[11px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 font-semibold capitalize truncate"
                                   >
                                     {linkedWo.order_number} • {woSchedule || 'Agendar'}
                                   </Link>
                                 ) : clientResp.code && !isAprovado && !isRecusado ? (
-                                  <span className={`text-[11px] border px-2 py-0.5 rounded font-semibold ${clientResp.cls}`}>
+                                  <span className={`text-[10px] border px-1.5 py-0.5 rounded font-semibold truncate ${clientResp.cls}`}>
                                     {clientResp.label}
                                   </span>
                                 ) : (
                                   <span className="text-[11px] text-slate-400 truncate" title={q.equipment_model || undefined}>
-                                    {q.equipment_model || 'Modelo padrão'}
+                                    {q.equipment_model || 'Padrão'}
                                   </span>
                                 )}
                               </div>
                             </div>
 
-                            {/* Bloco 4: Valor + Status + Ações */}
-                            <div className="lg:col-span-4 flex flex-wrap items-center justify-between lg:justify-end gap-2">
-                              <div className="text-left lg:text-right mr-1">
-                                {q.total > 0 ? (
-                                  <>
-                                    <span className="font-bold text-slate-900 text-sm block whitespace-nowrap">
-                                      {formatBRL(q.total)}
-                                    </span>
-                                    {q.total_pix > 0 && q.total_pix < q.total && (
-                                      <span className="text-[10px] text-emerald-600 block whitespace-nowrap">
-                                        PIX: {formatBRL(q.total_pix)}
-                                      </span>
-                                    )}
-                                  </>
-                                ) : (
-                                  <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 whitespace-nowrap">
-                                    Sem preço
-                                  </span>
-                                )}
-                              </div>
-
+                            {/* Bloco 4: Status Pill Único (2 cols) */}
+                            <div className="lg:col-span-2 flex lg:justify-center">
                               <select
                                 value={q.status}
                                 onChange={(e) => handleUpdateStatus(q.id, e.target.value)}
                                 disabled={loadingAction === q.id}
                                 aria-label={`Status do orçamento ${q.quote_number}`}
-                                className={`text-[11px] font-bold rounded-lg px-2 py-1 border focus:outline-none ${
+                                className={`w-full lg:w-auto text-[11px] font-bold rounded-full px-3 py-1 border text-center cursor-pointer focus:outline-none ${
                                   isAprovado
                                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                     : isRecusado
@@ -998,18 +988,28 @@ export default function OrcamentosManager({
                                 <option value="Aprovado">Aprovado</option>
                                 <option value="Recusado">Recusado</option>
                               </select>
+                            </div>
 
-                              {!isAprovado && !isRecusado && q.total > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSyncWhatsAppReply(q.id, '1')}
-                                  disabled={loadingAction === q.id}
-                                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
-                                >
-                                  Aprovar
-                                </button>
+                            {/* Bloco 5: Valor (1 col) */}
+                            <div className="lg:col-span-1 text-left lg:text-right">
+                              {q.total > 0 ? (
+                                <>
+                                  <span className="font-bold text-slate-900 text-xs block whitespace-nowrap">
+                                    {formatBRL(q.total)}
+                                  </span>
+                                  {q.total_pix > 0 && q.total_pix < q.total && (
+                                    <span className="text-[10px] text-emerald-600 block whitespace-nowrap">
+                                      {formatBRL(q.total_pix)} PIX
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="text-xs text-slate-400 font-medium">—</span>
                               )}
+                            </div>
 
+                            {/* Bloco 6: Ações em 1 linha única (2 cols) */}
+                            <div className="lg:col-span-2 flex items-center justify-end gap-1.5 whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={() => handleOpenRefine(q)}
@@ -1019,12 +1019,25 @@ export default function OrcamentosManager({
                                 <span>{q.total > 0 ? 'Refinar' : 'Precificar'}</span>
                               </button>
 
+                              {!isAprovado && !isRecusado && q.total > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSyncWhatsAppReply(q.id, '1')}
+                                  disabled={loadingAction === q.id}
+                                  title="Aprovar orçamento e gerar OS"
+                                  className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+
                               <Link
                                 href={viewUrl}
                                 target="_blank"
-                                className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-sky-700 hover:bg-sky-50 border border-slate-200 transition"
+                                title="Abrir proposta do cliente"
+                                className="p-1.5 rounded-lg text-slate-600 hover:text-sky-700 hover:bg-sky-50 border border-slate-200 transition"
                               >
-                                Proposta
+                                <ExternalLink className="w-3.5 h-3.5" />
                               </Link>
 
                               {whatsUrl && (
@@ -1032,9 +1045,10 @@ export default function OrcamentosManager({
                                   href={whatsUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition"
+                                  title="Enviar proposta no WhatsApp"
+                                  className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition"
                                 >
-                                  WhatsApp
+                                  <MessageSquare className="w-3.5 h-3.5" />
                                 </a>
                               )}
                             </div>
@@ -1043,6 +1057,7 @@ export default function OrcamentosManager({
                       );
                     })}
                   </div>
+                  </>
                 )}
               </div>
             );
