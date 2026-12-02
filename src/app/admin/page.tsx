@@ -102,7 +102,11 @@ export default async function AdminPage({
     });
 
     if (authErr || !created.user) {
-      redirect(`/admin?err=${encodeURIComponent(authErr?.message || 'Erro ao criar usuário.')}`);
+      const msg =
+        authErr?.message?.toLowerCase().includes('not allowed')
+          ? 'Permissão negada no Supabase Auth: verifique se a variável SUPABASE_SERVICE_ROLE_KEY (chave service_role) está configurada neste ambiente.'
+          : authErr?.message || 'Erro ao criar usuário.';
+      redirect(`/admin?err=${encodeURIComponent(msg)}`);
     }
 
     const profilePayload = {
