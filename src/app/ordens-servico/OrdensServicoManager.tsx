@@ -348,6 +348,9 @@ export default function OrdensServicoManager({
               : null;
 
             const clientTrackingUrl = `/acompanhar?token=${o.share_token}`;
+            const woEvents = events.filter((ev) => ev.work_order_id === o.id);
+            const antesCount = woEvents.filter((ev) => ev.event_type === 'foto_antes').length;
+            const depoisCount = woEvents.filter((ev) => ev.event_type === 'foto_depois').length;
 
             return (
               <div key={o.id} className="p-4 sm:p-5 hover:bg-slate-50/70 transition flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -402,10 +405,28 @@ export default function OrdensServicoManager({
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 pt-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 pt-1">
                     <span className="bg-slate-100 px-2.5 py-1 rounded-md font-medium flex items-center gap-1">
                       <AirVent className="w-3.5 h-3.5 text-sky-600" />
                       {o.equipment_brand || 'Marca n/i'} {o.equipment_model ? `• ${o.equipment_model}` : ''}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md font-semibold text-[11px] border ${
+                        antesCount > 0
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}
+                    >
+                      {antesCount > 0 ? `✓ Foto Antes (${antesCount})` : 'Foto Antes: Pendente'}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md font-semibold text-[11px] border ${
+                        depoisCount > 0
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-slate-50 text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {depoisCount > 0 ? `✓ Foto Depois (${depoisCount})` : 'Foto Depois: Pendente'}
                     </span>
                     {!hidePrices && (
                       <span className="font-semibold text-slate-900">

@@ -11,6 +11,8 @@ import {
   ExternalLink,
   UserCheck,
   Archive,
+  LayoutList,
+  Columns3,
 } from 'lucide-react';
 import { scheduleLabel } from '@/lib/agenda';
 
@@ -117,6 +119,11 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
   const [cityFilter, setCityFilter] = useState('all');
   const [originFilter, setOriginFilter] = useState('all');
   const [techFilter, setTechFilter] = useState('all');
+  const [stageFilter, setStageFilter] = useState<'all' | PortfolioStage>('all');
+  const [datePreset, setDatePreset] = useState<'all' | 'today' | '7d' | 'month'>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [viewMode, setViewMode] = useState<'monday' | 'kanban'>('monday');
   const [showRefused, setShowRefused] = useState(false);
 
   const cities = useMemo(
@@ -131,11 +138,25 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+    const sevenDaysAgo = new Date(now.getTime() - 6 * 86400000).toISOString().slice(0, 10);
+    const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+
     return items.filter((it) => {
       if (cityFilter !== 'all' && it.city !== cityFilter) return false;
       if (originFilter !== 'all' && (it.origin || 'erp') !== originFilter) return false;
+      if (stageFilter !== 'all' && it.stage !== stageFilter) return false;
       if (techFilter === 'unassigned' && it.technicianName) return false;
       if (techFilter !== 'all' && techFilter !== 'unassigned' && it.technicianName !== techFilter) return false;
+
+      const itemDate = (it.createdAt || '').slice(0, 10);
+      if (datePreset === 'today' && itemDate !== todayStr) return false;
+      if (datePreset === '7d' && itemDate < sevenDaysAgo) return false;
+      if (datePreset === 'month' && itemDate < monthStart) return false;
+      if (dateFrom && itemDate < dateFrom) return false;
+      if (dateTo && itemDate > dateTo) return false;
+
       if (!term) return true;
       return (
         it.customerName.toLowerCase().includes(term) ||
@@ -145,10 +166,17 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
         it.equipment.toLowerCase().includes(term)
       );
     });
-  }, [items, search, cityFilter, originFilter, techFilter]);
+  }, [items, search, cityFilter, originFilter, techFilter, stageFilter, datePreset, dateFrom, dateTo]);
 
   const hasActiveFilter = Boolean(
-    search.trim() || cityFilter !== 'all' || originFilter !== 'all' || techFilter !== 'all'
+    search.trim() ||
+      cityFilter !== 'all' ||
+      originFilter !== 'all' ||
+      techFilter !== 'all' ||
+      stageFilter !== 'all' ||
+      datePreset !== 'all' ||
+      dateFrom ||
+      dateTo
   );
 
   const byStage = useMemo(() => {
@@ -258,6 +286,73 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
             ))}
           </select>
 
+          <select
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value as 'all' | PortfolioStage)}
+            aria-label="Filtrar por etapa"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+          >
+            <option value="all">Todas as etapas</option>
+            {COLUMNS.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+            <option value="recusado">Recusados</option>
+          </select>
+
+          <select
+            value={datePreset}
+            onChange={(e) => setDatePreset(e.target.value as 'all' | 'today' | '7d' | 'month')}
+            aria-label="Filtrar por período"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+          >
+            <option value="all">Todas as datas</option>
+            <option value="today">Hoje</option>
+            <option value="7d">Últimos 7 dias</option>
+            <option value="month">Este mês</option>
+          </select>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-400">De:</span>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              aria-label="Data inicial"
+              className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none focus:border-sky-500"
+            />
+            <span className="text-slate-400">Até:</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              aria-label="Data final"
+              className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none focus:border-sky-500"
+            />
+          </div>
+
+          <div className="ml-auto flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setViewMode('monday')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition ${
+                viewMode === 'monday' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <LayoutList className="w-3.5 h-3.5" /> Lista
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('kanban')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition ${
+                viewMode === 'kanban' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Columns3 className="w-3.5 h-3.5" /> Kanban
+            </button>
+          </div>
+
           {hasActiveFilter && (
             <button
               type="button"
@@ -266,6 +361,10 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
                 setCityFilter('all');
                 setOriginFilter('all');
                 setTechFilter('all');
+                setStageFilter('all');
+                setDatePreset('all');
+                setDateFrom('');
+                setDateTo('');
               }}
               className="px-2.5 py-1.5 rounded-lg text-sky-700 hover:bg-sky-50 font-semibold transition"
             >
@@ -275,7 +374,102 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
         </div>
       </div>
 
-      {/* Funil Visual (Kanban horizontal rolável em telas médias) */}
+      {/* VISÃO LISTA ESTILO MONDAY.COM */}
+      {viewMode === 'monday' ? (
+        <div className="space-y-4">
+          {COLUMNS.map((col) => {
+            const list = byStage[col.id];
+            if (list.length === 0 && stageFilter !== 'all' && stageFilter !== col.id) return null;
+            if (list.length === 0) return null;
+            const colTotal = list.reduce((s, it) => s + it.total, 0);
+            return (
+              <div
+                key={col.id}
+                className={`bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden ${col.headerCls}`}
+              >
+                <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="font-bold text-slate-900 text-sm">{col.title}</h2>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${col.badgeCls}`}>
+                      {list.length} {list.length === 1 ? 'pedido' : 'pedidos'}
+                    </span>
+                    <span className="text-xs text-slate-400 hidden sm:inline">• {col.subtitle}</span>
+                  </div>
+                  {colTotal > 0 && (
+                    <span className="text-xs font-bold text-slate-700">Subtotal: {brl(colTotal)}</span>
+                  )}
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-[11px] text-slate-400 uppercase tracking-wider">
+                        <th className="py-2.5 px-4 font-semibold">Pedido</th>
+                        <th className="py-2.5 px-4 font-semibold">Cliente / Cidade</th>
+                        <th className="py-2.5 px-4 font-semibold">Equipamento</th>
+                        <th className="py-2.5 px-4 font-semibold">Responsável</th>
+                        <th className="py-2.5 px-4 font-semibold">Data / Agenda</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Valor</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Ação</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {list.map((it) => {
+                        const sched = it.scheduledFor ? scheduleLabel(it.scheduledFor) : null;
+                        const created = it.createdAt ? new Date(it.createdAt).toLocaleDateString('pt-BR') : '—';
+                        return (
+                          <tr key={it.id} className="hover:bg-slate-50/80 transition">
+                            <td className="py-3 px-4 whitespace-nowrap font-bold text-slate-900">
+                              {it.orderNumber || it.quoteNumber}
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className="font-semibold text-slate-800 block">{it.customerName}</span>
+                              <span className="text-[11px] text-slate-500">{it.city}</span>
+                            </td>
+                            <td className="py-3 px-4 text-slate-600 max-w-[220px] truncate">
+                              {it.equipment || '—'}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              {it.technicianName ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 text-sky-800 font-semibold">
+                                  <UserCheck className="w-3 h-3" /> {it.technicianName}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">Não definido</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              {sched ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 font-semibold capitalize">
+                                  <Calendar className="w-3 h-3" /> {sched}
+                                </span>
+                              ) : (
+                                <span className="text-slate-500">Criado em {created}</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap text-right font-bold text-slate-900">
+                              {it.total > 0 ? brl(it.total) : '—'}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap text-right">
+                              <Link
+                                href={col.actionHref(it)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0B2545] hover:bg-[#102F59] text-white font-semibold transition"
+                              >
+                                {col.actionLabel}
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+      /* Funil Visual (Kanban horizontal rolável em telas médias) */
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6 gap-4 items-start">
         {COLUMNS.map((col) => {
           const list = byStage[col.id];
@@ -374,6 +568,7 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
           );
         })}
       </div>
+      )}
 
       {/* Recusados / Cancelados (opcional) */}
       {showRefused && (

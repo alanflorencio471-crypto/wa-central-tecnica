@@ -78,14 +78,34 @@ export function buildInstallationItems(
       unit_price: pricing.electrical_labor,
     });
     items.push({
-      description: `Cabo Elétrico Alimentação ${large ? '3x4,0mm' : '3x2,5mm'} (Distância do Quadro)`,
+      description: `Cabo Flexível ${large ? '3x4,0mm' : '3x2,5mm'} (Fase/Neutro/Terra)`,
       quantity: dist,
       unit_price: large ? pricing.electrical_cable_18k_24k_per_meter : pricing.electrical_cable_9k_12k_per_meter,
     });
     items.push({
-      description: `Disjuntor DIN ${large ? '25A/32A' : '16A/20A'} + Caixa Sobrepor`,
+      description: 'Eletroduto / Conduíte 3/4" (Proteção Elétrica)',
+      quantity: dist,
+      unit_price: pricing.electrical_conduit_per_meter,
+    });
+    items.push({
+      description: `Disjuntor DIN Bipolar ${large ? '25A/32A' : '16A/20A'}`,
+      quantity: 1,
+      unit_price: pricing.electrical_breaker_din,
+    });
+    items.push({
+      description: 'Caixa de Sobrepor p/ Disjuntor + Barramento',
       quantity: 1,
       unit_price: pricing.electrical_breaker_box,
+    });
+    items.push({
+      description: 'Tomada 20A / Conjunto Caixa + Plugue',
+      quantity: 1,
+      unit_price: pricing.electrical_outlet_20a,
+    });
+    items.push({
+      description: 'Kit Terminais, Fita Isolante 3M e Abraçadeiras',
+      quantity: 1,
+      unit_price: pricing.electrical_terminals_kit,
     });
   }
 

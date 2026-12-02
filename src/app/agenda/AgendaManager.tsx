@@ -32,6 +32,7 @@ interface Technician {
   id: string;
   full_name: string;
   role: string;
+  phone?: string | null;
 }
 
 interface AgendaOrder {
@@ -546,6 +547,35 @@ export default function AgendaManager({
                                 </span>
                               )
                             )}
+
+                            {canManage && o.technician_id && (() => {
+                              const tech = technicians.find((t) => t.id === o.technician_id);
+                              const techPhone = (tech?.phone || '').replace(/\D/g, '');
+                              const techMsg = [
+                                `🔧 *Nova OS Escalada — ${o.order_number}*`,
+                                `👤 Cliente: ${o.customer_name}`,
+                                `📍 Local: ${o.customer_city || 'Indaiatuba'}${o.customer_address ? ` — ${o.customer_address}` : ''}`,
+                                o.scheduled_for ? `📅 Agenda: ${formatDateLong(fromScheduledIso(o.scheduled_for)?.date || '')} (${period?.label || ''})` : '',
+                                o.equipment_brand ? `❄️ Equipamento: ${o.equipment_brand}${o.equipment_model ? ` • ${o.equipment_model}` : ''}` : '',
+                                `📲 Abrir OS e Fotos: https://wa-central-tecnica.vercel.app/manual/ordens-servico`,
+                              ]
+                                .filter(Boolean)
+                                .join('\n');
+                              const dispatchUrl = techPhone.length >= 10
+                                ? `https://wa.me/${techPhone.startsWith('55') ? techPhone : `55${techPhone}`}?text=${encodeURIComponent(techMsg)}`
+                                : `https://api.whatsapp.com/send?text=${encodeURIComponent(techMsg)}`;
+                              return (
+                                <a
+                                  href={dispatchUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Enviar detalhes da OS no WhatsApp do técnico"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold text-xs transition"
+                                >
+                                  <Send className="w-3.5 h-3.5" /> Notificar Técnico
+                                </a>
+                              );
+                            })()}
 
                             {canManage && (
                               <button

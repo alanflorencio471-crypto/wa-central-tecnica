@@ -34,12 +34,16 @@ const GROUPS: { title: string; subtitle: string; fields: FieldDef[] }[] = [
   },
   {
     title: '3. Parte Elétrica Dedicada (Separada)',
-    subtitle: 'Passagem até o quadro, disjuntor e ligação dedicada',
+    subtitle: 'Cabos, eletroduto, disjuntor, tomada, terminais e mão de obra',
     fields: [
-      { key: 'electrical_labor', label: 'Mão de Obra Elétrica Dedicada' },
-      { key: 'electrical_cable_9k_12k_per_meter', label: 'Cabo Alimentação 3x2,5mm (9k/12k)', unit: 'por metro' },
-      { key: 'electrical_cable_18k_24k_per_meter', label: 'Cabo Alimentação 3x4,0mm (18k/24k)', unit: 'por metro' },
-      { key: 'electrical_breaker_box', label: 'Disjuntor DIN + Caixa Sobrepor' },
+      { key: 'electrical_labor', label: 'Mão de Obra Elétrica Dedicada (Ligação no Quadro)' },
+      { key: 'electrical_cable_9k_12k_per_meter', label: 'Cabo Flexível 3x2,5mm (9k/12k)', unit: 'por metro' },
+      { key: 'electrical_cable_18k_24k_per_meter', label: 'Cabo Flexível 3x4,0mm (18k/24k)', unit: 'por metro' },
+      { key: 'electrical_conduit_per_meter', label: 'Eletroduto / Conduíte 3/4" (Corrugado ou PVC)', unit: 'por metro' },
+      { key: 'electrical_breaker_din', label: 'Disjuntor DIN Bipolar (16A / 20A / 25A)' },
+      { key: 'electrical_breaker_box', label: 'Caixa de Sobrepor p/ Disjuntor + Barramento' },
+      { key: 'electrical_outlet_20a', label: 'Tomada 20A / Conjunto Caixa + Plugue' },
+      { key: 'electrical_terminals_kit', label: 'Kit Terminais, Fita Isolante 3M e Abraçadeiras' },
     ],
   },
   {

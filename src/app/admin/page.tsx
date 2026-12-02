@@ -61,8 +61,9 @@ export default async function AdminPage({
 
     const fullName = String(formData.get('full_name') || '').trim();
     const email = String(formData.get('email') || '').trim().toLowerCase();
+    const phone = String(formData.get('phone') || '').replace(/\D/g, '');
     const password = String(formData.get('password') || '').trim();
-    const role = String(formData.get('role') || 'technician') as 'admin' | 'technician';
+    const role = String(formData.get('role') || 'technician') as 'admin' | 'commercial' | 'technician';
 
     if (!fullName || !email || password.length < 6) {
       redirect('/admin?err=Informe+nome,+e-mail+e+senha+com+no+minimo+6+caracteres.');
@@ -73,7 +74,7 @@ export default async function AdminPage({
       email,
       password,
       email_confirm: true,
-      user_metadata: { full_name: fullName },
+      user_metadata: { full_name: fullName, phone },
     });
 
     if (authErr || !created.user) {
@@ -327,9 +328,15 @@ export default async function AdminPage({
               <Users className="w-4 h-4 text-sky-600" /> 2. Cadastrar Novo Técnico / Usuário
             </h2>
             <form action={createTechnicianAction} className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">Nome Completo *</label>
-                <input name="full_name" required placeholder="Ex: William Andrade" className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Nome Completo *</label>
+                  <input name="full_name" required placeholder="Ex: William Andrade" className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">WhatsApp (para receber OS)</label>
+                  <input type="tel" name="phone" placeholder="Ex: (19) 99999-9999" className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -344,7 +351,8 @@ export default async function AdminPage({
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">Perfil de Permissão</label>
                 <select name="role" className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
-                  <option value="technician">Técnico de Campo (Consulta)</option>
+                  <option value="technician">Técnico de Campo (OS, Agenda, Fotos e Manuais)</option>
+                  <option value="commercial">Orçamentista / Comercial (Orçamentos, Preços e Agenda)</option>
                   <option value="admin">Administrador (Acesso Total)</option>
                 </select>
               </div>

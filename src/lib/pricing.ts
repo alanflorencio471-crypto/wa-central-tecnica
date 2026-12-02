@@ -18,7 +18,11 @@ export interface PricingTable {
   electrical_labor: number;
   electrical_cable_9k_12k_per_meter: number;
   electrical_cable_18k_24k_per_meter: number;
+  electrical_conduit_per_meter: number;
+  electrical_breaker_din: number;
   electrical_breaker_box: number;
+  electrical_outlet_20a: number;
+  electrical_terminals_kit: number;
 
   // Outros serviços e extras
   cleaning_split: number;
@@ -48,8 +52,12 @@ export const DEFAULT_PRICING: PricingTable = {
 
   electrical_labor: 220,
   electrical_cable_9k_12k_per_meter: 18,
-  electrical_cable_18k_24k_per_meter: 25,
-  electrical_breaker_box: 120,
+  electrical_cable_18k_24k_per_meter: 28,
+  electrical_conduit_per_meter: 14,
+  electrical_breaker_din: 65,
+  electrical_breaker_box: 75,
+  electrical_outlet_20a: 55,
+  electrical_terminals_kit: 35,
 
   cleaning_split: 200,
   gas_charge: 280,
