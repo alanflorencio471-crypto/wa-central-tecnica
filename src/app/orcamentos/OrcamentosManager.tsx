@@ -145,6 +145,7 @@ export default function OrcamentosManager({
   const [editModel, setEditModel] = useState('');
   const [editBtus, setEditBtus] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [showInstallConfig, setShowInstallConfig] = useState(true);
   const [installCfg, setInstallCfg] = useState<InstallConfig>({
     btuTier: '9k_12k',
     hasInfra: false,
@@ -278,6 +279,27 @@ export default function OrcamentosManager({
     return matchesStatus && matchesCity && matchesOrigin && matchesService && matchesDate && matchesSearch;
   });
 
+  function parseSiteMeta(notes?: string) {
+    if (!notes) return { tipoLocal: '', periodo: '', raw: '', aparelhosCount: 0, isUrgent: false };
+    try {
+      const p = JSON.parse(notes);
+      if (p && typeof p === 'object') {
+        const periodo = String(p.periodo || '');
+        const isUrgent = /urgente|hoje/i.test(periodo) || /urgente|hoje/i.test(String(p.raw || ''));
+        return {
+          tipoLocal: String(p.tipoLocal || ''),
+          periodo,
+          raw: String(p.raw || ''),
+          aparelhosCount: Array.isArray(p.aparelhos)
+            ? p.aparelhos.reduce((s: number, a: any) => s + (Number(a.qtd) || 1), 0)
+            : 0,
+          isUrgent,
+        };
+      }
+    } catch {}
+    return { tipoLocal: '', periodo: '', raw: '', aparelhosCount: 0, isUrgent: false };
+  }
+
   function formatBRL(val: number) {
     return (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
@@ -339,12 +361,44 @@ export default function OrcamentosManager({
       return;
     }
 
-    // Lead ainda não precificado (total = 0): sugere o pacote e preço corretos para o tipo de serviço
+    // Lead ainda não precificado (total = 0): preserva todos os equipamentos enviados pelo site
     const svc = (q.service_type || '').toLowerCase();
+    setShowInstallConfig(svc.includes('instal') || svc.includes('desinst'));
     const qty = Math.max(1, Number(q.quantity) || 1);
     const equipSuffix = [q.equipment_brand && q.equipment_brand !== 'A definir' ? q.equipment_brand : '', q.equipment_btus ? `${q.equipment_btus} BTUs` : '']
       .filter(Boolean)
       .join(' ');
+
+    const defaultUnitForSvc =
+      svc.includes('higien') || svc.includes('limp')
+        ? pricing.cleaning_split
+        : svc.includes('infra') || svc.includes('obra')
+        ? pricing.infra_rough_in
+        : svc.includes('pmoc')
+        ? pricing.pmoc_monthly
+        : svc.includes('instal') || svc.includes('desinst')
+        ? pricing.labor_9k_12k_no_infra
+        : pricing.diagnostic_visit;
+
+    // Se o site enviou múltiplos aparelhos/linhas (ex: 5 máquinas de marcas/BTUs diferentes), preserva todos!
+    if (Array.isArray(q.items) && q.items.length > 1) {
+      setRefineItems(
+        q.items.map((it: any) => {
+          const itemLabel = [
+            it.desc || it.nome || 'Atendimento Técnico',
+            it.tipo && it.tipo !== 'hiwall' ? `(${String(it.tipo).toUpperCase()})` : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+          return {
+            description: itemLabel,
+            quantity: Math.max(1, Number(it.qtd || it.quantity) || 1),
+            unit_price: defaultUnitForSvc,
+          };
+        })
+      );
+      return;
+    }
 
     if (svc.includes('instal') || svc.includes('desinst')) {
       const base = buildInstallationItems(nextCfg, pricing).map((it) => ({ ...it, quantity: it.quantity * qty }));
@@ -947,6 +1001,7 @@ export default function OrcamentosManager({
                         : `/proposta?numero=${encodeURIComponent(q.quote_number)}`;
 
                       const clientResp = parseClientResponse(q);
+                      const siteMeta = parseSiteMeta(q.notes);
                       const linkedWo = Array.isArray(q.work_orders) ? q.work_orders[0] : q.work_orders;
                       const woSchedule = linkedWo?.scheduled_for ? scheduleLabel(linkedWo.scheduled_for) : null;
                       const origin = getOriginTag(q);
@@ -985,8 +1040,14 @@ export default function OrcamentosManager({
                               <span className="text-slate-800 font-medium text-xs block truncate">
                                 {q.equipment_brand || 'Marca a definir'}
                                 {q.equipment_btus ? ` • ${q.equipment_btus} BTUs` : ''}
+                                {(q.quantity || 1) > 1 ? ` (${q.quantity} un.)` : ''}
                               </span>
                               <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                                {siteMeta.isUrgent && !isAprovado && !isRecusado && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">
+                                    Urgente / Hoje
+                                  </span>
+                                )}
                                 {linkedWo && !isRecusado ? (
                                   <Link
                                     href="/agenda"
@@ -1139,6 +1200,43 @@ export default function OrcamentosManager({
               </div>
             )}
 
+            {/* Solicitação Original do Site (Local, Urgência e Lista Completa de Aparelhos) */}
+            {(() => {
+              const meta = parseSiteMeta(refiningQuote.notes);
+              if (!meta.tipoLocal && !meta.periodo && !meta.raw && !((refiningQuote.quantity || 1) > 1)) return null;
+              return (
+                <div className={`rounded-xl p-3.5 border text-xs space-y-2 ${meta.isUrgent ? 'bg-rose-50/70 border-rose-200' : 'bg-sky-50/60 border-sky-200'}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-800 uppercase tracking-wider text-[10px]">
+                      Solicitação do Cliente
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {meta.tipoLocal && (
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold text-[11px]">
+                          {meta.tipoLocal}
+                        </span>
+                      )}
+                      {meta.periodo && (
+                        <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] border ${meta.isUrgent ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-sky-800 border-sky-200'}`}>
+                          {meta.periodo}
+                        </span>
+                      )}
+                      {(refiningQuote.quantity || 1) > 1 && (
+                        <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white font-bold text-[11px]">
+                          {refiningQuote.quantity} aparelhos
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {meta.raw && (
+                    <pre className="whitespace-pre-wrap font-sans text-[11px] text-slate-700 bg-white/80 rounded-lg p-2.5 border border-slate-200/70 max-h-32 overflow-y-auto">
+                      {meta.raw}
+                    </pre>
+                  )}
+                </div>
+              );
+            })()}
+
             {/* Dados Editáveis do Cliente & Equipamento + Rastreabilidade de Origem */}
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1244,12 +1342,18 @@ export default function OrcamentosManager({
               </div>
 
               {/* Botões de Inserção Rápida */}
-              {/* Configurador Simples de Instalação (Com/Sem Elétrica, Com/Sem Infra, Distância) */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-800">
-                    Montagem Rápida de Instalação (Opcional)
-                  </span>
+              {/* Configurador Simples de Instalação (Minimizável; recolhido em manutenção/limpeza) */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-100/60">
+                  <button
+                    type="button"
+                    onClick={() => setShowInstallConfig((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800"
+                  >
+                    {showInstallConfig ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    <span>Montagem Rápida de Instalação (Opcional)</span>
+                  </button>
+                  {showInstallConfig && (
                   <div className="flex items-center gap-1.5 text-[11px]">
                     {(['9k_12k', '18k_24k'] as const).map((tier) => (
                       <button
@@ -1266,7 +1370,11 @@ export default function OrcamentosManager({
                       </button>
                     ))}
                   </div>
+                  )}
                 </div>
+
+                {showInstallConfig && (
+                <div className="p-3.5 space-y-3">
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                   {/* Com / Sem Infra */}
@@ -1434,6 +1542,8 @@ export default function OrcamentosManager({
                     </div>
                   );
                 })()}
+                </div>
+                )}
               </div>
 
               {/* Barra Limpa para Adicionar Item da Tabela de Preços ou Livre */}
