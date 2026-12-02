@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, Loader2, RotateCcw, Save } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight, Loader2, RotateCcw, Save } from 'lucide-react';
 import { DEFAULT_PRICING, PricingTable } from '@/lib/pricing';
 
 interface FieldDef {
@@ -65,6 +65,7 @@ const GROUPS: { title: string; subtitle: string; fields: FieldDef[] }[] = [
 
 export default function PricingManager({ initialPricing }: { initialPricing: PricingTable }) {
   const [pricing, setPricing] = useState<PricingTable>(initialPricing);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -110,36 +111,60 @@ export default function PricingManager({ initialPricing }: { initialPricing: Pri
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {GROUPS.map((g) => (
-          <div key={g.title} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-bold text-slate-900">{g.title}</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{g.subtitle}</p>
-            </div>
-            <div className="space-y-3">
-              {g.fields.map((f) => (
-                <div key={f.key} className="flex items-center justify-between gap-3">
-                  <label className="text-xs font-medium text-slate-700">
-                    {f.label}
-                    {f.unit && <span className="text-[11px] text-slate-400 ml-1">({f.unit})</span>}
-                  </label>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span className="text-xs text-slate-400 font-semibold">R$</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="5"
-                      value={pricing[f.key]}
-                      onChange={(e) => setField(f.key, e.target.value)}
-                      className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold text-slate-900 text-right focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        {GROUPS.map((g) => {
+          const isCollapsed = Boolean(collapsed[g.title]);
+          return (
+            <div key={g.title} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setCollapsed((prev) => ({ ...prev, [g.title]: !isCollapsed }))}
+                className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-slate-50/70 hover:bg-slate-100/70 border-b border-slate-100 transition"
+              >
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">{g.title}</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">{g.subtitle}</p>
                 </div>
-              ))}
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 shrink-0">
+                  {isCollapsed ? (
+                    <>
+                      <span>Maximizar</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </>
+                  ) : (
+                    <>
+                      <span>Minimizar</span>
+                      <ChevronDown className="w-4 h-4" />
+                    </>
+                  )}
+                </span>
+              </button>
+              {!isCollapsed && (
+                <div className="p-5 space-y-3">
+                  {g.fields.map((f) => (
+                    <div key={f.key} className="flex items-center justify-between gap-3">
+                      <label className="text-xs font-medium text-slate-700">
+                        {f.label}
+                        {f.unit && <span className="text-[11px] text-slate-400 ml-1">({f.unit})</span>}
+                      </label>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className="text-xs text-slate-400 font-semibold">R$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="5"
+                          value={pricing[f.key]}
+                          onChange={(e) => setField(f.key, e.target.value)}
+                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold text-slate-900 text-right focus:outline-none focus:border-sky-500"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">

@@ -21,6 +21,9 @@ import {
   Copy,
   Check,
   ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { waLinkToCustomer, scheduleLabel } from '@/lib/agenda';
 import {
@@ -118,6 +121,11 @@ export default function OrcamentosManager({
   const [cityFilter, setCityFilter] = useState<string>('todas');
   const [originFilter, setOriginFilter] = useState<string>('todas');
   const [serviceFilter, setServiceFilter] = useState<string>('todos');
+  const [datePreset, setDatePreset] = useState<'all' | 'today' | '7d' | 'month'>('all');
+  const [showFilters, setShowFilters] = useState<boolean>(true);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({
+    recusados: true,
+  });
   const [selectedExtra, setSelectedExtra] = useState<string>('cleaning');
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
 
@@ -247,6 +255,17 @@ export default function OrcamentosManager({
       (serviceFilter === 'infra' && (svc.includes('infra') || svc.includes('obra'))) ||
       (serviceFilter === 'pmoc' && svc.includes('pmoc'));
     const term = search.toLowerCase();
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+    const sevenDaysAgo = new Date(now.getTime() - 6 * 86400000).toISOString().slice(0, 10);
+    const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+    const itemDate = (q.created_at || '').slice(0, 10);
+    const matchesDate =
+      datePreset === 'all' ||
+      (datePreset === 'today' && itemDate === todayStr) ||
+      (datePreset === '7d' && itemDate >= sevenDaysAgo) ||
+      (datePreset === 'month' && itemDate >= monthStart);
+
     const matchesSearch =
       !term ||
       q.quote_number.toLowerCase().includes(term) ||
@@ -255,7 +274,7 @@ export default function OrcamentosManager({
       (q.equipment_brand && q.equipment_brand.toLowerCase().includes(term)) ||
       (q.equipment_model && q.equipment_model.toLowerCase().includes(term));
 
-    return matchesStatus && matchesCity && matchesOrigin && matchesService && matchesSearch;
+    return matchesStatus && matchesCity && matchesOrigin && matchesService && matchesDate && matchesSearch;
   });
 
   function formatBRL(val: number) {
@@ -676,51 +695,43 @@ export default function OrcamentosManager({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <select
-            value={cityFilter}
-            onChange={(e) => setCityFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium"
-          >
-            <option value="todas">Todas as cidades</option>
-            {uniqueCities.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold transition"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500" />
+              <span>Filtros</span>
+              {showFilters ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const allCollapsed = Boolean(
+                  collapsedGroups.sem_preco && collapsedGroups.negociacao && collapsedGroups.aprovados && collapsedGroups.recusados
+                );
+                setCollapsedGroups(
+                  allCollapsed
+                    ? { sem_preco: false, negociacao: false, aprovados: false, recusados: false }
+                    : { sem_preco: true, negociacao: true, aprovados: true, recusados: true }
+                );
+              }}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold transition"
+            >
+              Minimizar / Expandir grupos
+            </button>
+          </div>
 
-          <select
-            value={serviceFilter}
-            onChange={(e) => setServiceFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium"
-          >
-            <option value="todos">Todos os serviços</option>
-            <option value="instalacao">Instalação</option>
-            <option value="higienizacao">Higienização</option>
-            <option value="manutencao">Manutenção / Conserto</option>
-            <option value="infra">Infraestrutura</option>
-            <option value="pmoc">PMOC</option>
-          </select>
-
-          <select
-            value={originFilter}
-            onChange={(e) => setOriginFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium"
-          >
-            <option value="todas">Todas as origens</option>
-            <option value="site">Formulário do Site</option>
-            <option value="whatsapp">WhatsApp Direto</option>
-            <option value="erp">ERP Manual</option>
-          </select>
-
-          {(cityFilter !== 'todas' || serviceFilter !== 'todos' || originFilter !== 'todas' || search) && (
+          {(cityFilter !== 'todas' || serviceFilter !== 'todos' || originFilter !== 'todas' || datePreset !== 'all' || search) && (
             <button
               type="button"
               onClick={() => {
                 setCityFilter('todas');
                 setServiceFilter('todos');
                 setOriginFilter('todas');
+                setDatePreset('all');
                 setSearch('');
               }}
               className="text-xs font-semibold text-sky-700 hover:underline px-2"
@@ -729,191 +740,310 @@ export default function OrcamentosManager({
             </button>
           )}
         </div>
+
+        {showFilters && (
+          <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
+            <select
+              value={cityFilter}
+              onChange={(e) => setCityFilter(e.target.value)}
+              aria-label="Filtrar por cidade"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium"
+            >
+              <option value="todas">Todas as cidades</option>
+              {uniqueCities.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={serviceFilter}
+              onChange={(e) => setServiceFilter(e.target.value)}
+              aria-label="Filtrar por serviço"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium"
+            >
+              <option value="todos">Todos os serviços</option>
+              <option value="instalacao">Instalação</option>
+              <option value="higienizacao">Higienização</option>
+              <option value="manutencao">Manutenção / Conserto</option>
+              <option value="infra">Infraestrutura</option>
+              <option value="pmoc">PMOC</option>
+            </select>
+
+            <select
+              value={originFilter}
+              onChange={(e) => setOriginFilter(e.target.value)}
+              aria-label="Filtrar por origem"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium"
+            >
+              <option value="todas">Todas as origens</option>
+              <option value="site">Formulário do Site</option>
+              <option value="whatsapp">WhatsApp Direto</option>
+              <option value="erp">ERP Manual</option>
+            </select>
+
+            <select
+              value={datePreset}
+              onChange={(e) => setDatePreset(e.target.value as 'all' | 'today' | '7d' | 'month')}
+              aria-label="Filtrar por data"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium"
+            >
+              <option value="all">Todas as datas</option>
+              <option value="today">Hoje</option>
+              <option value="7d">Últimos 7 dias</option>
+              <option value="month">Este mês</option>
+            </select>
+          </div>
+        )}
       </div>
 
-      {/* Lista de Orçamentos */}
+      {/* Lista de Orçamentos Agrupada Estilo Monday.com (Minimizável / Maximizável) */}
       {filtered.length === 0 ? (
         <div className="p-12 text-center text-slate-400">
           <p className="text-sm">Nenhum orçamento encontrado com os filtros atuais.</p>
         </div>
       ) : (
-        <div className="divide-y divide-slate-100">
-          {filtered.map((q) => {
-            const isAprovado = q.status === 'Aprovado';
-            const isRecusado = q.status === 'Recusado';
-            const createdDate = new Date(q.created_at).toLocaleDateString('pt-BR');
-            const serviceSummary = Array.isArray(q.items) && q.items.length > 0
-              ? q.items.map((it: any) => it.desc || it.nome).filter(Boolean).slice(0, 2).join(' + ')
-              : `${q.equipment_brand || 'Ar-Condicionado'}${q.equipment_btus ? ` ${q.equipment_btus} BTUs` : ''}`;
-            const whatsUrl = waLinkToCustomer(
-              q.customer_phone,
-              msgProposal({
-                customerName: q.customer_name,
-                quoteNumber: q.quote_number,
-                serviceSummary,
-                total: q.total,
-                totalPix: q.total_pix,
-                quoteToken: q.share_token,
-              })
-            );
-
-            const viewUrl = q.share_token
-              ? `/proposta?token=${q.share_token}`
-              : `/proposta?numero=${encodeURIComponent(q.quote_number)}`;
-
-            const clientResp = parseClientResponse(q);
-            const linkedWo = Array.isArray(q.work_orders) ? q.work_orders[0] : q.work_orders;
-            const woSchedule = linkedWo?.scheduled_for ? scheduleLabel(linkedWo.scheduled_for) : null;
-            const origin = getOriginTag(q);
-            const originLabel = origin === 'site' ? 'Site' : origin === 'whatsapp' ? 'WhatsApp' : 'ERP';
+        <div className="p-4 space-y-4 bg-slate-50/50">
+          {([
+            {
+              key: 'sem_preco',
+              title: '1. Novos Leads (Aguardando Preço)',
+              barCls: 'border-t-4 border-t-amber-500',
+              badgeCls: 'bg-amber-100 text-amber-800',
+              rows: filtered.filter((q) => q.status === 'Pendente' && !(q.total > 0)),
+            },
+            {
+              key: 'negociacao',
+              title: '2. Proposta Enviada / Em Negociação',
+              barCls: 'border-t-4 border-t-sky-500',
+              badgeCls: 'bg-sky-100 text-sky-800',
+              rows: filtered.filter((q) => q.status === 'Pendente' && q.total > 0),
+            },
+            {
+              key: 'aprovados',
+              title: '3. Aprovados (OS Gerada)',
+              barCls: 'border-t-4 border-t-emerald-500',
+              badgeCls: 'bg-emerald-100 text-emerald-800',
+              rows: filtered.filter((q) => q.status === 'Aprovado'),
+            },
+            {
+              key: 'recusados',
+              title: '4. Recusados / Adiados',
+              barCls: 'border-t-4 border-t-rose-400',
+              badgeCls: 'bg-rose-100 text-rose-800',
+              rows: filtered.filter((q) => q.status === 'Recusado'),
+            },
+          ] as const).map((group) => {
+            if (group.rows.length === 0) return null;
+            const isCollapsed =
+              statusFilter === 'Recusado' && group.key === 'recusados'
+                ? false
+                : Boolean(collapsedGroups[group.key]);
+            const groupTotal = group.rows.reduce((s, r) => s + (r.total || 0), 0);
 
             return (
               <div
-                key={q.id}
-                className={`p-4 sm:px-5 sm:py-4 hover:bg-slate-50/70 transition border-l-4 ${
-                  isAprovado
-                    ? 'border-l-emerald-500'
-                    : isRecusado
-                    ? 'border-l-rose-400'
-                    : 'border-l-amber-400'
-                }`}
+                key={group.key}
+                className={`bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden ${group.barCls}`}
               >
-                {/* Linha superior: Número + Data + Origem + Status único */}
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-slate-900 text-sm whitespace-nowrap">{q.quote_number}</span>
-                    <span className="text-xs text-slate-400">{createdDate}</span>
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                      {originLabel}
-                    </span>
-                    {linkedWo && !isRecusado && (
-                      <Link
-                        href="/agenda"
-                        className="text-[11px] px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 font-semibold capitalize transition"
-                      >
-                        {linkedWo.order_number} • {woSchedule || 'Agendar'}
-                      </Link>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCollapsedGroups((prev) => ({ ...prev, [group.key]: !isCollapsed }))
+                  }
+                  className="w-full px-4 py-3 bg-slate-50/70 hover:bg-slate-100/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-left transition"
+                >
+                  <div className="flex items-center gap-2">
+                    {isCollapsed ? (
+                      <ChevronRight className="w-4 h-4 text-slate-500" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-500" />
                     )}
-                    {clientResp.code && !isAprovado && !isRecusado && (
-                      <span className={`text-[11px] border px-2 py-0.5 rounded-md font-semibold ${clientResp.cls}`}>
-                        {clientResp.label}
-                      </span>
+                    <span className="font-bold text-slate-900 text-sm">{group.title}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${group.badgeCls}`}>
+                      {group.rows.length}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs text-slate-500">
+                    {groupTotal > 0 && (
+                      <strong className="text-slate-700">{formatBRL(groupTotal)}</strong>
                     )}
-                  </div>
-
-                  <select
-                    value={q.status}
-                    onChange={(e) => handleUpdateStatus(q.id, e.target.value)}
-                    disabled={loadingAction === q.id}
-                    aria-label={`Status do orçamento ${q.quote_number}`}
-                    className={`text-xs font-bold rounded-lg px-2.5 py-1 border transition focus:outline-none ${
-                      isAprovado
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        : isRecusado
-                        ? 'bg-rose-50 text-rose-800 border-rose-200'
-                        : 'bg-amber-50 text-amber-800 border-amber-200'
-                    }`}
-                  >
-                    <option value="Pendente">Pendente</option>
-                    <option value="Aprovado">Aprovado</option>
-                    <option value="Recusado">Recusado</option>
-                  </select>
-                </div>
-
-                {/* Corpo limpo em 3 blocos: Cliente | Equipamento | Valor + Ações */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
-                  {/* Cliente */}
-                  <div className="lg:col-span-4 min-w-0">
-                    <span className="font-semibold text-slate-900 text-sm block truncate">
-                      {q.customer_name}
-                    </span>
-                    <span className="text-xs text-slate-500 flex items-center gap-1 mt-0.5 truncate">
-                      <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                      {q.customer_city || 'Indaiatuba'}
-                      {q.customer_phone ? ` • ${q.customer_phone}` : ''}
+                    <span className="text-[11px] font-semibold text-sky-700">
+                      {isCollapsed ? 'Maximizar' : 'Minimizar'}
                     </span>
                   </div>
+                </button>
 
-                  {/* Equipamento */}
-                  <div className="lg:col-span-4 min-w-0">
-                    <span className="text-slate-800 font-medium text-sm block truncate">
-                      {q.equipment_brand || 'Marca a definir'}
-                      {q.equipment_btus ? ` • ${q.equipment_btus} BTUs` : ''}
-                    </span>
-                    <span
-                      className="text-xs text-slate-500 block truncate"
-                      title={q.equipment_model || undefined}
-                    >
-                      {q.equipment_model || 'Capacidade / modelo padrão'}
-                    </span>
+                {!isCollapsed && (
+                  <div className="divide-y divide-slate-100">
+                    {group.rows.map((q) => {
+                      const isAprovado = q.status === 'Aprovado';
+                      const isRecusado = q.status === 'Recusado';
+                      const createdDate = new Date(q.created_at).toLocaleDateString('pt-BR');
+                      const serviceSummary = Array.isArray(q.items) && q.items.length > 0
+                        ? q.items.map((it: any) => it.desc || it.nome).filter(Boolean).slice(0, 2).join(' + ')
+                        : `${q.equipment_brand || 'Ar-Condicionado'}${q.equipment_btus ? ` ${q.equipment_btus} BTUs` : ''}`;
+                      const whatsUrl = waLinkToCustomer(
+                        q.customer_phone,
+                        msgProposal({
+                          customerName: q.customer_name,
+                          quoteNumber: q.quote_number,
+                          serviceSummary,
+                          total: q.total,
+                          totalPix: q.total_pix,
+                          quoteToken: q.share_token,
+                        })
+                      );
+
+                      const viewUrl = q.share_token
+                        ? `/proposta?token=${q.share_token}`
+                        : `/proposta?numero=${encodeURIComponent(q.quote_number)}`;
+
+                      const clientResp = parseClientResponse(q);
+                      const linkedWo = Array.isArray(q.work_orders) ? q.work_orders[0] : q.work_orders;
+                      const woSchedule = linkedWo?.scheduled_for ? scheduleLabel(linkedWo.scheduled_for) : null;
+                      const origin = getOriginTag(q);
+                      const originLabel = origin === 'site' ? 'Site' : origin === 'whatsapp' ? 'WhatsApp' : 'ERP';
+
+                      return (
+                        <div key={q.id} className="px-4 py-3 hover:bg-slate-50/70 transition">
+                          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
+                            {/* Bloco 1: Número + Data + Origem */}
+                            <div className="lg:col-span-2 min-w-0">
+                              <span className="font-bold text-slate-900 text-xs block whitespace-nowrap">
+                                {q.quote_number}
+                              </span>
+                              <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-400">
+                                <span>{createdDate}</span>
+                                <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-medium">
+                                  {originLabel}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Bloco 2: Cliente + Cidade */}
+                            <div className="lg:col-span-3 min-w-0">
+                              <span className="font-semibold text-slate-900 text-sm block truncate">
+                                {q.customer_name}
+                              </span>
+                              <span className="text-xs text-slate-500 flex items-center gap-1 truncate">
+                                <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                                {q.customer_city || 'Indaiatuba'}
+                                {q.customer_phone ? ` • ${q.customer_phone}` : ''}
+                              </span>
+                            </div>
+
+                            {/* Bloco 3: Equipamento + OS/Retorno */}
+                            <div className="lg:col-span-3 min-w-0">
+                              <span className="text-slate-800 font-medium text-xs block truncate">
+                                {q.equipment_brand || 'Marca a definir'}
+                                {q.equipment_btus ? ` • ${q.equipment_btus} BTUs` : ''}
+                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                {linkedWo && !isRecusado ? (
+                                  <Link
+                                    href="/agenda"
+                                    className="text-[11px] px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 font-semibold capitalize"
+                                  >
+                                    {linkedWo.order_number} • {woSchedule || 'Agendar'}
+                                  </Link>
+                                ) : clientResp.code && !isAprovado && !isRecusado ? (
+                                  <span className={`text-[11px] border px-2 py-0.5 rounded font-semibold ${clientResp.cls}`}>
+                                    {clientResp.label}
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400 truncate" title={q.equipment_model || undefined}>
+                                    {q.equipment_model || 'Modelo padrão'}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Bloco 4: Valor + Status + Ações */}
+                            <div className="lg:col-span-4 flex flex-wrap items-center justify-between lg:justify-end gap-2">
+                              <div className="text-left lg:text-right mr-1">
+                                {q.total > 0 ? (
+                                  <>
+                                    <span className="font-bold text-slate-900 text-sm block whitespace-nowrap">
+                                      {formatBRL(q.total)}
+                                    </span>
+                                    {q.total_pix > 0 && q.total_pix < q.total && (
+                                      <span className="text-[10px] text-emerald-600 block whitespace-nowrap">
+                                        PIX: {formatBRL(q.total_pix)}
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 whitespace-nowrap">
+                                    Sem preço
+                                  </span>
+                                )}
+                              </div>
+
+                              <select
+                                value={q.status}
+                                onChange={(e) => handleUpdateStatus(q.id, e.target.value)}
+                                disabled={loadingAction === q.id}
+                                aria-label={`Status do orçamento ${q.quote_number}`}
+                                className={`text-[11px] font-bold rounded-lg px-2 py-1 border focus:outline-none ${
+                                  isAprovado
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    : isRecusado
+                                    ? 'bg-rose-50 text-rose-800 border-rose-200'
+                                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                                }`}
+                              >
+                                <option value="Pendente">Pendente</option>
+                                <option value="Aprovado">Aprovado</option>
+                                <option value="Recusado">Recusado</option>
+                              </select>
+
+                              {!isAprovado && !isRecusado && q.total > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSyncWhatsAppReply(q.id, '1')}
+                                  disabled={loadingAction === q.id}
+                                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
+                                >
+                                  Aprovar
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenRefine(q)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#0B2545] text-white hover:bg-[#102F59] transition"
+                              >
+                                <Wrench className="w-3 h-3 text-sky-300" />
+                                <span>{q.total > 0 ? 'Refinar' : 'Precificar'}</span>
+                              </button>
+
+                              <Link
+                                href={viewUrl}
+                                target="_blank"
+                                className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-sky-700 hover:bg-sky-50 border border-slate-200 transition"
+                              >
+                                Proposta
+                              </Link>
+
+                              {whatsUrl && (
+                                <a
+                                  href={whatsUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition"
+                                >
+                                  WhatsApp
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-
-                  {/* Valor + Ações */}
-                  <div className="lg:col-span-4 flex flex-wrap items-center justify-between lg:justify-end gap-3">
-                    <div className="text-left lg:text-right">
-                      {q.total > 0 ? (
-                        <>
-                          <span className="font-bold text-slate-900 text-sm block whitespace-nowrap">
-                            {formatBRL(q.total)}
-                          </span>
-                          {q.total_pix > 0 && q.total_pix < q.total && (
-                            <span className="text-[11px] text-emerald-600 block whitespace-nowrap">
-                              PIX: {formatBRL(q.total_pix)}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 whitespace-nowrap">
-                          Aguardando preço
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {!isAprovado && !isRecusado && q.total > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => handleSyncWhatsAppReply(q.id, '1')}
-                          disabled={loadingAction === q.id}
-                          title="Marcar como aprovado pelo cliente e gerar OS"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
-                        >
-                          Aprovar
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => handleOpenRefine(q)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0B2545] text-white hover:bg-[#102F59] transition shadow-sm"
-                      >
-                        <Wrench className="w-3.5 h-3.5 text-sky-300" />
-                        <span>Refinar</span>
-                      </button>
-
-                      <Link
-                        href={viewUrl}
-                        target="_blank"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-sky-700 hover:bg-sky-50 border border-slate-200 transition"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Proposta</span>
-                      </Link>
-
-                      {whatsUrl && (
-                        <a
-                          href={whatsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" />
-                          <span>WhatsApp</span>
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                )}
               </div>
             );
           })}

@@ -15,6 +15,8 @@ import {
   Loader2,
   Send,
   Search,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import {
   PERIODS,
@@ -87,6 +89,7 @@ export default function AgendaManager({
   const [cityFilter, setCityFilter] = useState('all');
   const [periodFilter, setPeriodFilter] = useState<'all' | PeriodId>('all');
   const [techFilter, setTechFilter] = useState('all');
+  const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>({});
 
   const canManage = userRole === 'admin' || userRole === 'commercial';
 
@@ -451,18 +454,34 @@ export default function AgendaManager({
           ) : (
             groupedByDay.map(([day, dayOrders]) => {
               const rel = relativeDayLabel(day);
+              const isDayCollapsed = Boolean(collapsedDays[day]);
               return (
-                <div key={day} className="space-y-2.5">
-                  <div className="flex items-center gap-2 px-1">
-                    <span className="text-sm font-black text-slate-900 capitalize">
-                      {rel ? `${rel} — ${formatDateLong(day)}` : formatDateLong(day)}
+                <div key={day} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setCollapsedDays((prev) => ({ ...prev, [day]: !isDayCollapsed }))}
+                    className="w-full px-4 py-3 bg-slate-50/80 hover:bg-slate-100/70 border-b border-slate-100 flex items-center justify-between gap-2 text-left transition"
+                  >
+                    <div className="flex items-center gap-2">
+                      {isDayCollapsed ? (
+                        <ChevronRight className="w-4 h-4 text-slate-500" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-slate-500" />
+                      )}
+                      <span className="text-sm font-black text-slate-900 capitalize">
+                        {rel ? `${rel} — ${formatDateLong(day)}` : formatDateLong(day)}
+                      </span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                        {dayOrders.length} {dayOrders.length === 1 ? 'atendimento' : 'atendimentos'}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-sky-700">
+                      {isDayCollapsed ? 'Maximizar' : 'Minimizar'}
                     </span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                      {dayOrders.length} {dayOrders.length === 1 ? 'atendimento' : 'atendimentos'}
-                    </span>
-                  </div>
+                  </button>
 
-                  <div className="space-y-2.5">
+                  {!isDayCollapsed && (
+                  <div className="p-3 space-y-2.5">
                     {dayOrders.map((o) => {
                       const s = fromScheduledIso(o.scheduled_for);
                       const period = s ? periodInfo(s.period) : null;
@@ -610,6 +629,7 @@ export default function AgendaManager({
                       );
                     })}
                   </div>
+                  )}
                 </div>
               );
             })

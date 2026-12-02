@@ -13,6 +13,8 @@ import {
   Archive,
   LayoutList,
   Columns3,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { scheduleLabel } from '@/lib/agenda';
 
@@ -125,6 +127,7 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
   const [dateTo, setDateTo] = useState('');
   const [viewMode, setViewMode] = useState<'monday' | 'kanban'>('monday');
   const [showRefused, setShowRefused] = useState(false);
+  const [collapsedStages, setCollapsedStages] = useState<Record<string, boolean>>({});
 
   const cities = useMemo(
     () => Array.from(new Set(items.map((it) => it.city).filter(Boolean))).sort(),
@@ -382,24 +385,43 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
             if (list.length === 0 && stageFilter !== 'all' && stageFilter !== col.id) return null;
             if (list.length === 0) return null;
             const colTotal = list.reduce((s, it) => s + it.total, 0);
+            const isCollapsed = Boolean(collapsedStages[col.id]);
             return (
               <div
                 key={col.id}
                 className={`bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden ${col.headerCls}`}
               >
-                <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCollapsedStages((prev) => ({ ...prev, [col.id]: !isCollapsed }))
+                  }
+                  className="w-full px-4 py-3 bg-slate-50/80 hover:bg-slate-100/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-left transition"
+                >
+                  <div className="flex items-center gap-2">
+                    {isCollapsed ? (
+                      <ChevronRight className="w-4 h-4 text-slate-500" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-500" />
+                    )}
                     <h2 className="font-bold text-slate-900 text-sm">{col.title}</h2>
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${col.badgeCls}`}>
                       {list.length} {list.length === 1 ? 'pedido' : 'pedidos'}
                     </span>
                     <span className="text-xs text-slate-400 hidden sm:inline">• {col.subtitle}</span>
                   </div>
-                  {colTotal > 0 && (
-                    <span className="text-xs font-bold text-slate-700">Subtotal: {brl(colTotal)}</span>
-                  )}
-                </div>
+                  <div className="flex items-center gap-3 text-xs">
+                    {colTotal > 0 && (
+                      <span className="font-bold text-slate-700">Subtotal: {brl(colTotal)}</span>
+                    )}
+                    <span className="text-[11px] font-semibold text-sky-700">
+                      {isCollapsed ? 'Maximizar' : 'Minimizar'}
+                    </span>
+                  </div>
+                </button>
 
+                {!isCollapsed && (
+                  <>
                 <div className="hidden md:grid md:grid-cols-12 gap-3 px-4 py-2 border-b border-slate-100 text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
                   <div className="col-span-2">Pedido / Data</div>
                   <div className="col-span-3">Cliente / Cidade</div>
@@ -460,6 +482,8 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
                     );
                   })}
                 </div>
+                  </>
+                )}
               </div>
             );
           })}
