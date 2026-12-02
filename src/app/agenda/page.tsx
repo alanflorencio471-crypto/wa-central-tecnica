@@ -3,6 +3,7 @@ import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase
 import { AppShell } from '@/components/layout/AppShell';
 import { Calendar } from 'lucide-react';
 import AgendaManager from './AgendaManager';
+import { getAgendaConfig } from '@/lib/agenda-config-server';
 
 export const metadata = {
   title: 'Agenda & Escala | WA Central Técnica',
@@ -18,7 +19,7 @@ export default async function AgendaPage() {
   const { profile, role } = ctx;
   const admin = createAdminSupabase();
 
-  const [{ data: workOrders }, { data: profiles }, { data: userRoles }, authUsersRes] = await Promise.all([
+  const [{ data: workOrders }, { data: profiles }, { data: userRoles }, authUsersRes, agendaConfig] = await Promise.all([
     admin
       .from('work_orders')
       .select('*, quotes(quote_number, share_token)')
@@ -32,6 +33,7 @@ export default async function AgendaPage() {
       .order('full_name', { ascending: true }),
     admin.from('user_roles').select('user_id, role'),
     admin.auth.admin.listUsers({ perPage: 200 }),
+    getAgendaConfig(admin),
   ]);
 
   const phoneByUser = new Map<string, string>(
@@ -91,6 +93,7 @@ export default async function AgendaPage() {
           initialOrders={workOrders || []}
           technicians={technicians}
           userRole={role}
+          initialAgendaConfig={agendaConfig}
         />
       </div>
     </AppShell>

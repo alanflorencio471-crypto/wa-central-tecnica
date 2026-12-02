@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { buildSlots, periodsForDate, SLOT_CAPACITY, toScheduledIso, todayIso, PeriodId, periodInfo, formatDateLong } from '@/lib/agenda';
 import { ensureWorkOrderForQuote, getBookedCounts } from '@/lib/agenda-server';
+import { getAgendaConfig } from '@/lib/agenda-config-server';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -79,13 +80,16 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Orçamento não encontrado.' }, { status: 404, headers: CORS_HEADERS });
     }
 
-    const counts = await getBookedCounts(supabase, workOrder?.id);
+    const [counts, agendaCfg] = await Promise.all([
+      getBookedCounts(supabase, workOrder?.id),
+      getAgendaConfig(supabase),
+    ]);
     return NextResponse.json(
       {
         quote: publicQuote(quote),
         workOrder: publicWorkOrder(workOrder),
-        slots: buildSlots(counts),
-        capacity: SLOT_CAPACITY,
+        slots: buildSlots(counts, agendaCfg.daysAhead, agendaCfg),
+        capacity: agendaCfg.capacityPerPeriod,
       },
       { headers: CORS_HEADERS }
     );
@@ -103,11 +107,12 @@ export async function POST(request: Request) {
     if (date <= todayIso() && source === 'cliente') {
       return NextResponse.json({ error: 'Escolha uma data a partir de amanhã.' }, { status: 400, headers: CORS_HEADERS });
     }
-    if (!periodsForDate(date).includes(period as PeriodId)) {
+    const supabase = createAdminSupabase();
+    const agendaCfg = await getAgendaConfig(supabase);
+    if (source === 'cliente' && !periodsForDate(date, agendaCfg).includes(period as PeriodId)) {
       return NextResponse.json({ error: 'Não atendemos neste dia/período.' }, { status: 400, headers: CORS_HEADERS });
     }
 
-    const supabase = createAdminSupabase();
     let { quote, workOrder } = await loadContext(supabase, token, workOrderId);
     if (!quote && !workOrder) {
       return NextResponse.json({ error: 'Orçamento não encontrado.' }, { status: 404, headers: CORS_HEADERS });
@@ -131,7 +136,8 @@ export async function POST(request: Request) {
 
     // Verifica capacidade do período
     const counts = await getBookedCounts(supabase, workOrder?.id);
-    if ((counts[`${date}|${period}`] || 0) >= SLOT_CAPACITY) {
+    const maxCap = agendaCfg.capacityPerPeriod[period as PeriodId] || SLOT_CAPACITY;
+    if (source === 'cliente' && (counts[`${date}|${period}`] || 0) >= maxCap) {
       return NextResponse.json(
         { error: 'Este horário acabou de ser preenchido. Escolha outro, por favor.' },
         { status: 409, headers: CORS_HEADERS }

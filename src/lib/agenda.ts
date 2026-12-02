@@ -89,12 +89,81 @@ export function relativeDayLabel(date: string): string | null {
   return null;
 }
 
-/** Períodos atendidos em cada dia da semana (domingo fechado, sábado sem noite). */
-export function periodsForDate(date: string): PeriodId[] {
+export interface AgendaAvailabilityConfig {
+  /** Dias da semana habilitados (0=Dom, 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sáb) */
+  enabledWeekdays: number[];
+  /** Períodos habilitados para agendamento */
+  enabledPeriods: Record<PeriodId, boolean>;
+  /** Se sábado permite o período da noite */
+  saturdayNight: boolean;
+  /** Quantidade máxima de atendimentos por período */
+  capacityPerPeriod: Record<PeriodId, number>;
+  /** Quantos dias disponíveis mostrar para o cliente */
+  daysAhead: number;
+  /** Datas bloqueadas (feriados, folgas, agenda fechada) no formato YYYY-MM-DD */
+  blockedDates: string[];
+}
+
+export const DEFAULT_AGENDA_CONFIG: AgendaAvailabilityConfig = {
+  enabledWeekdays: [1, 2, 3, 4, 5, 6],
+  enabledPeriods: { manha: true, tarde: true, noite: true },
+  saturdayNight: false,
+  capacityPerPeriod: { manha: SLOT_CAPACITY, tarde: SLOT_CAPACITY, noite: SLOT_CAPACITY },
+  daysAhead: BOOKING_DAYS_AHEAD,
+  blockedDates: [],
+};
+
+export function mergeAgendaConfig(raw: any): AgendaAvailabilityConfig {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_AGENDA_CONFIG };
+  const enabledWeekdays = Array.isArray(raw.enabledWeekdays)
+    ? Array.from(new Set(raw.enabledWeekdays.map(Number).filter((n: number) => Number.isInteger(n) && n >= 0 && n <= 6)))
+    : DEFAULT_AGENDA_CONFIG.enabledWeekdays;
+  const enabledPeriods: Record<PeriodId, boolean> = {
+    manha: raw.enabledPeriods?.manha !== undefined ? Boolean(raw.enabledPeriods.manha) : true,
+    tarde: raw.enabledPeriods?.tarde !== undefined ? Boolean(raw.enabledPeriods.tarde) : true,
+    noite: raw.enabledPeriods?.noite !== undefined ? Boolean(raw.enabledPeriods.noite) : true,
+  };
+  const cap = (v: any) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 1 && n <= 20 ? Math.floor(n) : SLOT_CAPACITY;
+  };
+  const capacityPerPeriod: Record<PeriodId, number> = {
+    manha: cap(raw.capacityPerPeriod?.manha),
+    tarde: cap(raw.capacityPerPeriod?.tarde),
+    noite: cap(raw.capacityPerPeriod?.noite),
+  };
+  const daysRaw = Number(raw.daysAhead);
+  const daysAhead = Number.isFinite(daysRaw) && daysRaw >= 3 && daysRaw <= 30 ? Math.floor(daysRaw) : BOOKING_DAYS_AHEAD;
+  const blockedDates = Array.isArray(raw.blockedDates)
+    ? Array.from(
+        new Set(
+          raw.blockedDates
+            .map((d: any) => String(d || '').trim())
+            .filter((d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        )
+      ).sort()
+    : [];
+
+  return {
+    enabledWeekdays: enabledWeekdays as number[],
+    enabledPeriods,
+    saturdayNight: Boolean(raw.saturdayNight),
+    capacityPerPeriod,
+    daysAhead,
+    blockedDates: blockedDates as string[],
+  };
+}
+
+/** Períodos atendidos em cada dia, respeitando a configuração da equipe. */
+export function periodsForDate(date: string, cfg: AgendaAvailabilityConfig = DEFAULT_AGENDA_CONFIG): PeriodId[] {
+  if (cfg.blockedDates.includes(date)) return [];
   const wd = weekdayIndex(date);
-  if (wd === 0) return [];
-  if (wd === 6) return ['manha', 'tarde'];
-  return ['manha', 'tarde', 'noite'];
+  if (!cfg.enabledWeekdays.includes(wd)) return [];
+  const list: PeriodId[] = [];
+  if (cfg.enabledPeriods.manha) list.push('manha');
+  if (cfg.enabledPeriods.tarde) list.push('tarde');
+  if (cfg.enabledPeriods.noite && (wd !== 6 || cfg.saturdayNight)) list.push('noite');
+  return list;
 }
 
 export interface DaySlots {
@@ -106,18 +175,24 @@ export interface DaySlots {
  * Monta os próximos dias disponíveis a partir de amanhã.
  * bookedCounts: mapa "YYYY-MM-DD|periodo" -> quantidade já agendada.
  */
-export function buildSlots(bookedCounts: Record<string, number>, days = BOOKING_DAYS_AHEAD): DaySlots[] {
+export function buildSlots(
+  bookedCounts: Record<string, number>,
+  days?: number,
+  cfg: AgendaAvailabilityConfig = DEFAULT_AGENDA_CONFIG
+): DaySlots[] {
+  const targetDays = days || cfg.daysAhead || BOOKING_DAYS_AHEAD;
   const result: DaySlots[] = [];
   let cursor = addDays(todayIso(), 1);
   let guard = 0;
-  while (result.length < days && guard < 30) {
-    const periods = periodsForDate(cursor);
+  while (result.length < targetDays && guard < 60) {
+    const periods = periodsForDate(cursor, cfg);
     if (periods.length) {
       result.push({
         date: cursor,
         periods: periods.map((id) => {
           const booked = bookedCounts[`${cursor}|${id}`] || 0;
-          return { id, booked, available: booked < SLOT_CAPACITY };
+          const cap = cfg.capacityPerPeriod[id] || SLOT_CAPACITY;
+          return { id, booked, available: booked < cap };
         }),
       });
     }
