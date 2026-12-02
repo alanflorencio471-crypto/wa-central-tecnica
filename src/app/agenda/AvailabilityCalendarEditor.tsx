@@ -16,6 +16,7 @@ import {
   DayOverride,
   PERIODS,
   PeriodId,
+  buildDefaultWeeklySchedule,
   capacityForDatePeriod,
   formatDateLong,
   periodsForDate,
@@ -62,7 +63,7 @@ export default function AvailabilityCalendarEditor({
     d.setUTCDate(d.getUTCDate() + 1);
     return d.toISOString().slice(0, 10);
   });
-  const [showWeeklyDefaults, setShowWeeklyDefaults] = useState(false);
+  const [showWeeklyDefaults, setShowWeeklyDefaults] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
@@ -419,71 +420,89 @@ export default function AvailabilityCalendarEditor({
         </button>
 
         {showWeeklyDefaults && (
-          <div className="p-5 space-y-4 border-t border-slate-100 text-xs">
-            <div className="flex flex-wrap gap-2">
-              {WEEKDAY_HEADERS.map((label, id) => {
-                const active = cfg.enabledWeekdays.includes(id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setSavedMsg(null);
-                      setCfg((prev) => ({
-                        ...prev,
-                        enabledWeekdays: active
-                          ? prev.enabledWeekdays.filter((w) => w !== id)
-                          : [...prev.enabledWeekdays, id].sort(),
-                      }));
-                    }}
-                    className={`px-3 py-1.5 rounded-lg font-bold border transition ${
-                      active
-                        ? 'bg-[#0B2545] text-white border-[#0B2545]'
-                        : 'bg-slate-50 text-slate-500 border-slate-200'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+          <div className="p-4 sm:p-5 space-y-4 border-t border-slate-100 text-xs">
+            <p className="text-slate-500">
+              Defina turnos e vagas diferentes para cada dia da semana (ex.: <strong>Seg–Sex só Noite após 18h</strong>, <strong>Sábado o dia todo</strong>, <strong>Domingo só Manhã</strong>). O calendário acima se atualiza na hora.
+            </p>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-[11px] text-slate-400 uppercase">
+                    <th className="py-2 pr-3 font-semibold">Dia da Semana</th>
+                    {PERIODS.map((p) => (
+                      <th key={p.id} className="py-2 px-2 font-semibold text-center">
+                        {p.label} <span className="font-normal normal-case text-slate-400">({p.hours})</span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {[
+                    { id: 1, label: 'Segunda-feira' },
+                    { id: 2, label: 'Terça-feira' },
+                    { id: 3, label: 'Quarta-feira' },
+                    { id: 4, label: 'Quinta-feira' },
+                    { id: 5, label: 'Sexta-feira' },
+                    { id: 6, label: 'Sábado' },
+                    { id: 0, label: 'Domingo' },
+                  ].map((day) => {
+                    const ws = cfg.weeklySchedule || buildDefaultWeeklySchedule(cfg.enabledWeekdays, cfg.enabledPeriods, cfg.capacityPerPeriod, cfg.saturdayNight);
+                    const row = ws[day.id] || { manha: 0, tarde: 0, noite: 0 };
+                    return (
+                      <tr key={day.id} className="hover:bg-slate-50/70">
+                        <td className="py-2.5 pr-3 font-bold text-slate-800 whitespace-nowrap">{day.label}</td>
+                        {PERIODS.map((p) => {
+                          const slots = row[p.id] || 0;
+                          const enabled = slots > 0;
+                          const setSlots = (nextVal: number) => {
+                            setSavedMsg(null);
+                            setCfg((prev) => {
+                              const base = prev.weeklySchedule || buildDefaultWeeklySchedule(prev.enabledWeekdays, prev.enabledPeriods, prev.capacityPerPeriod, prev.saturdayNight);
+                              return {
+                                ...prev,
+                                weeklySchedule: {
+                                  ...base,
+                                  [day.id]: {
+                                    ...(base[day.id] || { manha: 0, tarde: 0, noite: 0 }),
+                                    [p.id]: Math.max(0, Math.min(20, nextVal)),
+                                  },
+                                },
+                              };
+                            });
+                          };
+                          return (
+                            <td key={p.id} className="py-2 px-2 text-center">
+                              <div className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
+                                <input
+                                  type="checkbox"
+                                  checked={enabled}
+                                  onChange={(e) => setSlots(e.target.checked ? 2 : 0)}
+                                  className="w-3.5 h-3.5 accent-sky-600 cursor-pointer"
+                                />
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={20}
+                                  disabled={!enabled}
+                                  value={slots}
+                                  onChange={(e) => setSlots(Number(e.target.value) || 0)}
+                                  className="w-11 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-bold text-slate-900 disabled:opacity-40"
+                                />
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4">
-              {PERIODS.map((p) => (
-                <div key={p.id} className="inline-flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-                  <input
-                    type="checkbox"
-                    checked={cfg.enabledPeriods[p.id]}
-                    onChange={(e) => {
-                      setSavedMsg(null);
-                      setCfg((prev) => ({
-                        ...prev,
-                        enabledPeriods: { ...prev.enabledPeriods, [p.id]: e.target.checked },
-                      }));
-                    }}
-                    className="accent-sky-600"
-                  />
-                  <span className="font-bold text-slate-800">{p.label}:</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={cfg.capacityPerPeriod[p.id]}
-                    onChange={(e) => {
-                      setSavedMsg(null);
-                      setCfg((prev) => ({
-                        ...prev,
-                        capacityPerPeriod: { ...prev.capacityPerPeriod, [p.id]: Math.max(1, Number(e.target.value) || 1) },
-                      }));
-                    }}
-                    className="w-12 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-center font-bold"
-                  />
-                  <span className="text-slate-400">vagas</span>
-                </div>
-              ))}
-
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
               <div className="inline-flex items-center gap-2 text-slate-700 font-medium">
-                <span>Janela do cliente:</span>
+                <span>Mostrar próximos</span>
                 <input
                   type="number"
                   min={3}
@@ -495,8 +514,18 @@ export default function AvailabilityCalendarEditor({
                   }}
                   className="w-14 px-2 py-1 rounded-lg border border-slate-300 text-center font-bold"
                 />
-                <span>dias</span>
+                <span>dias disponíveis para o cliente</span>
               </div>
+
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSave}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-bold shadow-sm transition"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>Salvar Grade & Calendário</span>
+              </button>
             </div>
           </div>
         )}

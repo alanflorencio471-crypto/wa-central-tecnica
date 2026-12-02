@@ -89,6 +89,8 @@ export function relativeDayLabel(date: string): string | null {
   return null;
 }
 
+export type WeekdaySchedule = Record<number, Record<PeriodId, number>>;
+
 export interface DayOverride {
   closed?: boolean;
   periods?: Partial<Record<PeriodId, { enabled: boolean; capacity: number }>>;
@@ -103,6 +105,8 @@ export interface AgendaAvailabilityConfig {
   saturdayNight: boolean;
   /** Quantidade máxima de atendimentos por período */
   capacityPerPeriod: Record<PeriodId, number>;
+  /** Grade semanal detalhada por dia da semana (0=Dom..6=Sáb) -> vagas por período (0 = fechado) */
+  weeklySchedule?: WeekdaySchedule;
   /** Quantos dias disponíveis mostrar para o cliente */
   daysAhead: number;
   /** Datas bloqueadas (feriados, folgas, agenda fechada) no formato YYYY-MM-DD */
@@ -111,11 +115,30 @@ export interface AgendaAvailabilityConfig {
   dateOverrides?: Record<string, DayOverride>;
 }
 
+export function buildDefaultWeeklySchedule(
+  enabledWeekdays: number[] = [1, 2, 3, 4, 5, 6],
+  enabledPeriods: Record<PeriodId, boolean> = { manha: true, tarde: true, noite: true },
+  capacityPerPeriod: Record<PeriodId, number> = { manha: SLOT_CAPACITY, tarde: SLOT_CAPACITY, noite: SLOT_CAPACITY },
+  saturdayNight = false
+): WeekdaySchedule {
+  const ws: WeekdaySchedule = {};
+  for (let d = 0; d <= 6; d++) {
+    const active = enabledWeekdays.includes(d);
+    ws[d] = {
+      manha: active && enabledPeriods.manha ? capacityPerPeriod.manha : 0,
+      tarde: active && enabledPeriods.tarde ? capacityPerPeriod.tarde : 0,
+      noite: active && enabledPeriods.noite && (d !== 6 || saturdayNight) ? capacityPerPeriod.noite : 0,
+    };
+  }
+  return ws;
+}
+
 export const DEFAULT_AGENDA_CONFIG: AgendaAvailabilityConfig = {
   enabledWeekdays: [1, 2, 3, 4, 5, 6],
   enabledPeriods: { manha: true, tarde: true, noite: true },
   saturdayNight: false,
   capacityPerPeriod: { manha: SLOT_CAPACITY, tarde: SLOT_CAPACITY, noite: SLOT_CAPACITY },
+  weeklySchedule: buildDefaultWeeklySchedule(),
   daysAhead: BOOKING_DAYS_AHEAD,
   blockedDates: [],
   dateOverrides: {},
@@ -172,42 +195,82 @@ export function mergeAgendaConfig(raw: any): AgendaAvailabilityConfig {
     }
   }
 
+  const fallbackWeekly = buildDefaultWeeklySchedule(
+    enabledWeekdays as number[],
+    enabledPeriods,
+    capacityPerPeriod,
+    Boolean(raw.saturdayNight)
+  );
+  const weeklySchedule: WeekdaySchedule = {};
+  for (let d = 0; d <= 6; d++) {
+    const rawDay = raw.weeklySchedule?.[d] ?? raw.weeklySchedule?.[String(d)];
+    if (rawDay && typeof rawDay === 'object') {
+      const capOrZero = (v: any) => {
+        const n = Number(v);
+        return Number.isFinite(n) && n >= 0 && n <= 20 ? Math.floor(n) : 0;
+      };
+      weeklySchedule[d] = {
+        manha: capOrZero(rawDay.manha),
+        tarde: capOrZero(rawDay.tarde),
+        noite: capOrZero(rawDay.noite),
+      };
+    } else {
+      weeklySchedule[d] = fallbackWeekly[d];
+    }
+  }
+
   return {
     enabledWeekdays: enabledWeekdays as number[],
     enabledPeriods,
     saturdayNight: Boolean(raw.saturdayNight),
     capacityPerPeriod,
+    weeklySchedule,
     daysAhead,
     blockedDates: blockedDates as string[],
     dateOverrides,
   };
 }
 
-/** Capacidade efetiva de um dia/período, considerando override da data. */
+/** Capacidade efetiva de um dia/período, considerando override da data e grade semanal. */
 export function capacityForDatePeriod(
   date: string,
   period: PeriodId,
   cfg: AgendaAvailabilityConfig = DEFAULT_AGENDA_CONFIG
 ): number {
   const ov = cfg.dateOverrides?.[date];
-  if (ov?.periods?.[period]?.capacity) return ov.periods[period]!.capacity;
+  if (ov?.periods?.[period]) {
+    return ov.periods[period]!.enabled ? ov.periods[period]!.capacity : 0;
+  }
+  const wd = weekdayIndex(date);
+  if (cfg.weeklySchedule?.[wd]) {
+    return cfg.weeklySchedule[wd][period] || 0;
+  }
   return cfg.capacityPerPeriod[period] || SLOT_CAPACITY;
 }
 
-/** Períodos atendidos em cada dia, respeitando override da data e configuração da equipe. */
+/** Períodos atendidos em cada dia, respeitando override da data e grade semanal por dia. */
 export function periodsForDate(date: string, cfg: AgendaAvailabilityConfig = DEFAULT_AGENDA_CONFIG): PeriodId[] {
   const ov = cfg.dateOverrides?.[date];
   if (ov) {
     if (ov.closed) return [];
+    const wd = weekdayIndex(date);
     const list: PeriodId[] = [];
     for (const pid of ['manha', 'tarde', 'noite'] as PeriodId[]) {
       const pOv = ov.periods?.[pid];
-      if (pOv ? pOv.enabled : cfg.enabledPeriods[pid]) list.push(pid);
+      if (pOv !== undefined) {
+        if (pOv.enabled && pOv.capacity > 0) list.push(pid);
+      } else if ((cfg.weeklySchedule?.[wd]?.[pid] ?? (cfg.enabledPeriods[pid] ? 1 : 0)) > 0) {
+        list.push(pid);
+      }
     }
     return list;
   }
   if (cfg.blockedDates.includes(date)) return [];
   const wd = weekdayIndex(date);
+  if (cfg.weeklySchedule?.[wd]) {
+    const dayCfg = cfg.weeklySchedule[wd];
+    return (['manha', 'tarde', 'noite'] as PeriodId[]).filter((pid) => (dayCfg[pid] || 0) > 0);
+  }
   if (!cfg.enabledWeekdays.includes(wd)) return [];
   const list: PeriodId[] = [];
   if (cfg.enabledPeriods.manha) list.push('manha');
