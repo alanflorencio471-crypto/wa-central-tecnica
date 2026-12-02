@@ -144,6 +144,7 @@ export default function OrcamentosManager({
   const [editBrand, setEditBrand] = useState('');
   const [editModel, setEditModel] = useState('');
   const [editBtus, setEditBtus] = useState('');
+  const [editNotes, setEditNotes] = useState('');
   const [installCfg, setInstallCfg] = useState<InstallConfig>({
     btuTier: '9k_12k',
     hasInfra: false,
@@ -294,6 +295,20 @@ export default function OrcamentosManager({
     setEditModel(q.equipment_model || '');
     const rawBtu = String(q.equipment_btus || '').replace(/\D/g, '');
     setEditBtus(rawBtu);
+    let parsedObs = '';
+    if (q.notes) {
+      try {
+        const parsed = JSON.parse(q.notes);
+        if (parsed && typeof parsed === 'object') {
+          parsedObs = parsed.obs_comercial || '';
+        } else {
+          parsedObs = String(q.notes);
+        }
+      } catch {
+        parsedObs = String(q.notes);
+      }
+    }
+    setEditNotes(parsedObs);
     const btuNum = parseInt(rawBtu, 10);
     const tier: '9k_12k' | '18k_24k' = btuNum >= 18000 ? '18k_24k' : '9k_12k';
     const nextCfg: InstallConfig = {
@@ -374,6 +389,14 @@ export default function OrcamentosManager({
     setSaveSuccessMessage(null);
   }
 
+  function applyInstallConfig(updater: (prev: InstallConfig) => InstallConfig) {
+    setInstallCfg((prev) => {
+      const next = updater(prev);
+      setRefineItems(buildInstallationItems(next, pricing));
+      return next;
+    });
+  }
+
   // Manipulação de Itens no Modal
   function handleItemChange(index: number, field: keyof RefineItem, value: any) {
     setRefineItems((prev) => {
@@ -418,6 +441,20 @@ export default function OrcamentosManager({
 
     try {
       const cleanBtus = editBtus.replace(/\D/g, '');
+      let finalNotes = editNotes.trim();
+      if (refiningQuote.notes) {
+        try {
+          const parsed = JSON.parse(refiningQuote.notes);
+          if (parsed && typeof parsed === 'object') {
+            finalNotes = JSON.stringify({
+              ...parsed,
+              obs_comercial: editNotes.trim() || undefined,
+            });
+          }
+        } catch {
+          if (!finalNotes) finalNotes = refiningQuote.notes;
+        }
+      }
       const payload = {
         numero: refiningQuote.quote_number,
         cliente: editName.trim() || refiningQuote.customer_name,
@@ -442,7 +479,7 @@ export default function OrcamentosManager({
           total: it.quantity * it.unit_price,
           valorFinal: it.quantity * it.unit_price,
         })),
-        observacoes: refiningQuote.notes || '',
+        observacoes: finalNotes,
       };
 
       const res = await fetch('/manual/api/public/quotes', {
@@ -1218,7 +1255,7 @@ export default function OrcamentosManager({
                       <button
                         key={tier}
                         type="button"
-                        onClick={() => setInstallCfg((c) => ({ ...c, btuTier: tier }))}
+                        onClick={() => applyInstallConfig((c) => ({ ...c, btuTier: tier }))}
                         className={`px-2.5 py-1 rounded-lg font-bold border transition ${
                           installCfg.btuTier === tier
                             ? 'bg-slate-900 text-white border-slate-900'
@@ -1238,7 +1275,7 @@ export default function OrcamentosManager({
                     <div className="grid grid-cols-2 gap-1">
                       <button
                         type="button"
-                        onClick={() => setInstallCfg((c) => ({ ...c, hasInfra: false }))}
+                        onClick={() => applyInstallConfig((c) => ({ ...c, hasInfra: false }))}
                         className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
                           !installCfg.hasInfra
                             ? 'bg-sky-600 text-white border-sky-600'
@@ -1249,7 +1286,7 @@ export default function OrcamentosManager({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setInstallCfg((c) => ({ ...c, hasInfra: true }))}
+                        onClick={() => applyInstallConfig((c) => ({ ...c, hasInfra: true }))}
                         className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
                           installCfg.hasInfra
                             ? 'bg-sky-600 text-white border-sky-600'
@@ -1268,7 +1305,7 @@ export default function OrcamentosManager({
                           max="30"
                           value={installCfg.copperMeters}
                           onChange={(e) =>
-                            setInstallCfg((c) => ({ ...c, copperMeters: Math.max(1, Number(e.target.value) || 1) }))
+                            applyInstallConfig((c) => ({ ...c, copperMeters: Math.max(1, Number(e.target.value) || 1) }))
                           }
                           className="w-14 px-2 py-0.5 rounded border border-slate-300 text-center font-bold"
                         />
@@ -1282,7 +1319,7 @@ export default function OrcamentosManager({
                     <div className="grid grid-cols-2 gap-1">
                       <button
                         type="button"
-                        onClick={() => setInstallCfg((c) => ({ ...c, mountType: 'parede' }))}
+                        onClick={() => applyInstallConfig((c) => ({ ...c, mountType: 'parede' }))}
                         className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
                           installCfg.mountType === 'parede'
                             ? 'bg-indigo-600 text-white border-indigo-600'
@@ -1293,7 +1330,7 @@ export default function OrcamentosManager({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setInstallCfg((c) => ({ ...c, mountType: 'piso' }))}
+                        onClick={() => applyInstallConfig((c) => ({ ...c, mountType: 'piso' }))}
                         className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
                           installCfg.mountType === 'piso'
                             ? 'bg-indigo-600 text-white border-indigo-600'
@@ -1311,7 +1348,7 @@ export default function OrcamentosManager({
                     <div className="grid grid-cols-2 gap-1">
                       <button
                         type="button"
-                        onClick={() => setInstallCfg((c) => ({ ...c, withElectrical: false }))}
+                        onClick={() => applyInstallConfig((c) => ({ ...c, withElectrical: false }))}
                         className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
                           !installCfg.withElectrical
                             ? 'bg-amber-600 text-white border-amber-600'
@@ -1322,7 +1359,7 @@ export default function OrcamentosManager({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setInstallCfg((c) => ({ ...c, withElectrical: true }))}
+                        onClick={() => applyInstallConfig((c) => ({ ...c, withElectrical: true }))}
                         className={`py-1.5 px-2 rounded-lg font-bold text-[11px] border transition ${
                           installCfg.withElectrical
                             ? 'bg-amber-600 text-white border-amber-600'
@@ -1341,7 +1378,7 @@ export default function OrcamentosManager({
                           max="100"
                           value={installCfg.electricalMeters}
                           onChange={(e) =>
-                            setInstallCfg((c) => ({
+                            applyInstallConfig((c) => ({
                               ...c,
                               electricalMeters: Math.max(1, Number(e.target.value) || 1),
                             }))
@@ -1504,6 +1541,20 @@ export default function OrcamentosManager({
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Campo Livre de Observações Comerciais / Técnicas */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 block">
+                Observações Livres / Condições Específicas (Opcional)
+              </label>
+              <textarea
+                rows={2}
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+                placeholder="Ex: Instalação prevista para fachada com andaime do cliente; ponto 220V a confirmar no local..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 focus:outline-none focus:border-sky-500"
+              />
             </div>
 
             {/* Resumo Financeiro & Condições Comerciais */}

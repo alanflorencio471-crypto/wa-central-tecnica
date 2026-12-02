@@ -278,6 +278,30 @@ export default async function PropostaPage({
             </div>
           </div>
 
+          {/* Observações Técnicas / Condições Específicas (se preenchidas) */}
+          {(() => {
+            let obsText = '';
+            if (quote.notes) {
+              try {
+                const parsed = JSON.parse(quote.notes);
+                if (parsed && typeof parsed === 'object') {
+                  obsText = String(parsed.obs_comercial || '').trim();
+                }
+              } catch {
+                obsText = String(quote.notes).trim();
+              }
+            }
+            if (!obsText) return null;
+            return (
+              <div className="mt-4 bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 text-xs text-amber-950">
+                <span className="font-bold block uppercase tracking-wider text-[11px] text-amber-800 mb-1">
+                  Observações & Condições Específicas
+                </span>
+                <p className="whitespace-pre-line leading-relaxed">{obsText}</p>
+              </div>
+            );
+          })()}
+
           {/* Resumo Financeiro */}
           <div className="mt-6 bg-[#0B2545] text-white rounded-3xl p-6 sm:p-7 shadow-lg shadow-sky-950/15">
             <div className="flex items-baseline justify-between mb-2">
