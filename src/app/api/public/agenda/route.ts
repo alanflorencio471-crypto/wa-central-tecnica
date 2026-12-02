@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminSupabase } from '@/lib/supabase/server';
-import { buildSlots, periodsForDate, SLOT_CAPACITY, toScheduledIso, todayIso, PeriodId, periodInfo, formatDateLong } from '@/lib/agenda';
+import { buildSlots, capacityForDatePeriod, periodsForDate, SLOT_CAPACITY, toScheduledIso, todayIso, PeriodId, periodInfo, formatDateLong } from '@/lib/agenda';
 import { ensureWorkOrderForQuote, getBookedCounts } from '@/lib/agenda-server';
 import { getAgendaConfig } from '@/lib/agenda-config-server';
 
@@ -136,7 +136,7 @@ export async function POST(request: Request) {
 
     // Verifica capacidade do período
     const counts = await getBookedCounts(supabase, workOrder?.id);
-    const maxCap = agendaCfg.capacityPerPeriod[period as PeriodId] || SLOT_CAPACITY;
+    const maxCap = capacityForDatePeriod(date, period as PeriodId, agendaCfg);
     if (source === 'cliente' && (counts[`${date}|${period}`] || 0) >= maxCap) {
       return NextResponse.json(
         { error: 'Este horário acabou de ser preenchido. Escolha outro, por favor.' },

@@ -89,6 +89,11 @@ export function relativeDayLabel(date: string): string | null {
   return null;
 }
 
+export interface DayOverride {
+  closed?: boolean;
+  periods?: Partial<Record<PeriodId, { enabled: boolean; capacity: number }>>;
+}
+
 export interface AgendaAvailabilityConfig {
   /** Dias da semana habilitados (0=Dom, 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sáb) */
   enabledWeekdays: number[];
@@ -102,6 +107,8 @@ export interface AgendaAvailabilityConfig {
   daysAhead: number;
   /** Datas bloqueadas (feriados, folgas, agenda fechada) no formato YYYY-MM-DD */
   blockedDates: string[];
+  /** Configurações personalizadas por data específica (YYYY-MM-DD) */
+  dateOverrides?: Record<string, DayOverride>;
 }
 
 export const DEFAULT_AGENDA_CONFIG: AgendaAvailabilityConfig = {
@@ -111,6 +118,7 @@ export const DEFAULT_AGENDA_CONFIG: AgendaAvailabilityConfig = {
   capacityPerPeriod: { manha: SLOT_CAPACITY, tarde: SLOT_CAPACITY, noite: SLOT_CAPACITY },
   daysAhead: BOOKING_DAYS_AHEAD,
   blockedDates: [],
+  dateOverrides: {},
 };
 
 export function mergeAgendaConfig(raw: any): AgendaAvailabilityConfig {
@@ -144,6 +152,26 @@ export function mergeAgendaConfig(raw: any): AgendaAvailabilityConfig {
       ).sort()
     : [];
 
+  const dateOverrides: Record<string, DayOverride> = {};
+  if (raw.dateOverrides && typeof raw.dateOverrides === 'object') {
+    for (const [k, v] of Object.entries(raw.dateOverrides as Record<string, any>)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || typeof v !== 'object') continue;
+      const ov: DayOverride = { closed: Boolean(v.closed) };
+      if (v.periods && typeof v.periods === 'object') {
+        ov.periods = {};
+        for (const pid of ['manha', 'tarde', 'noite'] as PeriodId[]) {
+          if (v.periods[pid] && typeof v.periods[pid] === 'object') {
+            ov.periods[pid] = {
+              enabled: Boolean(v.periods[pid].enabled),
+              capacity: cap(v.periods[pid].capacity),
+            };
+          }
+        }
+      }
+      dateOverrides[k] = ov;
+    }
+  }
+
   return {
     enabledWeekdays: enabledWeekdays as number[],
     enabledPeriods,
@@ -151,11 +179,33 @@ export function mergeAgendaConfig(raw: any): AgendaAvailabilityConfig {
     capacityPerPeriod,
     daysAhead,
     blockedDates: blockedDates as string[],
+    dateOverrides,
   };
 }
 
-/** Períodos atendidos em cada dia, respeitando a configuração da equipe. */
+/** Capacidade efetiva de um dia/período, considerando override da data. */
+export function capacityForDatePeriod(
+  date: string,
+  period: PeriodId,
+  cfg: AgendaAvailabilityConfig = DEFAULT_AGENDA_CONFIG
+): number {
+  const ov = cfg.dateOverrides?.[date];
+  if (ov?.periods?.[period]?.capacity) return ov.periods[period]!.capacity;
+  return cfg.capacityPerPeriod[period] || SLOT_CAPACITY;
+}
+
+/** Períodos atendidos em cada dia, respeitando override da data e configuração da equipe. */
 export function periodsForDate(date: string, cfg: AgendaAvailabilityConfig = DEFAULT_AGENDA_CONFIG): PeriodId[] {
+  const ov = cfg.dateOverrides?.[date];
+  if (ov) {
+    if (ov.closed) return [];
+    const list: PeriodId[] = [];
+    for (const pid of ['manha', 'tarde', 'noite'] as PeriodId[]) {
+      const pOv = ov.periods?.[pid];
+      if (pOv ? pOv.enabled : cfg.enabledPeriods[pid]) list.push(pid);
+    }
+    return list;
+  }
   if (cfg.blockedDates.includes(date)) return [];
   const wd = weekdayIndex(date);
   if (!cfg.enabledWeekdays.includes(wd)) return [];
@@ -191,7 +241,7 @@ export function buildSlots(
         date: cursor,
         periods: periods.map((id) => {
           const booked = bookedCounts[`${cursor}|${id}`] || 0;
-          const cap = cfg.capacityPerPeriod[id] || SLOT_CAPACITY;
+          const cap = capacityForDatePeriod(cursor, id, cfg);
           return { id, booked, available: booked < cap };
         }),
       });
