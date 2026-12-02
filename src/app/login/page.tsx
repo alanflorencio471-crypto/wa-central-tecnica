@@ -99,12 +99,12 @@ export default function LoginPage() {
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-700">Palavra-passe</label>
+              <label className="block text-xs font-semibold text-slate-700">Senha</label>
               <Link
                 href="/recuperar-senha"
                 className="text-xs font-semibold text-sky-600 hover:text-sky-700"
               >
-                Esqueci a palavra-passe
+                Esqueci minha senha
               </Link>
             </div>
             <div className="relative">

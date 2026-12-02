@@ -39,6 +39,7 @@ export async function middleware(request: NextRequest) {
   const isPublicAuthPage =
     pathname === '/login' || pathname === '/recuperar-senha';
   const isPublicClientPage =
+    pathname === '/redefinir-senha' ||
     pathname === '/proposta' ||
     pathname.startsWith('/proposta/') ||
     pathname === '/agendar' ||

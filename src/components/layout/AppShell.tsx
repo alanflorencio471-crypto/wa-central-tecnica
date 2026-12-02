@@ -24,6 +24,7 @@ import {
   Calendar,
   LayoutGrid,
   DollarSign,
+  KeyRound,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
@@ -170,13 +171,22 @@ export function AppShell({ children, userName, role }: AppShellProps) {
                   : 'Técnico de Campo'}
               </p>
             </div>
-            <button
-              onClick={handleLogout}
-              title="Sair"
-              className="p-2 rounded-lg text-slate-300 hover:bg-red-500/20 hover:text-red-300 transition"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <Link
+                href="/redefinir-senha"
+                title="Trocar Minha Senha"
+                className="p-2 rounded-lg text-slate-300 hover:bg-sky-500/20 hover:text-sky-300 transition"
+              >
+                <KeyRound className="w-4 h-4" />
+              </Link>
+              <button
+                onClick={handleLogout}
+                title="Sair"
+                className="p-2 rounded-lg text-slate-300 hover:bg-red-500/20 hover:text-red-300 transition"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -198,6 +208,14 @@ export function AppShell({ children, userName, role }: AppShellProps) {
               <Shield className="w-3.5 h-3.5" /> Admin
             </Link>
           )}
+          <Link
+            href="/redefinir-senha"
+            className="p-2 rounded-lg bg-white/10 text-slate-200"
+            aria-label="Trocar Senha"
+            title="Trocar Senha"
+          >
+            <KeyRound className="w-4 h-4" />
+          </Link>
           <button
             onClick={handleLogout}
             className="p-2 rounded-lg bg-white/10 text-slate-200"

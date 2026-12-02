@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic';
 import { AppShell } from '@/components/layout/AppShell';
 import { BatchManualUploader } from '@/components/admin/BatchManualUploader';
 import { PublishedManualsManager } from '@/components/admin/PublishedManualsManager';
+import { TeamMemberActions } from '@/components/admin/TeamMemberActions';
 import {
   Upload,
   Users,
@@ -157,6 +158,54 @@ export default async function AdminPage({
 
     revalidatePath('/admin');
     redirect('/admin?msg=Status+do+usuario+atualizado.');
+  }
+
+  async function resetUserPasswordAction(formData: FormData) {
+    'use server';
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx || authCtx.role !== 'admin') redirect('/login');
+
+    const targetId = String(formData.get('user_id') || '');
+    const newPassword = String(formData.get('new_password') || '').trim();
+
+    if (!targetId || newPassword.length < 6) {
+      redirect('/admin?err=Informe+uma+nova+senha+com+no+minimo+6+caracteres.');
+    }
+
+    const supaAdmin = createAdminSupabase();
+    const { error } = await supaAdmin.auth.admin.updateUserById(targetId, {
+      password: newPassword,
+    });
+    if (error) {
+      redirect(`/admin?err=${encodeURIComponent(error.message)}`);
+    }
+
+    revalidatePath('/admin');
+    redirect('/admin?msg=Senha+do+usuario+alterada+com+sucesso!');
+  }
+
+  async function deleteUserAction(formData: FormData) {
+    'use server';
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx || authCtx.role !== 'admin') redirect('/login');
+
+    const targetId = String(formData.get('user_id') || '');
+    if (!targetId || targetId === authCtx.user.id) {
+      redirect('/admin?err=Voce+nao+pode+excluir+seu+proprio+acesso.');
+    }
+
+    const supaAdmin = createAdminSupabase();
+    await supaAdmin.from('user_roles').delete().eq('user_id', targetId);
+    await supaAdmin.from('profiles').delete().eq('id', targetId);
+    const { error } = await supaAdmin.auth.admin.deleteUser(targetId);
+
+    if (error) {
+      redirect(`/admin?err=${encodeURIComponent(error.message)}`);
+    }
+
+    revalidatePath('/admin');
+    revalidatePath('/agenda');
+    redirect('/admin?msg=Usuario+excluido+permanentemente+com+sucesso!');
   }
 
   async function createErrorCodeAction(formData: FormData) {
@@ -638,20 +687,14 @@ export default async function AdminPage({
                       </p>
                     </div>
                     {p.id !== ctx.user.id && (
-                      <form action={toggleUserStatusAction}>
-                        <input type="hidden" name="user_id" value={p.id} />
-                        <input type="hidden" name="next_status" value={p.status === 'active' ? 'blocked' : 'active'} />
-                        <button
-                          type="submit"
-                          className={`px-2.5 py-1 rounded-lg font-semibold ${
-                            p.status === 'active'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-red-50 text-red-700 border border-red-200'
-                          }`}
-                        >
-                          {p.status === 'active' ? 'Ativo (Bloquear)' : 'Bloqueado (Ativar)'}
-                        </button>
-                      </form>
+                      <TeamMemberActions
+                        userId={p.id}
+                        userName={p.full_name || p.email}
+                        status={p.status || 'active'}
+                        toggleStatusAction={toggleUserStatusAction}
+                        resetPasswordAction={resetUserPasswordAction}
+                        deleteUserAction={deleteUserAction}
+                      />
                     )}
                   </li>
                 );
