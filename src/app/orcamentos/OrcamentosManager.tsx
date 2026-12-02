@@ -982,13 +982,13 @@ export default function OrcamentosManager({
 
                 {!isCollapsed && (
                   <>
-                  <div className="hidden lg:grid lg:grid-cols-12 gap-3 px-4 py-2 border-b border-slate-100 text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
-                    <div className="col-span-2">Pedido</div>
-                    <div className="col-span-3">Cliente</div>
-                    <div className="col-span-2">Equipamento</div>
-                    <div className="col-span-2 text-center">Status</div>
-                    <div className="col-span-1 text-right">Valor</div>
-                    <div className="col-span-2 text-right">Ações</div>
+                  <div className="hidden lg:grid lg:grid-cols-[118px_minmax(0,1.25fr)_minmax(0,1fr)_104px_96px_192px] gap-3 px-4 py-2 border-b border-slate-100 text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
+                    <div>Pedido</div>
+                    <div>Cliente</div>
+                    <div>Equipamento</div>
+                    <div className="text-center">Status</div>
+                    <div className="text-right">Valor</div>
+                    <div className="text-right">Ações</div>
                   </div>
                   <div className="divide-y divide-slate-100">
                     {group.rows.map((q) => {
@@ -1023,9 +1023,9 @@ export default function OrcamentosManager({
 
                       return (
                         <div key={q.id} className="px-4 py-3 hover:bg-slate-50/70 transition">
-                          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
+                          <div className="grid grid-cols-1 lg:grid-cols-[118px_minmax(0,1.25fr)_minmax(0,1fr)_104px_96px_192px] gap-2.5 lg:gap-3 items-center">
                             {/* Bloco 1: Número + Data + Origem */}
-                            <div className="lg:col-span-2 min-w-0">
+                            <div className="min-w-0">
                               <span className="font-bold text-slate-900 text-xs block whitespace-nowrap">
                                 {q.quote_number}
                               </span>
@@ -1038,7 +1038,7 @@ export default function OrcamentosManager({
                             </div>
 
                             {/* Bloco 2: Cliente + Cidade */}
-                            <div className="lg:col-span-3 min-w-0">
+                            <div className="min-w-0">
                               <span className="font-semibold text-slate-900 text-sm block truncate">
                                 {q.customer_name}
                               </span>
@@ -1049,8 +1049,8 @@ export default function OrcamentosManager({
                               </span>
                             </div>
 
-                            {/* Bloco 3: Equipamento + OS/Retorno (2 cols) */}
-                            <div className="lg:col-span-2 min-w-0">
+                            {/* Bloco 3: Equipamento + OS/Retorno */}
+                            <div className="min-w-0">
                               <span className="text-slate-800 font-medium text-xs block truncate">
                                 {q.equipment_brand || 'Marca a definir'}
                                 {q.equipment_btus ? ` • ${q.equipment_btus} BTUs` : ''}
@@ -1081,8 +1081,8 @@ export default function OrcamentosManager({
                               </div>
                             </div>
 
-                            {/* Bloco 4: Status Pill Único (2 cols) */}
-                            <div className="lg:col-span-2 flex lg:justify-center">
+                            {/* Bloco 4: Status Pill Único */}
+                            <div className="flex lg:justify-center">
                               <select
                                 value={q.status}
                                 onChange={(e) => handleUpdateStatus(q.id, e.target.value)}
@@ -1102,8 +1102,8 @@ export default function OrcamentosManager({
                               </select>
                             </div>
 
-                            {/* Bloco 5: Valor (1 col) */}
-                            <div className="lg:col-span-1 text-left lg:text-right">
+                            {/* Bloco 5: Valor */}
+                            <div className="text-left lg:text-right min-w-0">
                               {q.total > 0 ? (
                                 <>
                                   <span className="font-bold text-slate-900 text-xs block whitespace-nowrap">
@@ -1120,8 +1120,8 @@ export default function OrcamentosManager({
                               )}
                             </div>
 
-                            {/* Bloco 6: Ações em 1 linha única (2 cols) */}
-                            <div className="lg:col-span-2 flex items-center justify-end gap-1.5 whitespace-nowrap">
+                            {/* Bloco 6: Ações em 1 linha única */}
+                            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={() => handleOpenRefine(q)}
