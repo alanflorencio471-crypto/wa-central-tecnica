@@ -208,8 +208,8 @@ export function AppShell({ children, userName, role }: AppShellProps) {
         </div>
       </header>
 
-      <main className="flex-1 lg:pl-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden lg:pl-64 pb-20 lg:pb-8">
+        <div className="max-w-7xl w-full mx-auto p-4 sm:p-6">
           {['/assistente', '/scanner', '/equipamentos', '/manuais', '/erros', '/procedimentos', '/favoritos'].some((p) =>
             pathname.startsWith(p)
           ) && <ActiveEquipmentBanner />}

@@ -646,7 +646,7 @@ export default function OrcamentosManager({
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             {([
               { id: 'todos', label: 'Todos' },
               { id: 'Pendente', label: 'Pendente' },

@@ -204,35 +204,35 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
     <div className="space-y-4">
       {/* Barra de resumo, busca e filtros */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="relative flex-1 max-w-md">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-0 xl:max-w-sm">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filtrar por cliente, número (SITE/OS), cidade ou aparelho..."
+              placeholder="Buscar cliente, número (SITE/OS), cidade..."
               className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-              <span className="text-slate-500">Pedidos ativos: </span>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+              <span className="text-slate-500">Ativos: </span>
               <strong className="text-slate-900">{activeCount}</strong>
             </div>
-            <div className="bg-sky-50 border border-sky-200 rounded-xl px-3 py-2">
-              <span className="text-sky-700">Em aberto/escala: </span>
+            <div className="bg-sky-50 border border-sky-200 rounded-xl px-2.5 py-1.5">
+              <span className="text-sky-700">Aberto: </span>
               <strong className="text-sky-900">{brl(openValue)}</strong>
             </div>
-            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5">
               <span className="text-emerald-700">Concluídos: </span>
               <strong className="text-emerald-900">{brl(doneValue)}</strong>
             </div>
             <button
               type="button"
               onClick={() => setShowRefused((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-semibold transition ${
                 showRefused
                   ? 'bg-rose-50 border-rose-300 text-rose-800'
                   : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -400,77 +400,73 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
                   )}
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-slate-100 text-[11px] text-slate-400 uppercase tracking-wider">
-                        <th className="py-2.5 px-4 font-semibold">Pedido</th>
-                        <th className="py-2.5 px-4 font-semibold">Cliente / Cidade</th>
-                        <th className="py-2.5 px-4 font-semibold">Equipamento</th>
-                        <th className="py-2.5 px-4 font-semibold">Responsável</th>
-                        <th className="py-2.5 px-4 font-semibold">Data / Agenda</th>
-                        <th className="py-2.5 px-4 font-semibold text-right">Valor</th>
-                        <th className="py-2.5 px-4 font-semibold text-right">Ação</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {list.map((it) => {
-                        const sched = it.scheduledFor ? scheduleLabel(it.scheduledFor) : null;
-                        const created = it.createdAt ? new Date(it.createdAt).toLocaleDateString('pt-BR') : '—';
-                        return (
-                          <tr key={it.id} className="hover:bg-slate-50/80 transition">
-                            <td className="py-3 px-4 whitespace-nowrap font-bold text-slate-900">
-                              {it.orderNumber || it.quoteNumber}
-                            </td>
-                            <td className="py-3 px-4">
-                              <span className="font-semibold text-slate-800 block">{it.customerName}</span>
-                              <span className="text-[11px] text-slate-500">{it.city}</span>
-                            </td>
-                            <td className="py-3 px-4 text-slate-600 max-w-[220px] truncate">
-                              {it.equipment || '—'}
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              {it.technicianName ? (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 text-sky-800 font-semibold">
-                                  <UserCheck className="w-3 h-3" /> {it.technicianName}
-                                </span>
-                              ) : (
-                                <span className="text-slate-400">Não definido</span>
-                              )}
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              {sched ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 font-semibold capitalize">
-                                  <Calendar className="w-3 h-3" /> {sched}
-                                </span>
-                              ) : (
-                                <span className="text-slate-500">Criado em {created}</span>
-                              )}
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap text-right font-bold text-slate-900">
-                              {it.total > 0 ? brl(it.total) : '—'}
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap text-right">
-                              <Link
-                                href={col.actionHref(it)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0B2545] hover:bg-[#102F59] text-white font-semibold transition"
-                              >
-                                {col.actionLabel}
-                              </Link>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                <div className="hidden md:grid md:grid-cols-12 gap-3 px-4 py-2 border-b border-slate-100 text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
+                  <div className="col-span-2">Pedido / Data</div>
+                  <div className="col-span-3">Cliente / Cidade</div>
+                  <div className="col-span-4">Equipamento & Técnico</div>
+                  <div className="col-span-3 text-right">Valor & Ação</div>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {list.map((it) => {
+                    const sched = it.scheduledFor ? scheduleLabel(it.scheduledFor) : null;
+                    const created = it.createdAt ? new Date(it.createdAt).toLocaleDateString('pt-BR') : '—';
+                    return (
+                      <div
+                        key={it.id}
+                        className="px-4 py-3 grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3 items-center hover:bg-slate-50/80 transition text-xs"
+                      >
+                        <div className="md:col-span-2 min-w-0">
+                          <span className="font-bold text-slate-900 block whitespace-nowrap">
+                            {it.orderNumber || it.quoteNumber}
+                          </span>
+                          <span className="text-[11px] text-slate-400 block">
+                            {sched ? (
+                              <span className="text-indigo-700 font-semibold capitalize">{sched}</span>
+                            ) : (
+                              created
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="md:col-span-3 min-w-0">
+                          <span className="font-semibold text-slate-800 block truncate">{it.customerName}</span>
+                          <span className="text-[11px] text-slate-500 block truncate">{it.city}</span>
+                        </div>
+
+                        <div className="md:col-span-4 min-w-0 space-y-1">
+                          <span className="text-slate-700 block truncate">{it.equipment || 'Equipamento padrão'}</span>
+                          {it.technicianName ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 text-[11px] font-semibold">
+                              <UserCheck className="w-3 h-3" /> {it.technicianName}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Sem técnico</span>
+                          )}
+                        </div>
+
+                        <div className="md:col-span-3 flex items-center justify-between md:justify-end gap-3">
+                          <span className="font-bold text-slate-900 whitespace-nowrap">
+                            {it.total > 0 ? brl(it.total) : '—'}
+                          </span>
+                          <Link
+                            href={col.actionHref(it)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0B2545] hover:bg-[#102F59] text-white font-semibold whitespace-nowrap transition"
+                          >
+                            {col.actionLabel}
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             );
           })}
         </div>
       ) : (
-      /* Funil Visual (Kanban horizontal rolável em telas médias) */
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6 gap-4 items-start">
+      /* Funil Visual (Kanban responsivo) */
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
         {COLUMNS.map((col) => {
           const list = byStage[col.id];
           const colTotal = list.reduce((s, it) => s + it.total, 0);

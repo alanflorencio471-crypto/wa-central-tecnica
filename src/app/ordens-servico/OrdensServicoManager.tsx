@@ -266,7 +266,7 @@ export default function OrdensServicoManager({
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'todos', label: 'Todas as OS' },
               { id: 'pendente', label: 'Pendentes' },
@@ -437,7 +437,7 @@ export default function OrdensServicoManager({
                 </div>
 
                 {/* Ações Técnicas */}
-                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                <div className="flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
                     onClick={() => openExecutionModal(o)}
