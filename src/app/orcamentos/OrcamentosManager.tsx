@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Search,
@@ -442,6 +442,20 @@ export default function OrcamentosManager({
     setRefiningQuote(null);
     setSaveSuccessMessage(null);
   }
+
+  // Abre automaticamente o pedido quando vier via link direto (?refinar=SITE-xxx)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const targetNum = params.get('refinar');
+    if (!targetNum) return;
+    const match = initialQuotes.find(
+      (q) => q.quote_number.toLowerCase() === targetNum.trim().toLowerCase()
+    );
+    if (match) {
+      handleOpenRefine(match);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function applyInstallConfig(updater: (prev: InstallConfig) => InstallConfig) {
     setInstallCfg((prev) => {

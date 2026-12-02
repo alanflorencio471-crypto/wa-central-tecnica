@@ -63,7 +63,7 @@ const COLUMNS: {
     headerCls: 'border-t-4 border-t-amber-500',
     badgeCls: 'bg-amber-100 text-amber-800',
     actionLabel: 'Refinar',
-    actionHref: () => '/orcamentos',
+    actionHref: (it) => (it.quoteNumber ? `/orcamentos?refinar=${encodeURIComponent(it.quoteNumber)}` : '/orcamentos'),
   },
   {
     id: 'orcamento',
@@ -72,7 +72,7 @@ const COLUMNS: {
     headerCls: 'border-t-4 border-t-sky-500',
     badgeCls: 'bg-sky-100 text-sky-800',
     actionLabel: 'Abrir Orçamento',
-    actionHref: () => '/orcamentos',
+    actionHref: (it) => (it.quoteNumber ? `/orcamentos?refinar=${encodeURIComponent(it.quoteNumber)}` : '/orcamentos'),
   },
   {
     id: 'aprovado_sem_agenda',
@@ -81,7 +81,7 @@ const COLUMNS: {
     headerCls: 'border-t-4 border-t-indigo-500',
     badgeCls: 'bg-indigo-100 text-indigo-800',
     actionLabel: 'Agendar',
-    actionHref: () => '/agenda',
+    actionHref: (it) => (it.orderNumber ? `/agenda?os=${encodeURIComponent(it.orderNumber)}` : '/agenda'),
   },
   {
     id: 'agendado',
@@ -90,7 +90,7 @@ const COLUMNS: {
     headerCls: 'border-t-4 border-t-violet-500',
     badgeCls: 'bg-violet-100 text-violet-800',
     actionLabel: 'Ver Agenda',
-    actionHref: () => '/agenda',
+    actionHref: (it) => (it.orderNumber ? `/agenda?os=${encodeURIComponent(it.orderNumber)}` : '/agenda'),
   },
   {
     id: 'em_campo',
@@ -99,7 +99,7 @@ const COLUMNS: {
     headerCls: 'border-t-4 border-t-blue-700',
     badgeCls: 'bg-blue-100 text-blue-900',
     actionLabel: 'Ver OS',
-    actionHref: () => '/ordens-servico',
+    actionHref: (it) => (it.orderNumber ? `/ordens-servico?os=${encodeURIComponent(it.orderNumber)}` : '/ordens-servico'),
   },
   {
     id: 'concluido',

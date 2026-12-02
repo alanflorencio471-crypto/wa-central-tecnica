@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
@@ -121,6 +121,21 @@ export default function OrdensServicoManager({
     clearSelectedFile();
     setActiveModalWO(wo);
   }
+
+  // Abre automaticamente a OS específica quando vier via link direto (?os=OS-xxx)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const targetOs = params.get('os');
+    if (!targetOs) return;
+    const match = initialOrders.find(
+      (o) => o.order_number.toLowerCase() === targetOs.trim().toLowerCase()
+    );
+    if (match) {
+      setSearch(match.order_number);
+      openExecutionModal(match);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const filtered = orders.filter((o) => {
     const matchesStatus = statusFilter === 'todos' || o.status === statusFilter;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Calendar,
@@ -157,6 +157,28 @@ export default function AgendaManager({
     setPickPeriod(existing?.period || 'tarde');
     setPickAddress(o.customer_address || '');
   }
+
+  // Abre automaticamente a OS específica quando vier via link direto (?os=OS-xxx)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const targetOs = params.get('os');
+    if (!targetOs) return;
+    const match = initialOrders.find(
+      (o) => o.order_number.toLowerCase() === targetOs.trim().toLowerCase()
+    );
+    if (match) {
+      setSearch(match.order_number);
+      if (match.status === 'concluida') {
+        setTab('concluidas');
+      } else if (!match.scheduled_for) {
+        setTab('aguardando');
+        if (canManage) openScheduleModal(match);
+      } else {
+        setTab('agenda');
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleSaveSchedule() {
     if (!schedulingOrder) return;
