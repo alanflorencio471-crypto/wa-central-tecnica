@@ -237,6 +237,9 @@ export default async function LaudoPage({
                   Técnico Responsável: <strong className="text-slate-700">{order.technician_name}</strong>
                 </div>
               )}
+              <div className="pt-1 text-[10px] text-slate-500">
+                <strong className="text-slate-700">Conformidade & Segurança:</strong> Equipe certificada NR-01 • NR-06 • NR-10 • NR-11 • NR-18 • NR-33 • NR-35
+              </div>
             </div>
           </section>
 

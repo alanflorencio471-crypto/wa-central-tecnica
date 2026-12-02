@@ -276,6 +276,17 @@ export default async function PropostaPage({
                 <span>Limpeza do local após o serviço</span>
               </div>
             </div>
+            <div className="mt-3 pt-3 border-t border-slate-200/80 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-bold text-slate-700 mr-1">Equipe Certificada (NRs):</span>
+              {['NR-01', 'NR-06', 'NR-10', 'NR-11', 'NR-18', 'NR-33', 'NR-35'].map((nr) => (
+                <span
+                  key={nr}
+                  className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-bold"
+                >
+                  {nr}
+                </span>
+              ))}
+            </div>
           </div>
 
           {/* Observações Técnicas / Condições Específicas (se preenchidas) */}
