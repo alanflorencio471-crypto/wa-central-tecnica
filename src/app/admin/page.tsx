@@ -63,6 +63,11 @@ export default async function AdminPage({
       String(u.user_metadata?.phone || '').replace(/\D/g, ''),
     ])
   );
+  const metaRoleByUser = new Map<string, string>(
+    (authUsersRes?.data?.users || [])
+      .filter((u: any) => u.user_metadata?.role)
+      .map((u: any) => [u.id, String(u.user_metadata.role)])
+  );
   const profiles =
     adminProfiles && adminProfiles.length > 0
       ? adminProfiles
@@ -98,7 +103,7 @@ export default async function AdminPage({
       email,
       password,
       email_confirm: true,
-      user_metadata: { full_name: fullName, phone },
+      user_metadata: { full_name: fullName, phone, role },
     });
 
     if (authErr || !created.user) {
@@ -116,26 +121,25 @@ export default async function AdminPage({
       status: 'active',
       ai_daily_limit: 60,
     };
-    const { error: profErr } = await supaAdmin
-      .from('profiles')
-      .upsert({ tenant_id: authCtx.tenantId, ...profilePayload });
+    const { error: profErr } = await supaAdmin.from('profiles').upsert(profilePayload);
     if (profErr) {
-      await supaAdmin.from('profiles').upsert(profilePayload);
+      redirect(`/admin?err=${encodeURIComponent('Usuário Auth criado, mas falhou ao gravar perfil: ' + profErr.message)}`);
     }
 
+    // Enum app_role no banco aceita 'admin' | 'technician'; o perfil 'commercial' fica salvo em user_metadata.role
+    const dbRole: 'admin' | 'technician' = role === 'admin' ? 'admin' : 'technician';
     const { error: roleErr } = await supaAdmin.from('user_roles').upsert(
-      { user_id: created.user.id, tenant_id: authCtx.tenantId, role, granted_by: authCtx.user.id },
+      { user_id: created.user.id, role: dbRole, granted_by: authCtx.user.id },
       { onConflict: 'user_id' }
     );
     if (roleErr) {
-      await supaAdmin.from('user_roles').upsert(
-        { user_id: created.user.id, role, granted_by: authCtx.user.id },
-        { onConflict: 'user_id' }
-      );
+      redirect(`/admin?err=${encodeURIComponent('Perfil salvo, mas falhou ao gravar permissão: ' + roleErr.message)}`);
     }
 
     revalidatePath('/admin');
-    redirect('/admin?msg=Tecnico+cadastrado+e+liberado+com+sucesso!');
+    revalidatePath('/agenda');
+    const label = role === 'admin' ? 'Administrador' : role === 'commercial' ? 'Orçamentista' : 'Técnico';
+    redirect(`/admin?msg=${encodeURIComponent(`${label} ${fullName} cadastrado e liberado com sucesso!`)}`);
   }
 
   async function toggleUserStatusAction(formData: FormData) {
@@ -611,7 +615,8 @@ export default async function AdminPage({
             <ul className="divide-y divide-slate-100 text-xs">
               {(profiles || []).map((p: any) => {
                 const phone = phoneByUser.get(p.id);
-                const userRole = roleMap.get(p.id) || 'technician';
+                const metaRole = metaRoleByUser.get(p.id);
+                const userRole = metaRole === 'commercial' ? 'commercial' : (roleMap.get(p.id) || 'technician');
                 const roleLabel =
                   userRole === 'admin'
                     ? 'Administrador'

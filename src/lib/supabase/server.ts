@@ -77,7 +77,8 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
     .eq('user_id', user.id)
     .single();
 
-  const role = (roleRow?.role || profile.role || 'technician') as UserRole;
+  const metaRole = user.user_metadata?.role as UserRole | undefined;
+  const role = (metaRole === 'commercial' ? 'commercial' : (roleRow?.role || profile.role || 'technician')) as UserRole;
   const tenantId = (profile.tenant_id as string) || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
   const permissions = getRolePermissions(role);
 

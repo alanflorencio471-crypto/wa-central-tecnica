@@ -40,6 +40,11 @@ export default async function AgendaPage() {
       String(u.user_metadata?.phone || '').replace(/\D/g, ''),
     ])
   );
+  const metaRoleByUser = new Map<string, string>(
+    (authUsersRes?.data?.users || [])
+      .filter((u: any) => u.user_metadata?.role)
+      .map((u: any) => [u.id, String(u.user_metadata.role)])
+  );
 
   const roleByUser = new Map<string, string>(
     (userRoles || []).map((r: any) => [r.user_id, r.role])
@@ -53,13 +58,16 @@ export default async function AgendaPage() {
     'flavia@waarcondicionado.com.br',
   ]);
   const technicians = (profiles || [])
-    .map((p: any) => ({
-      id: p.id,
-      full_name: p.full_name,
-      email: p.email,
-      role: roleByUser.get(p.id) || 'technician',
-      phone: phoneByUser.get(p.id) || null,
-    }))
+    .map((p: any) => {
+      const metaRole = metaRoleByUser.get(p.id);
+      return {
+        id: p.id,
+        full_name: p.full_name,
+        email: p.email,
+        role: metaRole === 'commercial' ? 'commercial' : (roleByUser.get(p.id) || 'technician'),
+        phone: phoneByUser.get(p.id) || null,
+      };
+    })
     .filter(
       (p: any) =>
         p.email === 'william@waarcondicionado.com.br' ||
