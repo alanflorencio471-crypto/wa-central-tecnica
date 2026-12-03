@@ -101,20 +101,22 @@ function AssistenteContent() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const { activeEquipment } = useActiveEquipment();
+  const lastSyncedEquipmentRef = useState<{ code?: string }>({})[0];
 
   useEffect(() => {
-    if (activeEquipment) {
-      if (!modelHint && activeEquipment.model_code) {
+    if (activeEquipment && activeEquipment.model_code !== lastSyncedEquipmentRef.code) {
+      lastSyncedEquipmentRef.code = activeEquipment.model_code;
+      if (activeEquipment.model_code) {
         setModelHint(activeEquipment.model_code);
       }
-      if (!selectedMfg && manufacturers.length > 0 && activeEquipment.brand) {
+      if (manufacturers.length > 0 && activeEquipment.brand) {
         const found = manufacturers.find(
           (m) => m.name.toLowerCase() === activeEquipment.brand.toLowerCase()
         );
         if (found) setSelectedMfg(found.id);
       }
     }
-  }, [activeEquipment, manufacturers, modelHint, selectedMfg]);
+  }, [activeEquipment, manufacturers, lastSyncedEquipmentRef]);
 
   useEffect(() => {
     async function initChat() {
@@ -242,28 +244,27 @@ function AssistenteContent() {
                 setMessages([]);
                 setErrorMsg(null);
               }}
-              className="w-full sm:w-auto px-3 py-2 bg-[#091E3A] hover:bg-[#102F59] text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1 shrink-0"
+              className="w-full sm:w-auto px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-lg inline-flex items-center justify-center gap-1 shrink-0 transition"
             >
               <Plus className="w-3.5 h-3.5" /> Nova Consulta
             </button>
           </div>
         </div>
 
-        <div className="mx-4 sm:mx-6 mt-4 bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center gap-2 text-[11px] text-amber-900">
-          <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-          <span>
-            Desenergize o equipamento e aguarde a descarga dos capacitores antes de intervir em placas inverter.
-          </span>
-        </div>
-
-        <div className="flex-1 p-4 sm:p-6 space-y-4 overflow-y-auto">
+        <div className="flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[60vh]">
           {messages.length === 0 && (
-            <div className="text-center py-12 max-w-md mx-auto space-y-2">
-              <Bot className="w-10 h-10 text-sky-600 mx-auto" />
-              <h2 className="text-sm font-bold text-slate-800">Como posso apoiar o atendimento hoje?</h2>
+            <div className="text-center py-10 max-w-md mx-auto space-y-3">
+              <Bot className="w-8 h-8 text-slate-400 mx-auto" />
+              <h2 className="text-sm font-semibold text-slate-800">Como posso apoiar o atendimento hoje?</h2>
               <p className="text-xs text-slate-500">
-                Selecione o fabricante ou informe o código da etiqueta acima. Se faltar algum dado da máquina, a IA vai confirmar com você antes de responder.
+                Selecione o fabricante ou informe o código da etiqueta acima para consultar manuais e diagnósticos.
               </p>
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 flex items-center gap-2 text-[11px] text-amber-900 text-left">
+                <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  Desenergize o equipamento e aguarde a descarga dos capacitores antes de intervir em placas inverter.
+                </span>
+              </div>
             </div>
           )}
 
@@ -273,9 +274,9 @@ function AssistenteContent() {
               className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
             >
               <div
-                className={`max-w-full sm:max-w-2xl rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
+                className={`max-w-full sm:max-w-2xl rounded-xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
                   msg.role === 'user'
-                    ? 'bg-[#091E3A] text-white whitespace-pre-line'
+                    ? 'bg-slate-900 text-white whitespace-pre-line'
                     : 'bg-slate-50 border border-slate-200 text-slate-800'
                 }`}
               >
@@ -334,20 +335,26 @@ function AssistenteContent() {
           )}
         </div>
 
-        <form onSubmit={handleSend} className="p-3 sm:p-4 border-t border-slate-200 flex gap-2">
-          <input
-            type="text"
+        <form onSubmit={handleSend} className="p-3 sm:p-4 border-t border-slate-200 flex items-end gap-2">
+          <textarea
+            rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Digite sua dúvida técnica..."
-            className="flex-1 px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!sending && input.trim()) handleSend(e as any);
+              }
+            }}
+            placeholder="Digite sua dúvida técnica... (Enter envia, Shift+Enter quebra linha)"
+            className="flex-1 px-3.5 py-2 text-xs sm:text-sm border border-slate-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
           />
           <button
             type="submit"
             disabled={sending || !input.trim()}
-            className="px-4 sm:px-5 py-2.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl inline-flex items-center gap-1.5"
+            className="h-9 px-4 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-medium text-xs rounded-lg inline-flex items-center gap-1.5 transition shrink-0"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Enviar</span>
           </button>
         </form>

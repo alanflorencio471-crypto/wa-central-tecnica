@@ -15,6 +15,7 @@ export const dynamic = 'force-dynamic';
 export default async function ConfiguracoesPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
+  if (ctx.role !== 'admin') redirect('/dashboard');
 
   const settings = await getOrganizationSettings();
 

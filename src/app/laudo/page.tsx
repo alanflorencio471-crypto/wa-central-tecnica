@@ -346,28 +346,28 @@ export default async function LaudoPage({
           </section>
 
           {/* Resumo Financeiro & Valores */}
-          <section className="bg-slate-900 text-white rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <section className="bg-slate-900 text-white print:bg-white print:text-slate-900 print:border print:border-slate-300 print:break-inside-avoid rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <span className="text-xs text-slate-400 block uppercase tracking-wider font-bold">
+              <span className="text-xs text-slate-300 print:text-slate-600 block uppercase tracking-wider font-semibold">
                 Valor Total do Atendimento
               </span>
-              <div className="text-2xl sm:text-3xl font-black text-white mt-0.5">
+              <div className="text-2xl sm:text-3xl font-bold text-white print:text-slate-900 mt-0.5">
                 {formatBRL(totalFinal)}
               </div>
               {order.total_additionals > 0 && (
-                <span className="text-[11px] text-amber-300 block mt-1">
+                <span className="text-[11px] text-amber-300 print:text-slate-600 block mt-1">
                   Inclui {formatBRL(order.total_additionals)} de serviços adicionais/imprevistos aprovados no local
                 </span>
               )}
             </div>
-            <div className="text-left sm:text-right text-xs text-slate-300">
+            <div className="text-left sm:text-right text-xs text-slate-300 print:text-slate-600">
               <span>Formas de Pagamento:</span>
-              <div className="font-semibold text-white">PIX (com desconto) ou até 12x no Cartão</div>
+              <div className="font-semibold text-white print:text-slate-900">PIX (com desconto) ou até 12x no Cartão</div>
             </div>
           </section>
 
           {/* Termo de Garantia e Assinatura Digital do Cliente */}
-          <section className="border-2 border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4 bg-slate-50/50">
+          <section className="border border-slate-200 print:break-inside-avoid rounded-xl p-5 sm:p-6 space-y-4 bg-slate-50/50 print:bg-white">
             <div className="flex items-start gap-3">
               <Award className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
               <div>

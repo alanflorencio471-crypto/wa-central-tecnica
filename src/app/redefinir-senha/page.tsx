@@ -4,12 +4,15 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { Snowflake, Lock, AlertCircle, CheckCircle2, ArrowLeft, KeyRound } from 'lucide-react';
+import { AuthShell } from '@/components/ui/AuthShell';
+import { InlineAlert } from '@/components/ui/InlineAlert';
+import { Lock, ArrowLeft, Eye, EyeOff, Loader2, Check } from 'lucide-react';
 
 export default function RedefinirSenhaPage() {
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [hasSession, setHasSession] = useState(false);
@@ -85,122 +88,116 @@ export default function RedefinirSenhaPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#091E3A] flex flex-col justify-center items-center p-4 relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,#0284C725,transparent_60%)] pointer-events-none" />
-
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-10">
-        <div className="bg-gradient-to-r from-[#091E3A] to-[#102F59] px-7 py-7 text-center text-white">
-          <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center">
-            <KeyRound className="w-6 h-6 text-sky-400" />
-          </div>
-          <h1 className="text-lg font-bold tracking-tight">Alterar / Redefinir Senha</h1>
-          <p className="text-xs text-sky-200 mt-1">Defina sua nova senha de acesso à Central W.A.</p>
+    <AuthShell
+      title="Redefinir Senha"
+      subtitle="Defina sua nova senha de acesso à Central W.A."
+    >
+      {checking ? (
+        <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-500">
+          <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
+          <span>Validando sessão de segurança...</span>
         </div>
-
-        <div className="p-7 space-y-5">
-          {checking ? (
-            <p className="text-xs text-slate-500 text-center py-4">Validando sessão de segurança...</p>
-          ) : success ? (
-            <div className="space-y-4">
-              <div className="flex items-start gap-2.5 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold">Senha atualizada com sucesso!</p>
-                  <p className="mt-0.5">Redirecionando para o painel...</p>
-                </div>
-              </div>
-              <Link
-                href="/dashboard"
-                className="w-full py-2.5 px-4 bg-[#091E3A] hover:bg-[#102F59] text-white font-semibold text-sm rounded-xl transition flex items-center justify-center gap-2"
-              >
-                Ir para o Painel
-              </Link>
-            </div>
-          ) : !hasSession ? (
-            <div className="space-y-4 text-center">
-              <div className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-left">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <span>
-                  Link expirado ou sessão não identificada. Solicite um novo link de recuperação ou faça login novamente.
-                </span>
-              </div>
-              <Link
-                href="/recuperar-senha"
-                className="w-full py-2.5 px-4 bg-[#091E3A] hover:bg-[#102F59] text-white font-semibold text-sm rounded-xl transition inline-flex items-center justify-center gap-2"
-              >
-                Solicitar Novo Link
-              </Link>
-              <Link
-                href="/login"
-                className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" /> Voltar para o Login
-              </Link>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {errorMsg && (
-                <div className="flex items-start gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
-                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Nova Senha (mínimo 6 caracteres)
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Confirmar Nova Senha
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3 px-4 bg-[#091E3A] hover:bg-[#102F59] disabled:opacity-60 text-white font-semibold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2"
-              >
-                <Snowflake className="w-4 h-4 text-sky-400" />
-                {loading ? 'Salvando...' : 'Salvar Nova Senha'}
-              </button>
-
-              <Link
-                href="/dashboard"
-                className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" /> Cancelar e voltar
-              </Link>
-            </form>
+      ) : success ? (
+        <div className="space-y-4">
+          <InlineAlert variant="success" title="Senha atualizada com sucesso">
+            Redirecionando para o painel...
+          </InlineAlert>
+          <Link
+            href="/dashboard"
+            className="w-full h-10 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-lg transition flex items-center justify-center"
+          >
+            Ir para o Painel
+          </Link>
+        </div>
+      ) : !hasSession ? (
+        <div className="space-y-4">
+          <InlineAlert variant="warning">
+            Link expirado ou sessão não identificada. Solicite um novo link de recuperação ou faça login novamente.
+          </InlineAlert>
+          <Link
+            href="/recuperar-senha"
+            className="w-full h-10 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-lg transition flex items-center justify-center"
+          >
+            Solicitar Novo Link
+          </Link>
+          <Link
+            href="/login"
+            className="w-full py-2 text-xs font-medium text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Voltar para o Login
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {errorMsg && (
+            <InlineAlert variant="error" onDismiss={() => setErrorMsg(null)}>
+              {errorMsg}
+            </InlineAlert>
           )}
-        </div>
-      </div>
-    </div>
+
+          <div>
+            <label htmlFor="new-pass" className="block text-xs font-medium text-slate-700 mb-1.5">
+              Nova senha (mínimo 6 caracteres)
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                id="new-pass"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-10 pl-9 pr-10 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="confirm-pass" className="block text-xs font-medium text-slate-700 mb-1.5">
+              Confirmar nova senha
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                id="confirm-pass"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-10 pl-9 pr-3 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full h-10 px-4 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-medium text-sm rounded-lg transition flex items-center justify-center gap-2"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            <span>{loading ? 'Salvando...' : 'Salvar Nova Senha'}</span>
+          </button>
+
+          <Link
+            href="/dashboard"
+            className="w-full py-2 text-xs font-medium text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Voltar
+          </Link>
+        </form>
+      )}
+    </AuthShell>
   );
 }

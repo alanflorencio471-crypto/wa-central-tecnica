@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
-import { X, Eraser, CheckCircle2, ShieldCheck, PenTool, Loader2 } from 'lucide-react';
+import { Eraser, CheckCircle2, PenTool, Loader2 } from 'lucide-react';
+import { ModalShell } from '@/components/ui/ModalShell';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 
 interface SignaturePadModalProps {
   isOpen: boolean;
@@ -11,6 +13,14 @@ interface SignaturePadModalProps {
   customerName: string;
   onSuccess: (signatureUrl?: string) => void;
 }
+
+const DEFAULT_CHECKLIST = [
+  { id: 'teste_operacao', label: 'Equipamento testado e operando nas funções padrão', checked: true },
+  { id: 'estanqueidade', label: 'Estanqueidade e vácuo conforme boas práticas de refrigeração', checked: true },
+  { id: 'dreno', label: 'Dreno testado sem vazamentos e com fluxo livre', checked: true },
+  { id: 'acabamento', label: 'Tubulações isoladas e acabamento limpo no local', checked: true },
+  { id: 'orientacoes', label: 'Orientações de uso entregues ao cliente', checked: true },
+];
 
 export function SignaturePadModal({
   isOpen,
@@ -26,26 +36,20 @@ export function SignaturePadModal({
   const [signedBy, setSignedBy] = useState(customerName || '');
   const [technicianNotes, setTechnicianNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const defaultChecklist = [
-    { id: 'teste_operacao', label: 'Equipamento testado e operando nas funções padrão', checked: true },
-    { id: 'estanqueidade', label: 'Estanqueidade e vácuo conforme boas práticas de refrigeração', checked: true },
-    { id: 'dreno', label: 'Dreno testado sem vazamentos e com fluxo livre', checked: true },
-    { id: 'acabamento', label: 'Tubulações isoladas e acabamento limpo no local', checked: true },
-    { id: 'orientacoes', label: 'Orientações de uso entregues ao cliente', checked: true },
-  ];
-
-  const [checklist, setChecklist] = useState(defaultChecklist);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [checklist, setChecklist] = useState(DEFAULT_CHECKLIST);
 
   useEffect(() => {
     if (isOpen) {
       setSignedBy(customerName || '');
+      setTechnicianNotes('');
       setHasSignature(false);
-      setChecklist(defaultChecklist);
-      // Aguarda montar o modal para resetar o canvas
-      setTimeout(() => {
+      setErrorMsg(null);
+      setChecklist(DEFAULT_CHECKLIST.map((item) => ({ ...item })));
+      const timer = setTimeout(() => {
         initCanvas();
-      }, 100);
+      }, 120);
+      return () => clearTimeout(timer);
     }
   }, [isOpen, customerName]);
 
@@ -55,8 +59,8 @@ export function SignaturePadModal({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Ajusta resolução do canvas para o tamanho exibido
     const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
     canvas.width = rect.width * 2;
     canvas.height = rect.height * 2;
     ctx.scale(2, 2);
@@ -88,7 +92,6 @@ export function SignaturePadModal({
   }
 
   function startDrawing(e: React.MouseEvent | React.TouchEvent) {
-    e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -99,11 +102,11 @@ export function SignaturePadModal({
     ctx.moveTo(x, y);
     setIsDrawing(true);
     setHasSignature(true);
+    setErrorMsg(null);
   }
 
   function draw(e: React.MouseEvent | React.TouchEvent) {
     if (!isDrawing) return;
-    e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -137,13 +140,14 @@ export function SignaturePadModal({
   }
 
   async function handleFinalizar() {
+    setErrorMsg(null);
     if (!signedBy.trim()) {
-      alert('Por favor, informe o nome do responsável que está recebendo o serviço.');
+      setErrorMsg('Informe o nome do responsável que está recebendo o serviço.');
       return;
     }
 
     if (!hasSignature) {
-      alert('Por favor, colete a assinatura do cliente na tela para emitir o laudo com garantia.');
+      setErrorMsg('Colete a assinatura do cliente no quadro abaixo para concluir a OS.');
       return;
     }
 
@@ -173,103 +177,123 @@ export function SignaturePadModal({
         onSuccess(data.signatureUrl);
         onClose();
       } else {
-        const err = await res.json();
-        alert(`Erro ao finalizar: ${err.error || 'Falha ao salvar assinatura'}`);
+        const err = await res.json().catch(() => ({}));
+        setErrorMsg(err.error || 'Falha ao salvar assinatura.');
       }
-    } catch (err) {
-      console.error(err);
-      alert('Erro de conexão ao concluir a ordem de serviço.');
+    } catch {
+      setErrorMsg('Erro de conexão ao concluir a ordem de serviço.');
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  if (!isOpen) return null;
+  const checkedCount = checklist.filter((i) => i.checked).length;
+  const canSubmit = Boolean(signedBy.trim() && hasSignature && !isSubmitting);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 relative my-8 animate-in fade-in zoom-in-95 duration-200">
-        <button
-          onClick={onClose}
-          type="button"
-          disabled={isSubmitting}
-          className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 p-2 rounded-full hover:bg-slate-100 transition"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-emerald-600/30">
-            <ShieldCheck className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider block">
-              Conclusão & Aceite do Cliente
-            </span>
-            <h2 className="text-xl font-black text-slate-900">
-              {orderNumber} — Termo de Entrega
-            </h2>
-          </div>
-        </div>
-
-        <p className="text-xs text-slate-600 mb-5 leading-relaxed">
-          Para ativar a <strong>Garantia Técnica W.A. de 90 dias</strong> e gerar o Laudo Fotográfico oficial em PDF, colete a assinatura do cliente abaixo.
-        </p>
+    <ModalShell
+      open={isOpen}
+      onClose={() => {
+        if (!isSubmitting) onClose();
+      }}
+      title={`${orderNumber} — Termo de Entrega`}
+      subtitle="Ativa a garantia técnica de 90 dias e libera o laudo fotográfico em PDF."
+      maxWidth="lg"
+      zIndexClass="z-[60]"
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition disabled:opacity-50"
+          >
+            Voltar
+          </button>
+          <button
+            type="button"
+            onClick={handleFinalizar}
+            disabled={!canSubmit}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition disabled:opacity-40"
+          >
+            {isSubmitting ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            )}
+            {isSubmitting ? 'Concluindo...' : 'Concluir e Assinar'}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {errorMsg && (
+          <InlineAlert variant="error" onDismiss={() => setErrorMsg(null)}>
+            {errorMsg}
+          </InlineAlert>
+        )}
 
         {/* Checklist de Entrega */}
-        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-4 space-y-2.5">
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
-            Checklist de Conformidade Técnica
-          </span>
-          {checklist.map((item) => (
-            <label
-              key={item.id}
-              className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer select-none"
-            >
-              <input
-                type="checkbox"
-                checked={item.checked}
-                onChange={() => toggleChecklistItem(item.id)}
-                className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 border-slate-300"
-              />
-              <span className={item.checked ? 'text-slate-900 font-medium' : 'text-slate-500'}>
-                {item.label}
-              </span>
-            </label>
-          ))}
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-800">
+              Checklist de Conformidade Técnica
+            </span>
+            <span className="text-[11px] font-medium text-slate-500">
+              {checkedCount}/{checklist.length} verificados
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            {checklist.map((item) => (
+              <label
+                key={item.id}
+                className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer select-none"
+              >
+                <input
+                  type="checkbox"
+                  checked={item.checked}
+                  onChange={() => toggleChecklistItem(item.id)}
+                  className="mt-0.5 rounded text-sky-600 focus:ring-sky-500 w-4 h-4 border-slate-300"
+                />
+                <span className={item.checked ? 'text-slate-900' : 'text-slate-500'}>
+                  {item.label}
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
 
         {/* Nome do Responsável */}
-        <div className="mb-4">
-          <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-            Nome do Responsável pelo Recebimento *
+        <div>
+          <label htmlFor="sig-signed-by" className="block text-xs font-medium text-slate-700 mb-1">
+            Nome do responsável pelo recebimento <span className="text-rose-500">*</span>
           </label>
           <input
+            id="sig-signed-by"
             type="text"
             value={signedBy}
             onChange={(e) => setSignedBy(e.target.value)}
             placeholder="Ex: Alan Florêncio / Sra. Mariana"
-            className="w-full text-sm font-semibold px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full h-9 text-xs font-medium px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
           />
         </div>
 
         {/* Área de Assinatura Touch */}
-        <div className="mb-4">
+        <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="text-xs font-bold text-slate-700 uppercase flex items-center gap-1.5">
-              <PenTool className="w-3.5 h-3.5 text-emerald-600" />
-              Assinatura do Cliente na Tela *
+            <label className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
+              <PenTool className="w-3.5 h-3.5 text-slate-500" />
+              Assinatura do cliente <span className="text-rose-500">*</span>
             </label>
             <button
               type="button"
               onClick={clearCanvas}
-              className="text-[11px] font-bold text-slate-500 hover:text-rose-600 flex items-center gap-1 transition"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-800"
             >
               <Eraser className="w-3 h-3" /> Limpar
             </button>
           </div>
-
-          <div className="border-2 border-dashed border-slate-300 rounded-2xl bg-white overflow-hidden touch-none relative">
+          <div className="relative rounded-xl border border-dashed border-slate-300 bg-white overflow-hidden touch-none">
             <canvas
               ref={canvasRef}
               onMouseDown={startDrawing}
@@ -282,58 +306,28 @@ export function SignaturePadModal({
               className="w-full h-36 cursor-crosshair block"
             />
             {!hasSignature && (
-              <div className="absolute inset-0 pointer-events-none flex items-center justify-center text-slate-400 text-xs font-medium">
-                Assine aqui com o dedo ou caneta touch ✍️
-              </div>
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+                Assine aqui com o dedo ou mouse
+              </span>
             )}
           </div>
-          <span className="text-[10px] text-slate-400 mt-1 block">
-            A assinatura é criptografada e vinculada à data, hora e fotos do atendimento.
-          </span>
         </div>
 
-        {/* Observações finais */}
-        <div className="mb-5">
-          <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-            Observações Técnicas Finais (Opcional)
+        {/* Observações Finais */}
+        <div>
+          <label htmlFor="sig-notes" className="block text-xs font-medium text-slate-700 mb-1">
+            Observações técnicas finais (opcional)
           </label>
           <input
+            id="sig-notes"
             type="text"
             value={technicianNotes}
             onChange={(e) => setTechnicianNotes(e.target.value)}
-            placeholder="Ex: Disjuntor dedicado de 16A mantido. Controle com pilhas novas."
-            className="w-full text-xs px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            placeholder="Ex: Pressão estabilizada em 125 PSI, superaquecimento ok"
+            className="w-full h-9 text-xs px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
           />
         </div>
-
-        {/* Botão de Finalizar */}
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="flex-1 py-3 px-4 rounded-xl font-bold text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 transition"
-          >
-            Voltar
-          </button>
-          <button
-            type="button"
-            onClick={handleFinalizar}
-            disabled={isSubmitting}
-            className="flex-1 py-3 px-4 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 transition"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Concluindo...
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-4 h-4" /> Concluir e Assinar
-              </>
-            )}
-          </button>
-        </div>
       </div>
-    </div>
+    </ModalShell>
   );
 }

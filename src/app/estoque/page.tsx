@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { getAuthenticatedUserContext, createAdminSupabase } from '@/lib/supabase/server';
 import { AppShell } from '@/components/layout/AppShell';
-import { Package } from 'lucide-react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { InventoryService } from '@/modules/inventory/inventory-service';
 import EstoqueManager from './EstoqueManager';
 
@@ -16,19 +16,21 @@ export const dynamic = 'force-dynamic';
 export default async function EstoquePage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
+  if (ctx.role !== 'admin' && ctx.role !== 'technician') redirect('/dashboard');
 
   const { profile, role, tenantId } = ctx;
   const adminSupabase = createAdminSupabase();
 
   let items: any[] = [];
+  let isDemoMode = false;
   try {
     items = await InventoryService.listItems(adminSupabase, tenantId, { onlyActive: false });
   } catch (err) {
     console.error('Erro ao listar itens de estoque:', err);
   }
 
-  // Se a tabela ainda não foi criada no Supabase pelo SQL Editor, exibe dados padrão de demonstração da climatização
   if (!items || items.length === 0) {
+    isDemoMode = true;
     items = [
       { id: '1', tenantId, code: 'COBRE-14', name: 'Tubulação de Cobre 1/4" (Parede 0.79mm)', category: 'pipe', unit: 'm', costPrice: 14.50, salePrice: 28.00, stockCentral: 100, stockVehicle: 20, minStockAlert: 25, active: true, createdAt: '', updatedAt: '' },
       { id: '2', tenantId, code: 'COBRE-38', name: 'Tubulação de Cobre 3/8" (Parede 0.79mm)', category: 'pipe', unit: 'm', costPrice: 19.80, salePrice: 36.00, stockCentral: 80, stockVehicle: 15, minStockAlert: 20, active: true, createdAt: '', updatedAt: '' },
@@ -44,22 +46,17 @@ export default async function EstoquePage() {
 
   return (
     <AppShell userName={profile.full_name} role={role}>
-      <div className="space-y-6">
-        {/* Cabeçalho */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <Package className="w-7 h-7 text-sky-600" />
-              Gestão de Estoque & Materiais
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Controle de tubulações de cobre, gases refrigerantes, suportes e baixa automática por Ordem de Serviço.
-            </p>
-          </div>
-        </div>
+      <div className="space-y-5">
+        <PageHeader
+          title={role === 'technician' ? 'Minha Van / Estoque' : 'Estoque & Materiais'}
+          description={
+            role === 'technician'
+              ? 'Consulte materiais disponíveis na van e solicite transferências do galpão.'
+              : 'Controle de tubulações, gases, suportes, entradas de compra e abastecimento da van.'
+          }
+        />
 
-        {/* Gerenciador Interativo */}
-        <EstoqueManager initialItems={items} />
+        <EstoqueManager initialItems={items} userRole={role} isDemoMode={isDemoMode} />
       </div>
     </AppShell>
   );

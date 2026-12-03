@@ -82,13 +82,17 @@ export default function AgendarClient({ token }: { token: string }) {
 
   async function handleConfirm() {
     if (!date || !period) return;
+    if (!address.trim()) {
+      setSaveError('Informe o endereço completo do atendimento antes de confirmar.');
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
       const res = await fetch('/manual/api/public/agenda', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, date, period, address, source: 'cliente' }),
+        body: JSON.stringify({ token, date, period, address: address.trim(), source: 'cliente' }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Não foi possível agendar.');
@@ -96,8 +100,7 @@ export default function AgendarClient({ token }: { token: string }) {
       setEditing(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e: any) {
-      setSaveError(e.message);
-      load();
+      setSaveError(e.message || 'Não foi possível confirmar o agendamento.');
     } finally {
       setSaving(false);
     }

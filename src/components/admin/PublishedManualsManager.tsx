@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   FileText,
@@ -58,6 +58,9 @@ export function PublishedManualsManager({
 }) {
   const router = useRouter();
   const [docs, setDocs] = useState<PublishedDocItem[]>(initialDocuments);
+  useEffect(() => {
+    setDocs(initialDocuments);
+  }, [initialDocuments]);
   const [search, setSearch] = useState('');
   const [mfgFilter, setMfgFilter] = useState('');
 

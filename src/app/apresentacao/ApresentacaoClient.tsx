@@ -296,7 +296,7 @@ export function ApresentacaoClient() {
   return (
     <div className="max-w-5xl mx-auto space-y-4 pb-12">
       {/* Moldura de Vídeo Cinematográfica 16:9 */}
-      <div className="relative bg-slate-950 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden aspect-[16/9] flex flex-col justify-between">
+      <div className="relative bg-slate-950 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden min-h-[420px] sm:aspect-[16/9] flex flex-col justify-between">
         
         {/* Topbar do Vídeo */}
         <div className="relative z-20 flex items-center justify-between p-3 sm:p-5 bg-gradient-to-b from-slate-950/95 via-slate-950/70 to-transparent">

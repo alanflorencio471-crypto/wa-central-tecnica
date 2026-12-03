@@ -122,53 +122,60 @@ export default async function ManuaisPage({
 
   return (
     <AppShell userName={profile.full_name} role={role}>
-      <div className="space-y-6">
-        <div className="bg-[#091E3A] text-white rounded-2xl p-6 shadow-md">
-          <div className="flex items-center gap-2 text-sky-300 text-xs font-bold uppercase tracking-wider mb-1">
-            <BookOpen className="w-4 h-4" /> Biblioteca Documental
-          </div>
-          <h1 className="text-2xl font-bold">Manuais Técnicos & Diagramas</h1>
-          <p className="text-xs text-sky-100/80 mt-1">
+      <div className="space-y-4">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+            Manuais Técnicos & Diagramas
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
             Consulte manuais de serviço, instalação, diagramas elétricos e vistas explodidas.
           </p>
-
-          <form method="GET" className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="relative sm:col-span-2">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-              <input
-                type="text"
-                name="q"
-                defaultValue={searchParams.q || ''}
-                placeholder="Buscar por modelo, linha ou nome do manual..."
-                className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-medium"
-              />
-            </div>
-            <div className="flex gap-2">
-              <select
-                name="marca"
-                defaultValue={searchParams.marca || ''}
-                className="flex-1 px-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-medium"
-              >
-                <option value="">Todas as marcas</option>
-                {(manufacturers || []).map((m) => (
-                  <option key={m.id} value={m.slug}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                className="px-4 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs rounded-xl transition"
-              >
-                Filtrar
-              </button>
-            </div>
-          </form>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <form method="GET" className="bg-white rounded-xl border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="relative sm:col-span-2">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              name="q"
+              defaultValue={searchParams.q || ''}
+              placeholder="Buscar por modelo, linha ou nome do manual..."
+              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+            />
+          </div>
+          <div className="flex gap-2">
+            <select
+              name="marca"
+              defaultValue={searchParams.marca || ''}
+              className="flex-1 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-900 text-xs focus:outline-none focus:border-sky-500"
+            >
+              <option value="">Todas as marcas</option>
+              {(manufacturers || []).map((m) => (
+                <option key={m.id} value={m.slug}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              className="h-9 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs rounded-lg transition"
+            >
+              Filtrar
+            </button>
+            {(searchParams.q || searchParams.marca) && (
+              <Link
+                href="/manuais"
+                className="h-9 px-3 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition"
+              >
+                Limpar
+              </Link>
+            )}
+          </div>
+        </form>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           {/* LISTA DE DOCUMENTOS */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2 max-h-[320px] lg:max-h-[650px] overflow-y-auto">
+          <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2 max-h-[300px] lg:max-h-[650px] overflow-y-auto">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">
               Documentos Disponíveis ({documents?.length || 0})
             </h2>

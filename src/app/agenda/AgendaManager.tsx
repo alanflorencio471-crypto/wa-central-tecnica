@@ -265,17 +265,17 @@ export default function AgendaManager({
         <button
           type="button"
           onClick={() => setTab('aguardando')}
-          className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
+          className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-medium transition flex items-center justify-center gap-2 ${
             tab === 'aguardando'
-              ? 'bg-amber-500 text-white shadow-sm'
+              ? 'bg-slate-900 text-white'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <Clock className="w-4 h-4" />
-          <span>Aguardando Agendamento</span>
+          <Clock className="w-3.5 h-3.5" />
+          <span>Aguardando</span>
           <span
-            className={`px-2 py-0.5 rounded-full text-[11px] ${
-              tab === 'aguardando' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
+            className={`px-1.5 py-0.5 rounded-full text-[11px] ${
+              tab === 'aguardando' ? 'bg-white/20 text-white' : 'bg-amber-50 text-amber-800'
             }`}
           >
             {unscheduled.length}
@@ -285,17 +285,17 @@ export default function AgendaManager({
         <button
           type="button"
           onClick={() => setTab('agenda')}
-          className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
+          className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-medium transition flex items-center justify-center gap-2 ${
             tab === 'agenda'
-              ? 'bg-[#0B2545] text-white shadow-sm'
+              ? 'bg-slate-900 text-white'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <Calendar className="w-4 h-4" />
+          <Calendar className="w-3.5 h-3.5" />
           <span>Agenda Confirmada</span>
           <span
-            className={`px-2 py-0.5 rounded-full text-[11px] ${
-              tab === 'agenda' ? 'bg-white/20 text-white' : 'bg-sky-100 text-sky-800'
+            className={`px-1.5 py-0.5 rounded-full text-[11px] ${
+              tab === 'agenda' ? 'bg-white/20 text-white' : 'bg-sky-50 text-sky-800'
             }`}
           >
             {scheduledActive.length}
@@ -305,13 +305,13 @@ export default function AgendaManager({
         <button
           type="button"
           onClick={() => setTab('concluidas')}
-          className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
+          className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-medium transition flex items-center justify-center gap-2 ${
             tab === 'concluidas'
-              ? 'bg-emerald-600 text-white shadow-sm'
+              ? 'bg-slate-900 text-white'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <CheckCircle2 className="w-4 h-4" />
+          <CheckCircle2 className="w-3.5 h-3.5" />
           <span>Concluídas ({completed.length})</span>
         </button>
 
@@ -319,21 +319,21 @@ export default function AgendaManager({
           <button
             type="button"
             onClick={() => setTab('disponibilidade')}
-            className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 sm:ml-auto ${
+            className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-medium transition flex items-center justify-center gap-2 sm:ml-auto ${
               tab === 'disponibilidade'
-                ? 'bg-sky-600 text-white shadow-sm'
-                : 'text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-700 bg-slate-100 hover:bg-slate-200'
             }`}
           >
-            <SlidersHorizontal className="w-4 h-4" />
-            <span>Configurar Disponibilidade</span>
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Disponibilidade</span>
           </button>
         )}
       </div>
 
       {/* Barra de Filtros */}
       {tab !== 'disponibilidade' && (
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-wrap items-center gap-2.5 text-xs">
+      <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center gap-2 text-xs">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -341,7 +341,7 @@ export default function AgendaManager({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar cliente, OS, cidade ou aparelho..."
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:outline-none focus:border-sky-500"
+            className="w-full h-8 pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
           />
         </div>
 
@@ -349,7 +349,7 @@ export default function AgendaManager({
           value={cityFilter}
           onChange={(e) => setCityFilter(e.target.value)}
           aria-label="Filtrar por cidade"
-          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+          className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-sky-500"
         >
           <option value="all">Todas as cidades</option>
           {cities.map((c) => (
@@ -359,19 +359,21 @@ export default function AgendaManager({
           ))}
         </select>
 
-        <select
-          value={periodFilter}
-          onChange={(e) => setPeriodFilter(e.target.value as 'all' | PeriodId)}
-          aria-label="Filtrar por período"
-          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
-        >
-          <option value="all">Todos os períodos</option>
-          {PERIODS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label} ({p.hours})
-            </option>
-          ))}
-        </select>
+        {tab !== 'aguardando' && (
+          <select
+            value={periodFilter}
+            onChange={(e) => setPeriodFilter(e.target.value as 'all' | PeriodId)}
+            aria-label="Filtrar por período"
+            className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+          >
+            <option value="all">Todos os períodos</option>
+            {PERIODS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label} ({p.hours})
+              </option>
+            ))}
+          </select>
+        )}
 
         {canManage && (
           <select
@@ -621,7 +623,7 @@ export default function AgendaManager({
                                 `📍 Local: ${o.customer_city || 'Indaiatuba'}${o.customer_address ? ` — ${o.customer_address}` : ''}`,
                                 o.scheduled_for ? `📅 Agenda: ${formatDateLong(fromScheduledIso(o.scheduled_for)?.date || '')} (${period?.label || ''})` : '',
                                 o.equipment_brand ? `❄️ Equipamento: ${o.equipment_brand}${o.equipment_model ? ` • ${o.equipment_model}` : ''}` : '',
-                                `📲 Abrir OS e Fotos: https://wa-central-tecnica.vercel.app/manual/ordens-servico`,
+                                `📲 Abrir OS e Fotos: https://wa-central-tecnica.vercel.app/manual/ordens-servico?os=${encodeURIComponent(o.order_number)}`,
                               ]
                                 .filter(Boolean)
                                 .join('\n');
@@ -664,10 +666,10 @@ export default function AgendaManager({
                             )}
 
                             <Link
-                              href="/ordens-servico"
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B2545] hover:bg-[#102F59] text-white text-xs font-bold transition"
+                              href={`/ordens-servico?os=${encodeURIComponent(o.order_number)}`}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition"
                             >
-                              <Wrench className="w-3.5 h-3.5 text-sky-400" /> Abrir OS
+                              <Wrench className="w-3.5 h-3.5" /> Abrir OS
                             </Link>
                           </div>
                         </div>

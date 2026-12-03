@@ -152,13 +152,13 @@ export default async function PmocCertificadoPage({
                 <span className="capitalize">Periodicidade da Rotina: <strong>{contract.frequency}</strong></span>
               </div>
               <div className="text-emerald-700 text-[11px] font-semibold">
-                Próxima Visita Agendada: {contract.next_visit_date || 'Conforme escala'}
+                Próxima Visita Agendada: {formatDate(contract.next_visit_date)}
               </div>
             </div>
           </section>
 
           {/* Relação de Aparelhos Cobertos pelo PMOC */}
-          <section className="space-y-3">
+          <section className="space-y-3 print:break-inside-avoid">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2">
               <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
                 <AirVent className="w-4 h-4 text-emerald-600" />
@@ -169,7 +169,7 @@ export default async function PmocCertificadoPage({
               </span>
             </div>
 
-            <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+            <div className="border border-slate-200 rounded-xl overflow-x-auto bg-white">
               <table className="w-full text-left text-xs divide-y divide-slate-200">
                 <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px]">
                   <tr>

@@ -189,88 +189,57 @@ export function PmocManager({ initialContracts }: Props) {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Topo do Módulo PMOC */}
-      <div className="bg-gradient-to-r from-[#0B2545] to-emerald-950 rounded-3xl p-6 sm:p-7 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-400/30">
-            <ShieldCheck className="w-3.5 h-3.5" /> Conformidade Lei 13.589/2018 & Anvisa
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black">Contratos PMOC & Manutenção Recorrente</h1>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-            Gestão de clientes corporativos com visitas periódicas, laudos sanitários e geração automática de ordens de serviço preventivas.
+    <div className="space-y-5">
+      {/* Cabeçalho limpo padronizado */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+            Contratos PMOC
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Conformidade Lei 13.589/2018 & Anvisa — visitas periódicas, inventário TAG e certificados.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setIsModalOpen(true)}
-          className="py-3 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/30 flex items-center gap-2 transition shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition shrink-0"
         >
-          <PlusCircle className="w-4 h-4" /> Novo Contrato PMOC
+          <PlusCircle className="w-3.5 h-3.5" /> Novo Contrato PMOC
         </button>
       </div>
 
-      {/* Cards de Métricas (MRR & Volume) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-1">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <DollarSign className="w-3.5 h-3.5 text-emerald-600" /> Receita Recorrente (MRR)
-          </span>
-          <div className="text-xl sm:text-2xl font-black text-slate-900">
-            {formatBRL(totalMrr)}
-          </div>
-          <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full inline-block">
-            Previsibilidade Mensal
-          </span>
+      {/* Métricas enxutas e reais */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
+          <span className="text-[11px] font-medium text-slate-500 block">Receita Recorrente (MRR)</span>
+          <div className="text-xl font-semibold text-slate-900 mt-0.5">{formatBRL(totalMrr)}</div>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-1">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5 text-sky-600" /> Contratos Ativos
-          </span>
-          <div className="text-xl sm:text-2xl font-black text-slate-900">
-            {activeContracts.length} empresas
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
+          <span className="text-[11px] font-medium text-slate-500 block">Contratos Ativos</span>
+          <div className="text-xl font-semibold text-slate-900 mt-0.5">
+            {activeContracts.length}{' '}
+            <span className="text-xs font-normal text-slate-400">de {contracts.length}</span>
           </div>
-          <span className="text-[10px] text-sky-700 font-semibold bg-sky-50 px-2 py-0.5 rounded-full inline-block">
-            Total cadastrado: {contracts.length}
-          </span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-1">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <AirVent className="w-3.5 h-3.5 text-amber-600" /> Máquinas em PMOC
-          </span>
-          <div className="text-xl sm:text-2xl font-black text-slate-900">
-            {totalEquipments} aparelhos
-          </div>
-          <span className="text-[10px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-full inline-block">
-            Com TAG e Laudo Ativo
-          </span>
-        </div>
-
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-1">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-purple-600" /> Visitas Programadas
-          </span>
-          <div className="text-xl sm:text-2xl font-black text-slate-900">
-            {activeContracts.length} no mês
-          </div>
-          <span className="text-[10px] text-purple-700 font-semibold bg-purple-50 px-2 py-0.5 rounded-full inline-block">
-            Rotina Preventiva
-          </span>
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
+          <span className="text-[11px] font-medium text-slate-500 block">Máquinas em PMOC</span>
+          <div className="text-xl font-semibold text-slate-900 mt-0.5">{totalEquipments} aparelhos</div>
         </div>
       </div>
 
       {/* Barra de Busca e Filtros */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             placeholder="Buscar por cliente, CNPJ ou contrato..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+            className="w-full h-9 pl-9 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
           />
         </div>
 
@@ -279,9 +248,9 @@ export function PmocManager({ initialContracts }: Props) {
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition ${
                 statusFilter === st
-                  ? 'bg-emerald-600 text-white'
+                  ? 'bg-slate-900 text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -293,28 +262,29 @@ export function PmocManager({ initialContracts }: Props) {
 
       {/* Listagem de Contratos */}
       {filteredContracts.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border border-dashed border-slate-200 space-y-3">
-          <ShieldCheck className="w-12 h-12 text-slate-300 mx-auto" />
-          <h3 className="text-base font-bold text-slate-800">Nenhum contrato PMOC localizado</h3>
+        <div className="bg-white rounded-xl p-10 text-center border border-slate-200 space-y-2">
+          <ShieldCheck className="w-8 h-8 text-slate-300 mx-auto" />
+          <h3 className="text-sm font-semibold text-slate-800">Nenhum contrato PMOC localizado</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Cadastre contratos recorrentes para acompanhar os clientes corporativos e emitir os certificados de conformidade.
+            Cadastre contratos recorrentes para acompanhar clientes corporativos e emitir certificados.
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {filteredContracts.map((contract) => {
             const isExpanded = expandedContractId === contract.id;
-            const certUrl = `/manual/pmoc/certificado?token=${contract.share_token}`;
+            const certPath = `/pmoc/certificado?token=${contract.share_token}`;
+            const certFullUrl = `/manual${certPath}`;
             const whatsUrl = contract.customer_phone
               ? `https://wa.me/${contract.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(
-                  `Olá, equipe ${contract.customer_name}! Segue o link do Certificado e Livro de Registros do PMOC atualizado da sua empresa:\n\n${typeof window !== 'undefined' ? window.location.origin : ''}${certUrl}`
+                  `Olá, equipe ${contract.customer_name}! Segue o link do Certificado e Livro de Registros do PMOC atualizado da sua empresa:\n\n${typeof window !== 'undefined' ? window.location.origin : ''}${certFullUrl}`
                 )}`
               : null;
 
             return (
               <div
                 key={contract.id}
-                className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/90 space-y-4 hover:border-emerald-300 transition"
+                className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 space-y-3.5 hover:border-slate-300 transition"
               >
                 {/* Cabeçalho do Card */}
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -460,7 +430,7 @@ export function PmocManager({ initialContracts }: Props) {
 
                     {/* Botão Certificado PDF */}
                     <Link
-                      href={certUrl}
+                      href={certPath}
                       target="_blank"
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0B2545] hover:bg-[#102F59] text-white font-bold text-xs shadow-sm transition"
                     >

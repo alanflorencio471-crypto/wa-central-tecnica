@@ -24,9 +24,15 @@ import {
 } from 'lucide-react';
 import { ModelSearchAutocomplete, ModelSuggestion } from '@/components/equipment/ModelSearchAutocomplete';
 import { useActiveEquipment, ActiveEquipment } from '@/lib/active-equipment';
+import { createClient } from '@/lib/supabase/client';
+import { AppShell } from '@/components/layout/AppShell';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { UserRole } from '@/modules/iam/types';
 
 export default function ScannerPage() {
   const { activeEquipment, setActiveEquipment, clearActiveEquipment, isLoaded } = useActiveEquipment();
+  const [userName, setUserName] = useState('Técnico');
+  const [role, setRole] = useState<UserRole>('technician');
 
   const [preview, setPreview] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string>('image/jpeg');
@@ -34,6 +40,22 @@ export default function ScannerPage() {
   const [lookupLoading, setLookupLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isChangingMachine, setIsChangingMachine] = useState(false);
+
+  useEffect(() => {
+    async function loadUser() {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const [{ data: prof }, { data: r }] = await Promise.all([
+        supabase.from('profiles').select('full_name').eq('id', user.id).single(),
+        supabase.from('user_roles').select('role').eq('user_id', user.id).single(),
+      ]);
+      if (prof?.full_name) setUserName(prof.full_name);
+      const metaRole = user.user_metadata?.role;
+      setRole((metaRole === 'commercial' ? 'commercial' : r?.role || 'technician') as UserRole);
+    }
+    loadUser();
+  }, []);
 
   // Se não há equipamento ativo, garante que o formulário de foto/busca fique aberto
   useEffect(() => {
@@ -124,35 +146,25 @@ export default function ScannerPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col pb-12">
-      {/* Header */}
-      <header className="bg-[#091E3A] text-white px-4 py-3.5 flex items-center justify-between shadow-md sticky top-0 z-40">
-        <div className="flex items-center gap-3">
-          <Link href="/dashboard" className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition">
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div className="flex items-center gap-2">
-            <Camera className="w-5 h-5 text-sky-400" />
-            <div>
-              <h1 className="text-sm font-bold leading-tight">Identificação de Equipamento & Scanner</h1>
-              <p className="text-[11px] text-sky-300">Carregamento instantâneo por foto da etiqueta ou código</p>
-            </div>
-          </div>
-        </div>
+    <AppShell userName={userName} role={role}>
+      <div className="max-w-3xl space-y-5">
+        <PageHeader
+          title="Ler Etiqueta & Identificar Equipamento"
+          description="Identifique rapidamente o aparelho por foto da etiqueta/selo ENCE ou buscando o código."
+          actions={
+            activeEquipment ? (
+              <button
+                type="button"
+                onClick={handleClearCurrentMachine}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Encerrar contexto
+              </button>
+            ) : null
+          }
+        />
 
-        {activeEquipment && (
-          <button
-            type="button"
-            onClick={handleClearCurrentMachine}
-            className="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-sky-400" />
-            <span className="hidden sm:inline">Trocar Aparelho</span>
-          </button>
-        )}
-      </header>
-
-      <main className="max-w-2xl w-full mx-auto p-4 space-y-4">
+      <div className="space-y-4">
         {/* Banner de Máquina em Atendimento Ativo (Preservada) */}
         {activeEquipment && (
           <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
@@ -448,7 +460,8 @@ export default function ScannerPage() {
             </div>
           </div>
         )}
-      </main>
-    </div>
+      </div>
+      </div>
+    </AppShell>
   );
 }

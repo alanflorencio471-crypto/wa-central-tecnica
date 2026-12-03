@@ -510,7 +510,7 @@ export default async function AdminPage({
                     <AlertTriangle className="w-4 h-4 text-amber-600" /> Cadastrar Código de Erro
                   </h2>
                   <form action={createErrorCodeAction} className="space-y-3 text-xs">
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
                         <label className="font-medium text-slate-700 block mb-1">Marca *</label>
                         <select name="manufacturer_id" required className="w-full px-2.5 py-2 border border-slate-200 rounded-lg bg-white">
@@ -573,7 +573,7 @@ export default async function AdminPage({
                         </select>
                       </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
                         <label className="font-medium text-slate-700 block mb-1">Modelo *</label>
                         <input name="model_code" required placeholder="Ex: S4-Q12JA31A" className="w-full px-2.5 py-2 border border-slate-200 rounded-lg" />

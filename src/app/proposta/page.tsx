@@ -115,7 +115,7 @@ export default async function PropostaPage({
             <div className="flex items-center gap-3.5">
               <div
                 style={{ backgroundColor: org.primary_color || '#0B2545' }}
-                className="w-13 h-13 rounded-2xl text-white flex items-center justify-center shadow-md shadow-sky-950/20 shrink-0 p-3"
+                className="w-11 h-11 rounded-2xl text-white flex items-center justify-center shadow-md shadow-sky-950/20 shrink-0 p-3"
               >
                 {org.logo_url ? (
                   <img src={org.logo_url} alt={org.company_name} className="h-8 w-auto object-contain" />

@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronRight, Loader2, RotateCcw, Save } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, Loader2, RotateCcw, Save } from 'lucide-react';
 import { DEFAULT_PRICING, PricingTable } from '@/lib/pricing';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 
 interface FieldDef {
   key: keyof PricingTable;
@@ -10,9 +11,10 @@ interface FieldDef {
   unit?: string;
 }
 
-const GROUPS: { title: string; subtitle: string; fields: FieldDef[] }[] = [
+const GROUPS: { id: string; title: string; subtitle: string; fields: FieldDef[] }[] = [
   {
-    title: '1. Mão de Obra — Instalação Split',
+    id: 'labor',
+    title: 'Mão de Obra — Instalação Split',
     subtitle: 'Inclui furo padrão, dreno, acabamento e vácuo digital',
     fields: [
       { key: 'labor_9k_12k_no_infra', label: 'Instalação 9.000 / 12.000 BTUs (Sem Infra)' },
@@ -22,7 +24,8 @@ const GROUPS: { title: string; subtitle: string; fields: FieldDef[] }[] = [
     ],
   },
   {
-    title: '2. Materiais Frigorígenos & Base da Condensadora',
+    id: 'materials',
+    title: 'Materiais Frigorígenos & Base da Condensadora',
     subtitle: 'Cobre, isolamento blindado, cabo PP de interligação e suportes',
     fields: [
       { key: 'piping_9k_12k_per_meter', label: 'Tubulação + Isolamento + Cabo PP (1/4 e 3/8)', unit: 'por metro' },
@@ -33,7 +36,8 @@ const GROUPS: { title: string; subtitle: string; fields: FieldDef[] }[] = [
     ],
   },
   {
-    title: '3. Parte Elétrica Dedicada (Separada)',
+    id: 'electrical',
+    title: 'Parte Elétrica Dedicada (Separada)',
     subtitle: 'Cabos, eletroduto, disjuntor, tomada, terminais e mão de obra',
     fields: [
       { key: 'electrical_labor', label: 'Mão de Obra Elétrica Dedicada (Ligação no Quadro)' },
@@ -47,7 +51,8 @@ const GROUPS: { title: string; subtitle: string; fields: FieldDef[] }[] = [
     ],
   },
   {
-    title: '4. Outros Serviços & Extras',
+    id: 'extras',
+    title: 'Outros Serviços & Extras',
     subtitle: 'Higienização, manutenção, obra, bomba de dreno e adicionais',
     fields: [
       { key: 'cleaning_split', label: 'Higienização e Limpeza Bactericida' },
@@ -64,15 +69,22 @@ const GROUPS: { title: string; subtitle: string; fields: FieldDef[] }[] = [
 ];
 
 export default function PricingManager({ initialPricing }: { initialPricing: PricingTable }) {
+  const [savedSnapshot, setSavedSnapshot] = useState<PricingTable>(initialPricing);
   const [pricing, setPricing] = useState<PricingTable>(initialPricing);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [confirmReset, setConfirmReset] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const isDirty = useMemo(
+    () => JSON.stringify(pricing) !== JSON.stringify(savedSnapshot),
+    [pricing, savedSnapshot]
+  );
+
   function setField(key: keyof PricingTable, raw: string) {
-    const val = Math.max(0, Number(raw) || 0);
-    setPricing((prev) => ({ ...prev, [key]: val }));
+    const parsed = raw === '' ? 0 : Math.max(0, Number(raw) || 0);
+    setPricing((prev) => ({ ...prev, [key]: parsed }));
     setSavedMsg(null);
   }
 
@@ -89,105 +101,139 @@ export default function PricingManager({ initialPricing }: { initialPricing: Pri
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Erro ao salvar tabela.');
       setPricing(json.pricing);
-      setSavedMsg('Tabela de preços salva! Todos os novos orçamentos já usam estes valores.');
+      setSavedSnapshot(json.pricing);
+      setSavedMsg('Tabela de preços salva. Os novos orçamentos já utilizam estes valores.');
     } catch (e: any) {
-      setErrorMsg(e.message);
+      setErrorMsg(e.message || 'Não foi possível salvar a tabela de preços.');
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div className="space-y-5">
-      {savedMsg && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          {savedMsg}
+    <div className="max-w-4xl space-y-4">
+      {/* Barra de ações sticky */}
+      <div className="sticky top-14 lg:top-12 z-10 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs">
+          {isDirty ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              Alterações não salvas
+            </span>
+          ) : (
+            <span className="text-slate-500">Todos os valores estão sincronizados.</span>
+          )}
         </div>
-      )}
-      {errorMsg && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-xs font-semibold">
-          {errorMsg}
-        </div>
-      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        {GROUPS.map((g) => {
-          const isCollapsed = Boolean(collapsed[g.title]);
-          return (
-            <div key={g.title} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Restaurar padrão
+            </button>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 text-xs">
+              <span className="text-amber-900 font-medium">Substituir os 26 itens?</span>
               <button
                 type="button"
-                onClick={() => setCollapsed((prev) => ({ ...prev, [g.title]: !isCollapsed }))}
-                className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-slate-50/70 hover:bg-slate-100/70 border-b border-slate-100 transition"
+                onClick={() => {
+                  setPricing({ ...DEFAULT_PRICING });
+                  setConfirmReset(false);
+                  setSavedMsg(null);
+                }}
+                className="px-2 py-1 rounded bg-slate-900 text-white font-medium"
               >
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">{g.title}</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">{g.subtitle}</p>
-                </div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 shrink-0">
-                  {isCollapsed ? (
-                    <>
-                      <span>Maximizar</span>
-                      <ChevronRight className="w-4 h-4" />
-                    </>
-                  ) : (
-                    <>
-                      <span>Minimizar</span>
-                      <ChevronDown className="w-4 h-4" />
-                    </>
-                  )}
-                </span>
+                Sim
               </button>
-              {!isCollapsed && (
-                <div className="p-5 space-y-3">
-                  {g.fields.map((f) => (
-                    <div key={f.key} className="flex items-center justify-between gap-3">
-                      <label className="text-xs font-medium text-slate-700">
-                        {f.label}
-                        {f.unit && <span className="text-[11px] text-slate-400 ml-1">({f.unit})</span>}
-                      </label>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <span className="text-xs text-slate-400 font-semibold">R$</span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="5"
-                          value={pricing[f.key]}
-                          onChange={(e) => setField(f.key, e.target.value)}
-                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold text-slate-900 text-right focus:outline-none focus:border-sky-500"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="px-2 py-1 rounded text-slate-600 hover:bg-white"
+              >
+                Cancelar
+              </button>
             </div>
-          );
-        })}
+          )}
+
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white transition disabled:opacity-50"
+          >
+            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            {saving ? 'Salvando...' : 'Salvar Tabela'}
+          </button>
+        </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-        <button
-          type="button"
-          onClick={() => {
-            setPricing({ ...DEFAULT_PRICING });
-            setSavedMsg(null);
-          }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-        >
-          <RotateCcw className="w-3.5 h-3.5" /> Restaurar Padrão de Mercado
-        </button>
+      {savedMsg && (
+        <InlineAlert variant="success" onDismiss={() => setSavedMsg(null)}>
+          {savedMsg}
+        </InlineAlert>
+      )}
+      {errorMsg && (
+        <InlineAlert variant="error" onDismiss={() => setErrorMsg(null)}>
+          {errorMsg}
+        </InlineAlert>
+      )}
 
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shadow-sm transition disabled:opacity-50"
-        >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          Salvar Tabela de Preços
-        </button>
+      {/* Grupos em coluna única organizada */}
+      <div className="space-y-3">
+        {GROUPS.map((g) => {
+          const isCollapsed = Boolean(collapsed[g.id]);
+          return (
+            <section key={g.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setCollapsed((prev) => ({ ...prev, [g.id]: !isCollapsed }))}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/80 transition"
+              >
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-slate-900">{g.title}</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">{g.subtitle}</p>
+                </div>
+                <span className="text-slate-400 shrink-0">
+                  {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </span>
+              </button>
+
+              {!isCollapsed && (
+                <div className="border-t border-slate-100 divide-y divide-slate-100">
+                  {g.fields.map((f) => {
+                    const inputId = `price-${f.key}`;
+                    return (
+                      <div
+                        key={f.key}
+                        className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/50 transition"
+                      >
+                        <label htmlFor={inputId} className="text-xs font-medium text-slate-700 cursor-pointer">
+                          {f.label}
+                          {f.unit && <span className="text-[11px] text-slate-400 ml-1">({f.unit})</span>}
+                        </label>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-xs text-slate-400 font-medium">R$</span>
+                          <input
+                            id={inputId}
+                            type="number"
+                            min="0"
+                            step="5"
+                            value={pricing[f.key]}
+                            onChange={(e) => setField(f.key, e.target.value)}
+                            className="w-24 h-8 px-2.5 rounded-lg border border-slate-200 text-sm font-semibold text-slate-900 text-right focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })}
       </div>
     </div>
   );

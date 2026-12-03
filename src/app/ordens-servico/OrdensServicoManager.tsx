@@ -388,7 +388,13 @@ export default function OrdensServicoManager({
                       ) : (
                         <Clock className="w-3 h-3" />
                       )}
-                      {o.status.replace('_', ' ')}
+                      {o.status === 'concluida'
+                        ? 'Concluída'
+                        : o.status === 'em_andamento'
+                        ? 'Em Andamento'
+                        : o.status === 'em_deslocamento'
+                        ? 'A Caminho'
+                        : 'Pendente'}
                     </span>
                     {o.scheduled_for ? (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 capitalize">
@@ -456,9 +462,9 @@ export default function OrdensServicoManager({
                   <button
                     type="button"
                     onClick={() => openExecutionModal(o)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B2545] hover:bg-[#102F59] text-white font-bold text-xs transition shadow-sm"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition"
                   >
-                    <Wrench className="w-3.5 h-3.5 text-sky-400" />
+                    <Wrench className="w-3.5 h-3.5" />
                     <span>Executar / Fotos</span>
                   </button>
 
@@ -467,7 +473,7 @@ export default function OrdensServicoManager({
                       href={whatsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition border border-emerald-200 text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition border border-emerald-200 text-xs font-medium"
                       title="Chamar cliente no WhatsApp"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
@@ -478,33 +484,31 @@ export default function OrdensServicoManager({
                   <Link
                     href={`/laudo?token=${o.share_token}`}
                     target="_blank"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-slate-700 hover:text-emerald-700 hover:bg-emerald-50 transition border border-slate-200 text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition border border-slate-200 text-xs font-medium"
                     title="Ver Laudo Técnico Fotográfico & PDF"
                   >
-                    <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                    <FileText className="w-3.5 h-3.5 text-slate-500" />
                     <span>Laudo</span>
                   </Link>
 
-                  {!hidePrices && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleCarregarNoApp(o)}
-                        className="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs transition border border-sky-200"
-                        title="Carregar modelo no Assistente Técnico"
-                      >
-                        <Bot className="w-4 h-4" />
-                      </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCarregarNoApp(o)}
+                    className="p-2 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs transition border border-sky-200"
+                    title="Carregar modelo no Assistente Técnico"
+                  >
+                    <Bot className="w-4 h-4" />
+                  </button>
 
-                      <Link
-                        href={clientTrackingUrl}
-                        target="_blank"
-                        className="p-2 rounded-xl text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition border border-slate-200"
-                        title="Ver Portal do Cliente ao Vivo"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                      </Link>
-                    </>
+                  {!hidePrices && (
+                    <Link
+                      href={clientTrackingUrl}
+                      target="_blank"
+                      className="p-2 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition border border-slate-200"
+                      title="Ver Portal do Cliente ao Vivo"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </Link>
                   )}
                 </div>
               </div>
@@ -661,21 +665,14 @@ export default function OrdensServicoManager({
                 );
               })()}
 
-              {/* Ações Rápidas de Laudo e Assinatura */}
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSignatureModalWO(activeModalWO)}
-                  className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs border border-emerald-200 flex items-center justify-center gap-1.5 transition"
-                >
-                  <PenTool className="w-3.5 h-3.5" /> Assinatura do Cliente
-                </button>
+              {/* Ação de Laudo PDF */}
+              <div className="flex items-center justify-end pt-1">
                 <Link
                   href={`/laudo?token=${activeModalWO.share_token}`}
                   target="_blank"
-                  className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200 flex items-center justify-center gap-1.5 transition"
+                  className="py-1.5 px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs border border-slate-200 inline-flex items-center gap-1.5 transition"
                 >
-                  <FileText className="w-3.5 h-3.5" /> Ver Laudo / PDF
+                  <FileText className="w-3.5 h-3.5 text-slate-500" /> Ver Laudo / PDF
                 </Link>
               </div>
             </div>
@@ -850,7 +847,7 @@ export default function OrdensServicoManager({
                     <button
                       type="button"
                       onClick={() => cameraInputRef.current?.click()}
-                      className="py-3 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-850 font-bold text-xs border border-sky-200 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 shadow-sm"
+                      className="py-3 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs border border-sky-200 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 shadow-sm"
                     >
                       <Camera className="w-5 h-5 text-sky-600" />
                       <span>📸 Tirar Foto (Câmera)</span>
@@ -858,7 +855,7 @@ export default function OrdensServicoManager({
                     <button
                       type="button"
                       onClick={() => galleryInputRef.current?.click()}
-                      className="py-3 px-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-850 font-bold text-xs border border-emerald-200 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 shadow-sm"
+                      className="py-3 px-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs border border-emerald-200 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 shadow-sm"
                     >
                       <ImageIcon className="w-5 h-5 text-emerald-600" />
                       <span>🖼️ Escolher da Galeria</span>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Search, Loader2, AirVent, BookOpen, X, Check } from 'lucide-react';
+import { Search, Loader2, AirVent, BookOpen, X } from 'lucide-react';
 
 export interface ModelSuggestion {
   model_code: string;
@@ -17,6 +17,8 @@ export interface ModelSuggestion {
 
 interface ModelSearchAutocompleteProps {
   onSelect: (model: ModelSuggestion) => void;
+  value?: string;
+  onChange?: (val: string) => void;
   placeholder?: string;
   className?: string;
   autoFocus?: boolean;
@@ -24,17 +26,25 @@ interface ModelSearchAutocompleteProps {
 
 export function ModelSearchAutocomplete({
   onSelect,
+  value,
+  onChange,
   placeholder = 'Digite o modelo (ex: S4-Q09, AR12, VIX, GWC...)',
   className = '',
   autoFocus = false,
 }: ModelSearchAutocompleteProps) {
-  const [query, setQuery] = useState('');
+  const [internalQuery, setInternalQuery] = useState(value ?? '');
+  const query = value !== undefined ? value : internalQuery;
+  const setQuery = (val: string) => {
+    setInternalQuery(val);
+    onChange?.(val);
+  };
   const [suggestions, setSuggestions] = useState<ModelSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const debounceTimer = useRef<NodeJS.Timeout | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -51,6 +61,7 @@ export function ModelSearchAutocomplete({
     setSelectedIndex(-1);
 
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    if (abortRef.current) abortRef.current.abort();
 
     if (val.trim().length < 2) {
       setSuggestions([]);
@@ -60,13 +71,17 @@ export function ModelSearchAutocomplete({
 
     setLoading(true);
     debounceTimer.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortRef.current = controller;
       try {
-        const res = await fetch(`/manual/api/equipment/suggest?q=${encodeURIComponent(val.trim())}`);
+        const res = await fetch(`/manual/api/equipment/suggest?q=${encodeURIComponent(val.trim())}`, {
+          signal: controller.signal,
+        });
         const data = await res.json();
         setSuggestions(data?.suggestions || []);
         setIsOpen(true);
-      } catch {
-        setSuggestions([]);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') setSuggestions([]);
       } finally {
         setLoading(false);
       }
@@ -168,7 +183,7 @@ export function ModelSearchAutocomplete({
                       <div className="text-xs font-bold font-mono tracking-tight flex items-center gap-1.5">
                         <span className="truncate">{s.model_code}</span>
                         {s.brand && (
-                          <span className="text-[10px] font-sans font-bold px-1.5 py-0.2 bg-slate-200 text-slate-700 rounded-md shrink-0">
+                          <span className="text-[10px] font-sans font-bold px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded-md shrink-0">
                             {s.brand}
                           </span>
                         )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Users, BookOpen, Wrench } from 'lucide-react';
 
 interface AdminTabsWrapperProps {
@@ -20,13 +20,28 @@ export function AdminTabsWrapper({
 }: AdminTabsWrapperProps) {
   const [tab, setTab] = useState<'team' | 'manuals' | 'catalog'>('team');
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get('tab');
+    if (t === 'team' || t === 'manuals' || t === 'catalog') {
+      setTab(t);
+    }
+  }, []);
+
+  function selectTab(next: 'team' | 'manuals' | 'catalog') {
+    setTab(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', next);
+    window.history.replaceState({}, '', url.toString());
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3">
         <button
           type="button"
-          onClick={() => setTab('team')}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
+          onClick={() => selectTab('team')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition ${
             tab === 'team'
               ? 'bg-slate-900 text-white'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
@@ -38,8 +53,8 @@ export function AdminTabsWrapper({
 
         <button
           type="button"
-          onClick={() => setTab('manuals')}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
+          onClick={() => selectTab('manuals')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition ${
             tab === 'manuals'
               ? 'bg-slate-900 text-white'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
@@ -51,8 +66,8 @@ export function AdminTabsWrapper({
 
         <button
           type="button"
-          onClick={() => setTab('catalog')}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
+          onClick={() => selectTab('catalog')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition ${
             tab === 'catalog'
               ? 'bg-slate-900 text-white'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'

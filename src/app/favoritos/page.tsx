@@ -4,13 +4,19 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { AppShell } from '@/components/layout/AppShell';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { InlineAlert } from '@/components/ui/InlineAlert';
+import { UserRole } from '@/modules/iam/types';
 import { Star, Trash2, ArrowUpRight, Loader2, BookOpen } from 'lucide-react';
 
 export default function FavoritosPage() {
   const [userName, setUserName] = useState('Técnico');
-  const [role, setRole] = useState<'admin' | 'technician'>('technician');
+  const [role, setRole] = useState<UserRole>('technician');
   const [favorites, setFavorites] = useState<any[]>([]);
+  const [typeFilter, setTypeFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadFavorites() {
@@ -35,7 +41,8 @@ export default function FavoritosPage() {
       ]);
 
       if (prof?.full_name) setUserName(prof.full_name);
-      if (r?.role === 'admin' || r?.role === 'technician') setRole(r.role);
+      const metaRole = user.user_metadata?.role;
+      setRole((metaRole === 'commercial' ? 'commercial' : r?.role || 'technician') as UserRole);
       setFavorites(favs || []);
       setLoading(false);
     }
@@ -43,23 +50,29 @@ export default function FavoritosPage() {
   }, []);
 
   async function removeFavorite(id: string) {
+    setErrorMsg(null);
     const supabase = createClient();
-    await supabase.from('favorites').delete().eq('id', id);
+    const { error } = await supabase.from('favorites').delete().eq('id', id);
+    if (error) {
+      setErrorMsg('Não foi possível remover o favorito agora.');
+      return;
+    }
     setFavorites((prev) => prev.filter((item) => item.id !== id));
   }
 
   function resolveLink(item: any): string {
+    const labelParam = item.label ? `?q=${encodeURIComponent(item.label)}` : '';
     switch (item.item_type) {
       case 'document':
         return `/manuais?doc=${item.item_id}`;
       case 'equipment':
-        return `/equipamentos`;
+        return `/equipamentos${labelParam}`;
       case 'error_code':
-        return `/erros`;
+        return `/erros${labelParam}`;
       case 'procedure':
-        return `/procedimentos`;
+        return `/procedimentos${labelParam}`;
       case 'chat_message':
-        return `/assistente`;
+        return `/assistente${labelParam}`;
       default:
         return '/dashboard';
     }
@@ -67,7 +80,7 @@ export default function FavoritosPage() {
 
   function formatTypeLabel(type: string): string {
     const map: Record<string, string> = {
-      document: 'Manual / Documento',
+      document: 'Manual',
       equipment: 'Equipamento',
       error_code: 'Código de Erro',
       procedure: 'Procedimento',
@@ -76,52 +89,82 @@ export default function FavoritosPage() {
     return map[type] || 'Item Salvo';
   }
 
+  const visibleFavorites =
+    typeFilter === 'all' ? favorites : favorites.filter((f) => f.item_type === typeFilter);
+
   return (
     <AppShell userName={userName} role={role}>
-      <div className="space-y-5">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Meus Favoritos de Campo</h1>
-          <p className="text-xs text-slate-500">
-            Acesso rápido aos manuais, códigos de erro e respostas técnicas que você salvou.
-          </p>
-        </div>
+      <div className="space-y-4">
+        <PageHeader
+          title="Favoritos de Campo"
+          description="Acesso rápido aos manuais, códigos de erro e consultas técnicas salvas."
+        />
+
+        {errorMsg && (
+          <InlineAlert variant="error" onDismiss={() => setErrorMsg(null)}>
+            {errorMsg}
+          </InlineAlert>
+        )}
+
+        {!loading && favorites.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {['all', 'document', 'error_code', 'equipment', 'procedure', 'chat_message'].map((t) => {
+              const count = t === 'all' ? favorites.length : favorites.filter((f) => f.item_type === t).length;
+              if (t !== 'all' && count === 0) return null;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTypeFilter(t)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                    typeFilter === t
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {t === 'all' ? `Todos (${count})` : `${formatTypeLabel(t)} (${count})`}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {loading ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+          <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-sky-600" /> Carregando favoritos...
           </div>
-        ) : favorites.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
-            <Star className="w-10 h-10 text-amber-400 mx-auto" />
-            <p className="text-sm font-bold text-slate-700">Você ainda não salvou nenhum favorito</p>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Clique em &ldquo;Favoritar&rdquo; dentro da Central de Manuais ou nas respostas da IA Técnica para fixar aqui.
-            </p>
-            <Link
-              href="/manuais"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#091E3A] text-white text-xs font-bold"
-            >
-              <BookOpen className="w-4 h-4 text-sky-400" /> Explorar Manuais
-            </Link>
-          </div>
+        ) : visibleFavorites.length === 0 ? (
+          <EmptyState
+            icon={<Star className="w-5 h-5" />}
+            title="Nenhum favorito salvo ainda"
+            description="Explore a biblioteca de manuais, códigos de erro e procedimentos para consultar rapidamente em campo."
+            action={
+              <Link
+                href="/manuais"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition"
+              >
+                <BookOpen className="w-3.5 h-3.5" /> Explorar Manuais
+              </Link>
+            }
+          />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {favorites.map((fav) => (
+          <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+            {visibleFavorites.map((fav) => (
               <div
                 key={fav.id}
-                className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-3"
+                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition"
               >
-                <div className="min-w-0 space-y-1">
-                  <span className="inline-block px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">
+                <div className="min-w-0 space-y-0.5">
+                  <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium">
                     {formatTypeLabel(fav.item_type)}
                   </span>
-                  <p className="text-xs font-bold text-slate-900 truncate">{fav.label}</p>
+                  <p className="text-xs font-semibold text-slate-900 truncate">{fav.label}</p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
                   <Link
                     href={resolveLink(fav)}
-                    className="px-3 py-1.5 rounded-lg bg-[#091E3A] hover:bg-[#102F59] text-white text-xs font-bold inline-flex items-center gap-1"
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1 transition"
                   >
                     Abrir <ArrowUpRight className="w-3.5 h-3.5" />
                   </Link>
@@ -129,7 +172,7 @@ export default function FavoritosPage() {
                     type="button"
                     onClick={() => removeFavorite(fav.id)}
                     title="Remover favorito"
-                    className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

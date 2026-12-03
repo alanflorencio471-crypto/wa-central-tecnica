@@ -40,6 +40,8 @@ import {
   sumItems,
 } from '@/lib/install-configurator';
 import { DEFAULT_PRICING, PricingTable } from '@/lib/pricing';
+import { InlineAlert } from '@/components/ui/InlineAlert';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 type ReplyCode = '1' | '2' | '3' | '4' | '5';
 
@@ -163,6 +165,7 @@ export default function OrcamentosManager({
   // Modal de Cadastro Rápido (Cliente que veio direto pelo WhatsApp / Telefone)
   const [newLeadOpen, setNewLeadOpen] = useState(false);
   const [newLeadSaving, setNewLeadSaving] = useState(false);
+  const [uiError, setUiError] = useState<string | null>(null);
   const [newLeadForm, setNewLeadForm] = useState({
     nome: '',
     telefone: '',
@@ -176,9 +179,10 @@ export default function OrcamentosManager({
   async function handleCreateDirectLead(e: React.FormEvent) {
     e.preventDefault();
     if (!newLeadForm.nome.trim() && !newLeadForm.telefone.trim()) {
-      alert('Informe o nome ou o telefone do cliente.');
+      setUiError('Informe o nome ou o telefone do cliente.');
       return;
     }
+    setUiError(null);
     setNewLeadSaving(true);
     try {
       const cleanBtus = newLeadForm.btus.replace(/\D/g, '');
@@ -221,7 +225,7 @@ export default function OrcamentosManager({
       // Já abre o modal de refino para o operador colocar os valores na hora, se quiser
       handleOpenRefine(createdQuote);
     } catch (err: any) {
-      alert(err.message || 'Erro ao cadastrar orçamento.');
+      setUiError(err.message || 'Erro ao cadastrar orçamento.');
     } finally {
       setNewLeadSaving(false);
     }
@@ -604,7 +608,7 @@ export default function OrcamentosManager({
       setSaveSuccessMessage('Orçamento refinado e salvo com sucesso no banco de dados!');
     } catch (err: any) {
       console.error(err);
-      alert('Erro ao salvar refinamento: ' + err.message);
+      setUiError('Erro ao salvar refinamento: ' + err.message);
     } finally {
       setIsSaving(false);
     }
@@ -613,6 +617,7 @@ export default function OrcamentosManager({
   // Atualizar Status Rápido na Tabela
   async function handleUpdateStatus(quoteId: string, newStatus: string) {
     setLoadingAction(quoteId);
+    setUiError(null);
     try {
       const res = await fetch('/manual/api/public/quotes/status', {
         method: 'POST',
@@ -625,11 +630,11 @@ export default function OrcamentosManager({
           prev.map((q) => (q.id === quoteId ? { ...q, status: newStatus } : q))
         );
       } else {
-        alert('Erro ao atualizar status.');
+        setUiError('Não foi possível atualizar o status do orçamento.');
       }
     } catch (e) {
       console.error(e);
-      alert('Erro de conexão ao atualizar status.');
+      setUiError('Erro de conexão ao atualizar status.');
     } finally {
       setLoadingAction(null);
     }
@@ -638,6 +643,7 @@ export default function OrcamentosManager({
   // Sincronizar Resposta do WhatsApp (1 a 5)
   async function handleSyncWhatsAppReply(quoteId: string, replyCode: ReplyCode) {
     setLoadingAction(quoteId);
+    setUiError(null);
     try {
       const res = await fetch('/manual/api/public/quotes/whatsapp-reply', {
         method: 'POST',
@@ -675,18 +681,23 @@ export default function OrcamentosManager({
           });
         }
       } else {
-        alert('Erro ao sincronizar: ' + (json.error || 'Erro desconhecido.'));
+        setUiError('Erro ao sincronizar: ' + (json.error || 'Erro desconhecido.'));
       }
     } catch (err: any) {
       console.error(err);
-      alert('Erro ao comunicar com o servidor: ' + err.message);
+      setUiError('Erro ao comunicar com o servidor: ' + err.message);
     } finally {
       setLoadingAction(null);
     }
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="space-y-4">
+      {uiError && (
+        <InlineAlert variant="error" onDismiss={() => setUiError(null)}>
+          {uiError}
+        </InlineAlert>
+      )}
       {/* Banner de Próxima Ação após sincronizar resposta */}
       {syncNotice && (() => {
         const q = syncNotice.quote;
@@ -720,7 +731,7 @@ export default function OrcamentosManager({
           code === '1' ? 'Enviar Link de Agenda' : code === '5' ? 'Enviar Despedida' : 'Responder no WhatsApp';
 
         return (
-          <div className="bg-emerald-50 border-b border-emerald-200 px-4 sm:px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="text-xs text-emerald-950">
               <span className="font-bold block">{titles[code]}</span>
               <span className="text-emerald-800">{subs[code]}</span>
@@ -757,16 +768,16 @@ export default function OrcamentosManager({
         );
       })()}
       {/* Barra de Filtros e Busca */}
-      <div className="p-4 sm:p-5 border-b border-slate-200 space-y-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar por cliente, telefone, número ou modelo..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition"
             />
           </div>
 
@@ -781,7 +792,7 @@ export default function OrcamentosManager({
               <button
                 key={st.id}
                 onClick={() => setStatusFilter(st.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
                   statusFilter === st.id
                     ? 'bg-slate-900 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -793,9 +804,9 @@ export default function OrcamentosManager({
             <button
               type="button"
               onClick={() => setNewLeadOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white whitespace-nowrap transition shadow-sm ml-auto"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white whitespace-nowrap transition ml-auto"
             >
-              <Plus className="w-3.5 h-3.5" /> Novo Cliente / Orçamento
+              <Plus className="w-3.5 h-3.5" /> Novo Orçamento
             </button>
           </div>
         </div>
@@ -903,40 +914,42 @@ export default function OrcamentosManager({
         )}
       </div>
 
-      {/* Lista de Orçamentos Agrupada Estilo Monday.com (Minimizável / Maximizável) */}
+      {/* Lista de Orçamentos Agrupada */}
       {filtered.length === 0 ? (
-        <div className="p-12 text-center text-slate-400">
-          <p className="text-sm">Nenhum orçamento encontrado com os filtros atuais.</p>
-        </div>
+        <EmptyState
+          icon={<Search className="w-5 h-5" />}
+          title="Nenhum orçamento encontrado"
+          description="Tente limpar os filtros ou cadastre um novo cliente."
+        />
       ) : (
-        <div className="p-4 space-y-4 bg-slate-50/50">
+        <div className="space-y-3.5">
           {([
             {
               key: 'sem_preco',
               title: '1. Novos Leads (Aguardando Preço)',
-              barCls: 'border-t-4 border-t-amber-500',
-              badgeCls: 'bg-amber-100 text-amber-800',
+              dotCls: 'bg-amber-500',
+              badgeCls: 'bg-amber-50 text-amber-800 border border-amber-200',
               rows: filtered.filter((q) => q.status === 'Pendente' && !(q.total > 0)),
             },
             {
               key: 'negociacao',
               title: '2. Proposta Enviada / Em Negociação',
-              barCls: 'border-t-4 border-t-sky-500',
-              badgeCls: 'bg-sky-100 text-sky-800',
+              dotCls: 'bg-sky-500',
+              badgeCls: 'bg-sky-50 text-sky-800 border border-sky-200',
               rows: filtered.filter((q) => q.status === 'Pendente' && q.total > 0),
             },
             {
               key: 'aprovados',
               title: '3. Aprovados (OS Gerada)',
-              barCls: 'border-t-4 border-t-emerald-500',
-              badgeCls: 'bg-emerald-100 text-emerald-800',
+              dotCls: 'bg-emerald-500',
+              badgeCls: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
               rows: filtered.filter((q) => q.status === 'Aprovado'),
             },
             {
               key: 'recusados',
               title: '4. Recusados / Adiados',
-              barCls: 'border-t-4 border-t-rose-400',
-              badgeCls: 'bg-rose-100 text-rose-800',
+              dotCls: 'bg-rose-400',
+              badgeCls: 'bg-rose-50 text-rose-800 border border-rose-200',
               rows: filtered.filter((q) => q.status === 'Recusado'),
             },
           ] as const).map((group) => {
@@ -950,23 +963,24 @@ export default function OrcamentosManager({
             return (
               <div
                 key={group.key}
-                className={`bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden ${group.barCls}`}
+                className="bg-white rounded-xl border border-slate-200 overflow-hidden"
               >
                 <button
                   type="button"
                   onClick={() =>
                     setCollapsedGroups((prev) => ({ ...prev, [group.key]: !isCollapsed }))
                   }
-                  className="w-full px-4 py-3 bg-slate-50/70 hover:bg-slate-100/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-left transition"
+                  className="w-full px-4 py-3 bg-slate-50/70 hover:bg-slate-100/60 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-left transition"
                 >
                   <div className="flex items-center gap-2">
                     {isCollapsed ? (
-                      <ChevronRight className="w-4 h-4 text-slate-500" />
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-slate-500" />
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
                     )}
-                    <span className="font-bold text-slate-900 text-sm">{group.title}</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${group.badgeCls}`}>
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${group.dotCls}`} />
+                    <span className="font-semibold text-slate-900 text-sm">{group.title}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${group.badgeCls}`}>
                       {group.rows.length}
                     </span>
                   </div>
@@ -1031,7 +1045,7 @@ export default function OrcamentosManager({
                               </span>
                               <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-400">
                                 <span>{createdDate}</span>
-                                <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-medium">
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
                                   {originLabel}
                                 </span>
                               </div>

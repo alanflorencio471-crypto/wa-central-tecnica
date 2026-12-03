@@ -63,7 +63,7 @@ export default function AvailabilityCalendarEditor({
     d.setUTCDate(d.getUTCDate() + 1);
     return d.toISOString().slice(0, 10);
   });
-  const [showWeeklyDefaults, setShowWeeklyDefaults] = useState(true);
+  const [showWeeklyDefaults, setShowWeeklyDefaults] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 

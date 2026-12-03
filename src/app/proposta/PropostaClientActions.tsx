@@ -10,7 +10,10 @@ import {
   ArrowRight,
   CreditCard,
   Calendar,
+  Copy,
+  Check,
 } from 'lucide-react';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 
 interface Props {
   quoteId: string;
@@ -43,6 +46,18 @@ export default function PropostaClientActions({
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
   const [loading, setLoading] = useState(false);
+  const [copiedPix, setCopiedPix] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  async function handleCopyPix() {
+    try {
+      await navigator.clipboard.writeText(pixKey);
+      setCopiedPix(true);
+      setTimeout(() => setCopiedPix(false), 2200);
+    } catch {
+      setErrorMsg('Não foi possível copiar automaticamente. Selecione a chave PIX manualmente.');
+    }
+  }
 
   async function handleAprovar() {
     if (status === 'Aprovado') {
@@ -50,6 +65,7 @@ export default function PropostaClientActions({
       return;
     }
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await fetch('/manual/api/public/quotes/status', {
         method: 'POST',
@@ -59,21 +75,14 @@ export default function PropostaClientActions({
 
       if (res.ok) {
         setStatus('Aprovado');
-        const pill = document.getElementById('prop-status-pill');
-        if (pill) {
-          pill.className =
-            'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
-          pill.innerText = 'Aprovado';
-        }
         if (shareToken) {
           router.push(`/agendar?token=${shareToken}`);
         }
       } else {
-        alert('Não foi possível registrar automaticamente. Por favor, confirme pelo WhatsApp.');
+        setErrorMsg('Não foi possível registrar automaticamente. Por favor, confirme pelo WhatsApp.');
       }
-    } catch (e) {
-      console.error(e);
-      alert('Erro de conexão. Por favor, confirme pelo WhatsApp.');
+    } catch {
+      setErrorMsg('Erro de conexão. Por favor, confirme pelo WhatsApp.');
     } finally {
       setLoading(false);
     }
@@ -89,50 +98,64 @@ export default function PropostaClientActions({
   const parcelado12x = (total / 12).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
   return (
-    <div className="mt-8 space-y-5 pt-6 border-t border-slate-100">
-      {/* Condições de Pagamento */}
-      <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 text-xs text-slate-600 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-800 text-sm">
-          <span className="flex items-center gap-1.5">
-            <CreditCard className="w-4 h-4 text-sky-600" />
+    <div className="mt-6 space-y-4 pt-5 border-t border-slate-200">
+      {errorMsg && (
+        <InlineAlert variant="error" onDismiss={() => setErrorMsg(null)}>
+          {errorMsg}
+        </InlineAlert>
+      )}
+
+      {/* Condições de Pagamento limpas (sem 5 caixas aninhadas) */}
+      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-700 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-semibold text-slate-900 text-sm flex items-center gap-1.5">
+            <CreditCard className="w-4 h-4 text-slate-500" />
             Condições de Pagamento
           </span>
-          <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[11px]">
-            Sinal 20% + 80% na Entrega
+          <span className="text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[11px] font-medium">
+            20% Sinal + 80% na Entrega
           </span>
         </div>
-        <p className="text-slate-500 leading-relaxed">
-          Pagamento facilitado: <strong className="text-slate-700">sinal de 20% na aprovação</strong> para reserva de agenda e materiais, e os <strong className="text-slate-700">80% restantes na entrega</strong> após o serviço concluído e testado.
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-medium text-slate-700">
-          <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
-            <span>Sinal (20% no PIX):</span>
-            <strong className="text-sky-700 font-bold">
+
+        <div className="bg-white rounded-lg border border-slate-200 divide-y divide-slate-100">
+          <div className="px-3 py-2 flex items-center justify-between gap-2">
+            <span className="text-slate-600">Sinal na aprovação (20% PIX)</span>
+            <strong className="text-slate-900">
               {sinal20.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
             </strong>
           </div>
-          <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
-            <span>Na Entrega (80%):</span>
-            <strong className="text-emerald-700 font-bold">
+          <div className="px-3 py-2 flex items-center justify-between gap-2">
+            <span className="text-slate-600">Restante após entrega testada (80%)</span>
+            <strong className="text-slate-900">
               {restante80.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
             </strong>
           </div>
-          <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
-            <span>Total à vista no PIX:</span>
-            <strong className="text-emerald-600 font-bold">
-              {basePix.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-            </strong>
-          </div>
-          <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
-            <span>Cartão de Crédito:</span>
-            <span className="text-slate-900 font-semibold">até 12x de ~{parcelado12x}</span>
+          <div className="px-3 py-2 flex items-center justify-between gap-2">
+            <span className="text-slate-600">Cartão de crédito</span>
+            <strong className="text-slate-900">até 12x de ~{parcelado12x}</strong>
           </div>
         </div>
-        <div className="bg-white p-3 rounded-xl border border-slate-200 text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-          <span>
-            <strong>Chave PIX (CNPJ):</strong> <span className="font-mono text-slate-900 select-all">{pixKey}</span>
-          </span>
-          <span className="text-[11px] text-slate-500">Favorecido: {pixReceiver}</span>
+
+        <div className="bg-white p-3 rounded-lg border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] text-slate-500 block">Chave PIX (CNPJ) • {pixReceiver}</span>
+            <span className="font-mono text-xs font-semibold text-slate-900 select-all">{pixKey}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyPix}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-medium shrink-0 transition"
+          >
+            {copiedPix ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-600" /> Copiado!
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5 text-slate-500" /> Copiar PIX
+              </>
+            )}
+          </button>
         </div>
       </div>
 
@@ -142,51 +165,47 @@ export default function PropostaClientActions({
           type="button"
           onClick={handleAprovar}
           disabled={loading}
-          className="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-black text-base sm:text-lg shadow-xl shadow-emerald-700/20 transition flex items-center justify-center gap-2.5 cursor-pointer"
+          className="w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm sm:text-base transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
         >
           {loading ? (
             <>
-              <Loader2 className="w-5 h-5 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               <span>Aprovando e abrindo agenda...</span>
             </>
           ) : (
             <>
-              <CheckCircle2 className="w-6 h-6 text-emerald-200" />
-              <span>Aprovar e Escolher Data do Atendimento</span>
+              <CheckCircle2 className="w-5 h-5 shrink-0" />
+              <span className="text-center">Aprovar e Escolher Data</span>
             </>
           )}
         </button>
       ) : (
-        <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 text-emerald-900 font-bold text-base">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            <span>Orçamento Aprovado!</span>
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-center space-y-3">
+          <div className="inline-flex items-center gap-1.5 text-emerald-800 font-semibold text-sm">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            Proposta Aprovada!
           </div>
-          <p className="text-xs text-emerald-800">
-            Agora escolha o melhor dia e período para receber nossa equipe técnica.
-          </p>
           {shareToken && (
-            <Link
-              href={`/agendar?token=${shareToken}`}
-              className="w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-md transition inline-flex items-center justify-center gap-2"
-            >
-              <Calendar className="w-4 h-4" />
-              <span>Escolher Dia e Horário</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+            <div>
+              <Link
+                href={`/agendar?token=${shareToken}`}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition"
+              >
+                <Calendar className="w-4 h-4" /> Escolher ou Ver Data Agendada <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           )}
         </div>
       )}
 
-      {/* Ação de Apoio */}
       <a
         href={whatsDirectUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 border border-slate-200 shadow-sm"
+        className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-medium text-xs flex items-center justify-center gap-2 transition"
       >
         <MessageSquare className="w-4 h-4 text-emerald-600" />
-        <span>Falar no WhatsApp com o Técnico</span>
+        <span>Tirar dúvida no WhatsApp</span>
       </a>
     </div>
   );

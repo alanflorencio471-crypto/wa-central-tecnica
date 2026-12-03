@@ -88,6 +88,7 @@ const AREAS: AreaGroup[] = [
     tabs: [
       { href: '/assistente', label: 'IA Técnica', roles: ['admin', 'technician'] },
       { href: '/scanner', label: 'Ler Etiqueta', roles: ['admin', 'technician'] },
+      { href: '/busca', label: 'Busca Geral', roles: ['admin', 'commercial', 'technician'] },
       { href: '/equipamentos', label: 'Equipamentos', roles: ['admin', 'commercial', 'technician'] },
       { href: '/manuais', label: 'Manuais', roles: ['admin', 'commercial', 'technician'] },
       { href: '/erros', label: 'Códigos de Erro', roles: ['admin', 'commercial', 'technician'] },
@@ -113,6 +114,7 @@ const AREAS: AreaGroup[] = [
 const TECH_BANNER_ROUTES = [
   '/assistente',
   '/scanner',
+  '/busca',
   '/equipamentos',
   '/manuais',
   '/erros',
@@ -155,6 +157,11 @@ export function AppShell({ children, userName, role }: AppShellProps) {
           { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
           { href: '/agenda', label: 'Agenda', icon: Calendar },
           { href: '/equipamentos', label: 'Técnico', icon: BookOpen },
+        ]
+      : role === 'client'
+      ? [
+          { href: '/dashboard', label: 'Início', icon: Home },
+          { href: '/apresentacao', label: 'Sobre', icon: BookOpen },
         ]
       : [
           { href: '/dashboard', label: 'Hoje', icon: Home },
@@ -279,7 +286,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
       <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden lg:pl-56 pb-20 lg:pb-8">
         {/* BARRA DE SUB-ABAS CONTEXTUAIS (ESTILO LINEAR / STRIPE) */}
         {activeSubTabs.length > 0 && (
-          <div className="bg-white border-b border-slate-200 sticky top-14 lg:top-0 z-20">
+          <div className="bg-white border-b border-slate-200 lg:sticky lg:top-0 z-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto">
               {activeSubTabs.map((tab) => {
                 const isTabActive = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
@@ -339,7 +346,12 @@ export function AppShell({ children, userName, role }: AppShellProps) {
 
       {/* DRAWER MOBILE COMPLETO (ACESSO A TODAS AS ÁREAS E SUB-ABAS NO CELULAR) */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex justify-end">
+        <div
+          className="lg:hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex justify-end"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileMenuOpen(false);
+          }}
+        >
           <div className="w-72 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col">
             <div className="px-4 h-14 border-b border-slate-200 flex items-center justify-between">
               <span className="font-bold text-sm text-slate-900">Navegação</span>

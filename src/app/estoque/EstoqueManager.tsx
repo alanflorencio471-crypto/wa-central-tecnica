@@ -1,25 +1,35 @@
 'use client';
 
-import React, { useState } from 'react';
-import { 
-  Package, 
-  AlertTriangle, 
-  Truck, 
-  Warehouse, 
-  ArrowRightLeft, 
-  Plus, 
-  Search, 
-  CheckCircle2, 
-  TrendingDown,
-  DollarSign
-} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowRightLeft, Plus, Search, Loader2, Package } from 'lucide-react';
 import { InventoryItem } from '@/modules/inventory/types';
+import { UserRole } from '@/modules/iam/types';
+import { InlineAlert } from '@/components/ui/InlineAlert';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ModalShell } from '@/components/ui/ModalShell';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 
 interface EstoqueManagerProps {
   initialItems: InventoryItem[];
+  userRole: UserRole;
+  isDemoMode?: boolean;
 }
 
-export default function EstoqueManager({ initialItems }: EstoqueManagerProps) {
+const CATEGORY_LABELS: Record<string, string> = {
+  pipe: 'Tubulação & Cobre',
+  gas: 'Gás Refrigerante',
+  bracket: 'Suportes',
+  electrical: 'Elétrica',
+  chemical: 'Químicos / Anvisa',
+  part: 'Peças',
+  tool: 'Ferramentas',
+};
+
+export default function EstoqueManager({
+  initialItems,
+  userRole,
+  isDemoMode = false,
+}: EstoqueManagerProps) {
   const [items, setItems] = useState<InventoryItem[]>(initialItems);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -29,385 +39,399 @@ export default function EstoqueManager({ initialItems }: EstoqueManagerProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Filtros
+  const isAdmin = userRole === 'admin';
+
+  const availableCategories = useMemo(() => {
+    const present = Array.from(new Set(items.map((i) => i.category).filter(Boolean)));
+    return present.filter((cat) => CATEGORY_LABELS[cat]);
+  }, [items]);
+
   const filteredItems = items.filter((item) => {
-    const matchesSearch = 
+    const matchesSearch =
       item.name.toLowerCase().includes(search.toLowerCase()) ||
       item.code.toLowerCase().includes(search.toLowerCase());
-    
+
     if (selectedCategory === 'all') return matchesSearch;
     if (selectedCategory === 'low') {
-      return matchesSearch && (item.stockCentral + item.stockVehicle <= item.minStockAlert);
+      return matchesSearch && item.stockCentral + item.stockVehicle <= item.minStockAlert;
     }
     return matchesSearch && item.category === selectedCategory;
   });
 
   const lowStockCount = items.filter((i) => i.stockCentral + i.stockVehicle <= i.minStockAlert).length;
-  const totalCentral = items.reduce((acc, i) => acc + i.stockCentral, 0);
-  const totalVehicle = items.reduce((acc, i) => acc + i.stockVehicle, 0);
+  const inVehicleCount = items.filter((i) => i.stockVehicle > 0).length;
+  const totalStockValue = items.reduce(
+    (acc, i) => acc + (i.stockCentral + i.stockVehicle) * (i.costPrice || 0),
+    0
+  );
 
-  const categoryLabels: Record<string, string> = {
-    pipe: 'Tubulação & Cobre',
-    gas: 'Gás Refrigerante',
-    bracket: 'Suportes',
-    electrical: 'Elétrica & Capacitores',
-    chemical: 'Químicos & Higienização',
-    part: 'Peças de Reposição',
-    tool: 'Ferramentas',
-  };
-
-  async function handleTransfer() {
+  async function handleSubmitMovement() {
     if (!selectedItem || quantity <= 0) return;
+    if (modalType === 'transfer' && quantity > selectedItem.stockCentral) {
+      setFeedback({
+        type: 'error',
+        message: `Saldo insuficiente no galpão (disponível: ${selectedItem.stockCentral} ${selectedItem.unit}).`,
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     setFeedback(null);
 
+    const isTransfer = modalType === 'transfer';
+
     try {
-      const res = await fetch('/api/inventory', {
+      const res = await fetch('/manual/api/inventory', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'movement',
           itemId: selectedItem.id,
-          movementType: 'transfer_to_vehicle',
+          movementType: isTransfer ? 'transfer_to_vehicle' : 'in_purchase',
           quantity,
-          fromLocation: 'central',
-          toLocation: 'vehicle',
-          reason: `Transferência de ${quantity} ${selectedItem.unit} do galpão para a van do técnico`,
+          fromLocation: isTransfer ? 'central' : 'supplier',
+          toLocation: isTransfer ? 'vehicle' : 'central',
+          reason: isTransfer
+            ? `Transferência de ${quantity} ${selectedItem.unit} do galpão para a van`
+            : `Entrada de compra de ${quantity} ${selectedItem.unit}`,
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao transferir insumo');
+      if (!res.ok) throw new Error(data.error || 'Erro ao registrar movimentação.');
 
-      // Atualiza localmente
       setItems((prev) =>
-        prev.map((i) =>
-          i.id === selectedItem.id
+        prev.map((i) => {
+          if (i.id !== selectedItem.id) return i;
+          return isTransfer
             ? {
                 ...i,
                 stockCentral: Math.max(0, i.stockCentral - quantity),
                 stockVehicle: i.stockVehicle + quantity,
               }
-            : i
-        )
+            : {
+                ...i,
+                stockCentral: i.stockCentral + quantity,
+              };
+        })
       );
 
-      setFeedback({ type: 'success', message: `${quantity} ${selectedItem.unit} transferidos para a van do técnico com sucesso!` });
-      setModalType(null);
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message });
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  async function handlePurchase() {
-    if (!selectedItem || quantity <= 0) return;
-    setIsSubmitting(true);
-    setFeedback(null);
-
-    try {
-      const res = await fetch('/api/inventory', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'movement',
-          itemId: selectedItem.id,
-          movementType: 'in_purchase',
-          quantity,
-          fromLocation: 'supplier',
-          toLocation: 'central',
-          reason: `Entrada de compra de ${quantity} ${selectedItem.unit}`,
-        }),
+      setFeedback({
+        type: 'success',
+        message: isTransfer
+          ? `${quantity} ${selectedItem.unit} de ${selectedItem.name} transferidos para a van.`
+          : `Entrada de ${quantity} ${selectedItem.unit} de ${selectedItem.name} registrada no galpão.`,
       });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao registrar entrada');
-
-      // Atualiza localmente
-      setItems((prev) =>
-        prev.map((i) =>
-          i.id === selectedItem.id
-            ? { ...i, stockCentral: i.stockCentral + quantity }
-            : i
-        )
-      );
-
-      setFeedback({ type: 'success', message: `Entrada de ${quantity} ${selectedItem.unit} adicionada ao estoque central com sucesso!` });
       setModalType(null);
+      setSelectedItem(null);
     } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message });
+      setFeedback({ type: 'error', message: err.message || 'Erro ao movimentar estoque.' });
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <div className="space-y-6">
-      {/* Alerta de Feedback */}
-      {feedback && (
-        <div
-          className={`p-4 rounded-xl text-sm font-medium flex items-center justify-between shadow-sm ${
-            feedback.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-red-50 text-red-800 border border-red-200'
-          }`}
-        >
-          <span>{feedback.message}</span>
-          <button onClick={() => setFeedback(null)} className="text-xs font-bold underline ml-4">
-            Fechar
-          </button>
-        </div>
+    <div className="space-y-4">
+      {isDemoMode && (
+        <InlineAlert variant="warning" title="Modo de visualização inicial">
+          Nenhum item encontrado no banco de dados ainda — exibindo catálogo modelo de climatização.
+        </InlineAlert>
       )}
 
-      {/* Cards de Métricas */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Catálogo</span>
-            <span className="text-2xl font-bold text-slate-900 mt-1 block">{items.length} itens</span>
+      {feedback && (
+        <InlineAlert variant={feedback.type} onDismiss={() => setFeedback(null)}>
+          {feedback.message}
+        </InlineAlert>
+      )}
+
+      {/* Métricas enxutas e coerentes */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
+          <span className="text-[11px] font-medium text-slate-500 block">Itens no catálogo</span>
+          <span className="text-xl font-semibold text-slate-900 mt-0.5 block">{items.length}</span>
+        </div>
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
+          <span className="text-[11px] font-medium text-slate-500 block">Disponíveis na van</span>
+          <span className="text-xl font-semibold text-slate-900 mt-0.5 block">{inVehicleCount} itens</span>
+        </div>
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
+          <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
+            {lowStockCount > 0 && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
+            Reposição urgente
+          </span>
+          <span className="text-xl font-semibold text-slate-900 mt-0.5 block">{lowStockCount}</span>
+        </div>
+        {isAdmin && (
+          <div className="bg-white rounded-xl p-3.5 border border-slate-200">
+            <span className="text-[11px] font-medium text-slate-500 block">Valor em estoque (custo)</span>
+            <span className="text-xl font-semibold text-slate-900 mt-0.5 block">
+              {totalStockValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+            </span>
           </div>
-          <div className="w-12 h-12 rounded-xl bg-sky-50 flex items-center justify-center text-sky-600">
-            <Package className="w-6 h-6" />
-          </div>
+        )}
+      </div>
+
+      {/* Busca e Filtros */}
+      <div className="bg-white rounded-xl p-3.5 border border-slate-200 space-y-3">
+        <div className="relative max-w-md">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Buscar por nome ou código (ex: cobre, r410a, suporte)..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full h-9 pl-9 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+          />
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Estoque Galpão</span>
-            <span className="text-2xl font-bold text-slate-900 mt-1 block">{totalCentral.toFixed(0)} un/m</span>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
-            <Warehouse className="w-6 h-6" />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Na Van do Técnico</span>
-            <span className="text-2xl font-bold text-slate-900 mt-1 block">{totalVehicle.toFixed(0)} un/m</span>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600">
-            <Truck className="w-6 h-6" />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-xs font-semibold text-amber-600 uppercase tracking-wider block">Reposição Urgente</span>
-            <span className="text-2xl font-bold text-amber-700 mt-1 block">{lowStockCount} alertas</span>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600">
-            <AlertTriangle className="w-6 h-6" />
-          </div>
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {[
+            { id: 'all', label: 'Todos' },
+            { id: 'low', label: `Abaixo do mínimo (${lowStockCount})` },
+            ...availableCategories.map((cat) => ({ id: cat, label: CATEGORY_LABELS[cat] })),
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSelectedCategory(tab.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+                selectedCategory === tab.id
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Barra de Filtros e Busca */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <div className="relative w-full sm:w-96">
-            <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Buscar por nome ou código (ex: cobre, r410a, suporte)..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
-            />
+      {/* Lista Responsiva */}
+      {filteredItems.length === 0 ? (
+        <EmptyState
+          icon={<Package className="w-5 h-5" />}
+          title="Nenhum insumo encontrado"
+          description="Ajuste o termo de busca ou selecione outra categoria."
+        />
+      ) : (
+        <>
+          {/* Mobile: Cards limpos */}
+          <div className="md:hidden space-y-2.5">
+            {filteredItems.map((item) => {
+              const total = item.stockCentral + item.stockVehicle;
+              const isLow = total <= item.minStockAlert;
+              return (
+                <div key={item.id} className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-900">{item.name}</p>
+                      <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                        {item.code} • {CATEGORY_LABELS[item.category] || item.category}
+                      </p>
+                    </div>
+                    {isLow && <StatusBadge label="Repor" tone="warning" />}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-xs bg-slate-50 rounded-lg p-2">
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Galpão</span>
+                      <strong className="text-slate-900">
+                        {item.stockCentral} {item.unit}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Na Van</span>
+                      <strong className="text-sky-700">
+                        {item.stockVehicle} {item.unit}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Total</span>
+                      <strong className={isLow ? 'text-amber-700' : 'text-slate-900'}>
+                        {total} {item.unit}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedItem(item);
+                        setQuantity(1);
+                        setModalType('transfer');
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition"
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5" /> Abastecer Van
+                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedItem(item);
+                          setQuantity(5);
+                          setModalType('purchase');
+                        }}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Entrada
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
-            {[
-              { id: 'all', label: 'Todos' },
-              { id: 'low', label: `Abaixo do Mínimo (${lowStockCount})` },
-              { id: 'pipe', label: 'Cobre / Isolamento' },
-              { id: 'gas', label: 'Gases' },
-              { id: 'bracket', label: 'Suportes' },
-              { id: 'chemical', label: 'Química/Anvisa' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setSelectedCategory(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                  selectedCategory === tab.id
-                    ? 'bg-sky-600 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Tabela de Insumos */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-700">
-            <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-y border-slate-200">
-              <tr>
-                <th className="py-3 px-4">Item / Código</th>
-                <th className="py-3 px-4">Categoria</th>
-                <th className="py-3 px-4 text-center">Galpão Central</th>
-                <th className="py-3 px-4 text-center">Van Técnico</th>
-                <th className="py-3 px-4 text-center">Estoque Total</th>
-                <th className="py-3 px-4">Preço Custo / Venda</th>
-                <th className="py-3 px-4 text-right">Ações Rápidas</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredItems.length === 0 ? (
+          {/* Desktop: Tabela limpa */}
+          <div className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <table className="w-full text-left text-xs text-slate-700">
+              <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <td colSpan={7} className="text-center py-8 text-slate-400">
-                    Nenhum material encontrado com os filtros selecionados.
-                  </td>
+                  <th className="py-2.5 px-4 font-semibold">Item / Código</th>
+                  <th className="py-2.5 px-4 font-semibold">Categoria</th>
+                  <th className="py-2.5 px-4 font-semibold text-center">Galpão</th>
+                  <th className="py-2.5 px-4 font-semibold text-center">Van</th>
+                  <th className="py-2.5 px-4 font-semibold text-center">Total</th>
+                  {isAdmin && <th className="py-2.5 px-4 font-semibold">Custo / Venda</th>}
+                  <th className="py-2.5 px-4 font-semibold text-right">Ações</th>
                 </tr>
-              ) : (
-                filteredItems.map((item) => {
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredItems.map((item) => {
                   const total = item.stockCentral + item.stockVehicle;
                   const isLow = total <= item.minStockAlert;
-
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/80 transition">
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900">{item.name}</div>
-                        <div className="text-xs text-slate-400 font-mono mt-0.5">{item.code}</div>
+                    <tr key={item.id} className="hover:bg-slate-50/70 transition">
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-slate-900">{item.name}</p>
+                        <span className="text-[11px] font-mono text-slate-400">{item.code}</span>
                       </td>
-                      <td className="py-3.5 px-4 text-xs font-medium text-slate-600">
-                        {categoryLabels[item.category] || item.category}
+                      <td className="py-3 px-4 text-slate-600">
+                        {CATEGORY_LABELS[item.category] || item.category}
                       </td>
-                      <td className="py-3.5 px-4 text-center font-semibold text-slate-800">
-                        {item.stockCentral} <span className="text-xs text-slate-400 font-normal">{item.unit}</span>
+                      <td className="py-3 px-4 text-center font-medium text-slate-800">
+                        {item.stockCentral} {item.unit}
                       </td>
-                      <td className="py-3.5 px-4 text-center font-semibold text-indigo-700">
-                        {item.stockVehicle} <span className="text-xs text-indigo-400 font-normal">{item.unit}</span>
+                      <td className="py-3 px-4 text-center font-semibold text-sky-700">
+                        {item.stockVehicle} {item.unit}
                       </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
-                            isLow
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {isLow && <TrendingDown className="w-3.5 h-3.5" />}
-                          {total} {item.unit}
-                        </span>
+                      <td className="py-3 px-4 text-center">
+                        <StatusBadge
+                          label={`${total} ${item.unit}`}
+                          tone={isLow ? 'warning' : 'success'}
+                        />
                       </td>
-                      <td className="py-3.5 px-4 text-xs">
-                        <div className="text-slate-500">Custo: R$ {item.costPrice.toFixed(2)}</div>
-                        <div className="font-semibold text-slate-900">Venda: R$ {item.salePrice.toFixed(2)}</div>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      {isAdmin && (
+                        <td className="py-3 px-4 whitespace-nowrap text-slate-600">
+                          R$ {item.costPrice.toFixed(2)} /{' '}
+                          <strong className="text-slate-900">R$ {item.salePrice.toFixed(2)}</strong>
+                        </td>
+                      )}
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
+                            type="button"
                             onClick={() => {
                               setSelectedItem(item);
-                              setQuantity(5);
+                              setQuantity(1);
                               setModalType('transfer');
                             }}
-                            title="Transferir material para a Van do Técnico"
-                            className="p-1.5 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-medium flex items-center gap-1"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium transition"
                           >
-                            <ArrowRightLeft className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Para Van</span>
+                            <ArrowRightLeft className="w-3.5 h-3.5" /> P/ Van
                           </button>
-                          <button
-                            onClick={() => {
-                              setSelectedItem(item);
-                              setQuantity(10);
-                              setModalType('purchase');
-                            }}
-                            title="Registrar entrada de compra no estoque"
-                            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-medium flex items-center gap-1"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Entrada</span>
-                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedItem(item);
+                                setQuantity(5);
+                                setModalType('purchase');
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium transition"
+                            >
+                              <Plus className="w-3.5 h-3.5" /> Entrada
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
                   );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
-      {/* Modal de Movimentação (Transferência ou Entrada de Compra) */}
-      {modalType && selectedItem && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-900 text-lg flex items-center gap-2">
-                {modalType === 'transfer' ? (
-                  <>
-                    <ArrowRightLeft className="w-5 h-5 text-sky-600" />
-                    Carregar Van do Técnico
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-5 h-5 text-emerald-600" />
-                    Entrada de Compra (Galpão)
-                  </>
-                )}
-              </h3>
-              <button
-                onClick={() => setModalType(null)}
-                className="text-slate-400 hover:text-slate-600 font-bold"
-              >
-                ✕
-              </button>
+      {/* Modal de Movimentação */}
+      <ModalShell
+        open={Boolean(modalType && selectedItem)}
+        onClose={() => {
+          if (!isSubmitting) {
+            setModalType(null);
+            setSelectedItem(null);
+          }
+        }}
+        title={
+          modalType === 'transfer' ? 'Abastecer Van do Técnico' : 'Registrar Entrada de Compra'
+        }
+        subtitle={selectedItem ? `${selectedItem.name} (${selectedItem.code})` : undefined}
+        maxWidth="sm"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setModalType(null);
+                setSelectedItem(null);
+              }}
+              disabled={isSubmitting}
+              className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmitMovement}
+              disabled={isSubmitting || quantity <= 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium disabled:opacity-50"
+            >
+              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {isSubmitting ? 'Registrando...' : 'Confirmar'}
+            </button>
+          </>
+        }
+      >
+        {selectedItem && (
+          <div className="space-y-3 text-xs">
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center justify-between">
+              <span className="text-slate-600">Saldo atual no Galpão:</span>
+              <strong className="text-slate-900">
+                {selectedItem.stockCentral} {selectedItem.unit}
+              </strong>
             </div>
 
             <div>
-              <p className="text-sm font-semibold text-slate-900">{selectedItem.name}</p>
-              <p className="text-xs text-slate-500 font-mono mt-0.5">{selectedItem.code}</p>
-              <div className="mt-3 p-3 bg-slate-50 rounded-xl text-xs space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Saldo atual no galpão:</span>
-                  <span className="font-bold text-slate-800">{selectedItem.stockCentral} {selectedItem.unit}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Saldo atual na van:</span>
-                  <span className="font-bold text-indigo-700">{selectedItem.stockVehicle} {selectedItem.unit}</span>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Quantidade ({selectedItem.unit}):
+              <label htmlFor="mov-qty" className="block font-medium text-slate-700 mb-1">
+                Quantidade ({selectedItem.unit}) <span className="text-rose-500">*</span>
               </label>
               <input
+                id="mov-qty"
                 type="number"
-                min="0.1"
-                step="0.5"
+                min={1}
+                max={modalType === 'transfer' ? selectedItem.stockCentral : undefined}
                 value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+                className="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
               />
             </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                onClick={() => setModalType(null)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                Cancelar
-              </button>
-              <button
-                disabled={isSubmitting || quantity <= 0}
-                onClick={modalType === 'transfer' ? handleTransfer : handlePurchase}
-                className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-sky-600 hover:bg-sky-700 shadow-sm transition disabled:opacity-50"
-              >
-                {isSubmitting ? 'Salvando...' : 'Confirmar Movimentação'}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
     </div>
   );
 }

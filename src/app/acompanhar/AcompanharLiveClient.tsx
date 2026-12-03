@@ -304,42 +304,41 @@ export default function AcompanharLiveClient({
 
       {/* CARD DE CONCLUSÃO & LAUDO TÉCNICO OFICIAL */}
       {(currentStage >= 4 || order.status === 'concluida') && (
-        <div className="bg-gradient-to-br from-emerald-900 to-[#0B2545] text-white rounded-3xl p-6 sm:p-7 shadow-xl space-y-4 animate-in fade-in zoom-in-95 duration-300">
+        <div className="bg-emerald-50 border border-emerald-200 text-slate-900 rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-emerald-500/30">
-              <Award className="w-6 h-6" />
+            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <Award className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider block">
-                Atendimento Concluído com Sucesso
+              <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider block">
+                Atendimento Concluído
               </span>
-              <h3 className="text-lg font-black text-white">
-                Laudo Fotográfico & Termo de Garantia de 90 Dias
+              <h3 className="text-base font-bold text-slate-900">
+                Laudo Fotográfico & Termo de Garantia
               </h3>
             </div>
           </div>
-          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-            Seu equipamento foi revisado e testado com vacuômetro digital e boas práticas de climatização.
-            O laudo técnico com o registro fotográfico e certificado de garantia já está emitido.
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Seu equipamento foi revisado e testado conforme boas práticas técnicas. O laudo fotográfico e o termo de garantia já estão disponíveis.
           </p>
-          <div className="pt-2 flex flex-col sm:flex-row gap-3">
+          <div className="flex flex-col sm:flex-row gap-2.5">
             <a
               href={`/manual/laudo?token=${order.share_token}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 py-3.5 px-5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 font-black text-xs sm:text-sm text-slate-950 text-center transition shadow-lg shadow-emerald-500/30 flex items-center justify-center gap-2"
+              className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 font-medium text-xs text-white text-center transition flex items-center justify-center gap-2"
             >
               <FileText className="w-4 h-4" /> Visualizar Laudo Fotográfico (PDF)
             </a>
             <a
-              href={`https://wa.me/5519971011131?text=${encodeURIComponent(
-                `Olá, acabei de ver a conclusão da minha OS ${order.order_number} no portal da W.A. Climatização!`
+              href={`https://wa.me/${org?.whatsapp || '5519971011131'}?text=${encodeURIComponent(
+                `Olá, acabei de ver a conclusão da minha OS ${order.order_number} no portal da ${org?.company_name || 'W.A. Climatização'}!`
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/20 font-bold text-xs text-white text-center transition flex items-center justify-center gap-2"
+              className="py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 font-medium text-xs text-slate-700 text-center transition flex items-center justify-center gap-2"
             >
-              <MessageSquare className="w-4 h-4" /> Suporte W.A.
+              <MessageSquare className="w-4 h-4 text-emerald-600" /> Suporte WhatsApp
             </a>
           </div>
         </div>
