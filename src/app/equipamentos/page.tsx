@@ -51,7 +51,7 @@ export default function EquipamentosPage() {
           supabase.from('user_roles').select('role').eq('user_id', user.id).single(),
         ]);
         if (prof?.full_name) setUserName(prof.full_name);
-        const metaRole = user.user_metadata?.role;
+        const metaRole = user.app_metadata?.role;
         setRole((metaRole === 'commercial' ? 'commercial' : r?.role || 'technician') as UserRole);
       }
 
@@ -187,7 +187,11 @@ export default function EquipamentosPage() {
               return (
                 <div
                   key={m.id}
-                  className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-3 hover:border-slate-300 transition"
+                  className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition ${
+                    isCurrent
+                      ? 'bg-emerald-50/40 border-emerald-300 border-l-4 border-l-emerald-500'
+                      : 'bg-white border-slate-200 border-l-4 border-l-sky-500 hover:border-slate-300'
+                  }`}
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">

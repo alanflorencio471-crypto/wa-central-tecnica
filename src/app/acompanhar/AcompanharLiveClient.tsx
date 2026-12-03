@@ -113,7 +113,7 @@ export default function AcompanharLiveClient({
       const res = await fetch('/manual/api/public/events/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventId, approved: true }),
+        body: JSON.stringify({ eventId, shareToken: order.share_token, approved: true }),
       });
 
       if (res.ok) {

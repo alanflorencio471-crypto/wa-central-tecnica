@@ -32,10 +32,12 @@ export function msgProposal(p: {
   total: number;
   totalPix: number;
   quoteToken?: string | null;
+  companyName?: string;
 }) {
+  const brand = p.companyName || 'W.A. Climatização';
   const pix = p.totalPix > 0 && p.totalPix < p.total ? ` ou *${brl(p.totalPix)} no PIX*` : '';
   return [
-    `Olá, ${firstName(p.customerName)}! Aqui é da W.A. Climatização.`,
+    `Olá, ${firstName(p.customerName)}! Aqui é da ${brand}.`,
     '',
     `Seu orçamento *${p.quoteNumber}* está pronto:`,
     p.serviceSummary,
@@ -44,10 +46,9 @@ export function msgProposal(p: {
     '',
     'Responda com o número:',
     '*1* - Aprovar e agendar',
-    '*2* - Dúvida técnica',
-    '*3* - Negociar valor / parcelamento',
-    '*4* - Pedir visita técnica no local',
-    '*5* - Fazer depois / Cancelar',
+    '*2* - Dúvida, negociação ou visita técnica',
+    '*3* - Solicitar documentação NR / integração',
+    '*4* - Fazer depois / Cancelar',
     '',
     `Detalhes: ${proposalUrl(p.quoteToken)}`,
   ].join('\n');
@@ -65,11 +66,51 @@ export function msgSchedulingLink(p: { customerName: string; quoteNumber: string
   ].join('\n');
 }
 
-/** 3) ERP -> cliente: resposta para quem digitou "2" (dúvida técnica). */
+/** 3) ERP -> cliente: resposta para dúvida, negociação ou visita técnica. */
 export function msgDoubt(p: { customerName: string; quoteNumber: string }) {
   return [
-    `Claro, ${firstName(p.customerName)}! Pode mandar sua dúvida técnica sobre o orçamento ${p.quoteNumber}.`,
-    'Estamos aqui para ajudar.',
+    `Claro, ${firstName(p.customerName)}! Sobre o orçamento ${p.quoteNumber}, pode me dizer se prefere tirar alguma dúvida técnica, ajustar condição de pagamento ou agendar uma visita no local.`,
+    'Estamos à disposição!',
+  ].join('\n');
+}
+
+/** 3e) ERP -> cliente: resposta para solicitação de documentação NR / integração. */
+export function msgNrDocs(p: { customerName: string; quoteNumber: string }) {
+  return [
+    `Combinado, ${firstName(p.customerName)}! Já vamos separar e enviar nossa pasta de documentação de segurança (NRs aplicáveis — NR-01, NR-06, NR-10, NR-18, NR-35, ASO e CFT) para o orçamento ${p.quoteNumber}.`,
+    'Se houver algum documento específico ou portal de integração da sua empresa, pode nos informar por aqui.',
+  ].join('\n');
+}
+
+/** 3f) ERP -> cliente: follow-up após envio da documentação NR. */
+export function msgNrDocsSent(p: { customerName: string; quoteNumber: string }) {
+  return [
+    `Olá, ${firstName(p.customerName)}! Confirmando o envio da nossa documentação NR referente ao orçamento ${p.quoteNumber}.`,
+    'Ficamos no aguardo da validação da equipe de segurança para já liberarmos a data do atendimento. Qualquer ajuste, estamos à disposição!',
+  ].join('\n');
+}
+
+/** 3g) ERP -> cliente: follow-up aguardando máquina chegar. */
+export function msgWaitEquipment(p: { customerName: string; quoteNumber: string }) {
+  return [
+    `Olá, ${firstName(p.customerName)}! Tudo bem? Passando rapidinho para saber se o equipamento do orçamento ${p.quoteNumber} já chegou.`,
+    'Assim que estiver por aí, já reservamos a melhor data na agenda para sua instalação!',
+  ].join('\n');
+}
+
+/** 3h) ERP -> cliente: follow-up aguardando obra / elétrica. */
+export function msgWaitObra(p: { customerName: string; quoteNumber: string }) {
+  return [
+    `Olá, ${firstName(p.customerName)}! Tudo certo? Passando para acompanhar o andamento da obra/parte elétrica referente ao orçamento ${p.quoteNumber}.`,
+    'Quando o local estiver liberado, é só avisar aqui que já encaixamos a equipe!',
+  ].join('\n');
+}
+
+/** 3i) ERP -> cliente: follow-up aguardando aprovação interna / compras. */
+export function msgWaitApproval(p: { customerName: string; quoteNumber: string }) {
+  return [
+    `Olá, ${firstName(p.customerName)}! Passando para acompanhar a análise interna do orçamento ${p.quoteNumber}.`,
+    'Se precisarem de qualquer ajuste na proposta ou documentação adicional, estamos à disposição!',
   ].join('\n');
 }
 

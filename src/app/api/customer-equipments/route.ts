@@ -4,14 +4,20 @@ import { EquipmentService } from '@/modules/crm/equipment-service';
 
 export async function GET(request: Request) {
   try {
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const customerId = searchParams.get('customerId');
     const identifier = searchParams.get('identifier'); // QR Code ou Serial Number
 
     const supabase = createAdminSupabase();
+    const tenantId = authCtx.tenantId;
 
     if (identifier) {
-      const equipment = await EquipmentService.getByQrCodeOrSerial(supabase, identifier);
+      const equipment = await EquipmentService.getByQrCodeOrSerial(supabase, identifier, tenantId);
       if (!equipment) {
         return NextResponse.json({ error: 'Aparelho não encontrado.' }, { status: 404 });
       }
@@ -19,8 +25,6 @@ export async function GET(request: Request) {
     }
 
     if (customerId) {
-      const authCtx = await getAuthenticatedUserContext();
-      const tenantId = authCtx?.tenantId || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
       const list = await EquipmentService.listByCustomer(supabase, tenantId, customerId);
       return NextResponse.json({ success: true, equipments: list });
     }
@@ -34,7 +38,10 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const authCtx = await getAuthenticatedUserContext();
-    const tenantId = authCtx?.tenantId || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+    const tenantId = authCtx.tenantId;
     const body = await request.json();
     const action = body.action || 'register';
     const supabase = createAdminSupabase();

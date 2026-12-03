@@ -1,43 +1,23 @@
 import { NextResponse } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
-
-const EMAIL_ALIASES: Record<string, string> = {
-  alan: 'alanflorencio471@gmail.com',
-  natalia: 'natalia@waarcondicionado.com.br',
-  william: 'william@waarcondicionado.com.br',
-  flavia: 'flavia@waarcondicionado.com.br',
-};
-
-const NAME_ALIASES: Record<string, string> = {
-  'alanflorencio471@gmail.com': 'Alan Florêncio',
-  'natalia@waarcondicionado.com.br': 'Natália Milani',
-  'william@waarcondicionado.com.br': 'William Andrade',
-  'flavia@waarcondicionado.com.br': 'Flávia',
-};
+import { getCredentialedCorsHeaders } from '@/lib/security';
 
 export async function POST(request: Request) {
+  const corsHeaders = getCredentialedCorsHeaders(request, 'POST, OPTIONS');
+
   try {
     const { username, email, password } = await request.json();
 
-    const userInput = String(email || username || '').trim().toLowerCase();
-    const resolvedEmail = EMAIL_ALIASES[userInput] || userInput;
+    const resolvedEmail = String(email || username || '').trim().toLowerCase();
 
-    const origin = request.headers.get('origin') || '*';
-    const corsHeaders = {
-      'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Credentials': 'true',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    };
-
-    if (!resolvedEmail || !password) {
+    if (!resolvedEmail || !resolvedEmail.includes('@') || !password) {
       return NextResponse.json(
-        { error: 'Informe usuário/e-mail e senha.' },
+        { error: 'Informe um e-mail válido e a senha.' },
         { status: 400, headers: corsHeaders }
       );
     }
 
-    let response = NextResponse.json({ success: true });
+    const pendingCookies: { name: string; value: string; options: CookieOptions }[] = [];
 
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -49,9 +29,7 @@ export async function POST(request: Request) {
             return request.cookies ? request.cookies.getAll() : [];
           },
           setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-            cookiesToSet.forEach(({ name, value, options }) => {
-              response.cookies.set(name, value, options);
-            });
+            cookiesToSet.forEach((c) => pendingCookies.push(c));
           },
         },
       }
@@ -64,59 +42,44 @@ export async function POST(request: Request) {
 
     if (error || !data.user) {
       return NextResponse.json(
-        { error: 'Usuário ou senha incorretos no Supabase.' },
+        { error: 'Usuário ou senha incorretos.' },
         { status: 401, headers: corsHeaders }
       );
     }
 
     const displayName =
       data.user.user_metadata?.full_name ||
-      NAME_ALIASES[resolvedEmail] ||
       resolvedEmail.split('@')[0];
 
-    // Adiciona headers de CORS para permitir requisições de waarcondicionado.com.br e localhost
-    const jsonBody = {
-      success: true,
-      user: {
-        id: data.user.id,
-        email: data.user.email,
-        name: displayName,
+    const response = NextResponse.json(
+      {
+        success: true,
+        user: {
+          id: data.user.id,
+          email: data.user.email,
+          name: displayName,
+        },
       },
-    };
+      { headers: corsHeaders }
+    );
 
-    response = NextResponse.json(jsonBody);
-    response.headers.set('Access-Control-Allow-Origin', origin);
-    response.headers.set('Access-Control-Allow-Credentials', 'true');
-    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    // Aplica todos os cookies de sessão emitidos pelo Supabase SSR na resposta final
+    pendingCookies.forEach(({ name, value, options }) => {
+      response.cookies.set(name, value, options);
+    });
 
     return response;
   } catch (err: any) {
-    const origin = request.headers.get('origin') || '*';
     return NextResponse.json(
       { error: err?.message || 'Erro interno na autenticação.' },
-      {
-        status: 500,
-        headers: {
-          'Access-Control-Allow-Origin': origin,
-          'Access-Control-Allow-Credentials': 'true',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-        },
-      }
+      { status: 500, headers: corsHeaders }
     );
   }
 }
 
 export async function OPTIONS(request: Request) {
-  const origin = request.headers.get('origin') || '*';
   return new NextResponse(null, {
     status: 204,
-    headers: {
-      'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Credentials': 'true',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    },
+    headers: getCredentialedCorsHeaders(request, 'POST, OPTIONS'),
   });
 }

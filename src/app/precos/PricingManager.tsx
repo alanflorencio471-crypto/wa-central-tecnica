@@ -112,16 +112,22 @@ export default function PricingManager({ initialPricing }: { initialPricing: Pri
 
   return (
     <div className="max-w-4xl space-y-4">
-      {/* Barra de ações sticky */}
-      <div className="sticky top-14 lg:top-12 z-10 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      {/* Barra de ações sticky com destaque quando há alterações */}
+      <div
+        className={`sticky top-14 lg:top-12 z-10 backdrop-blur-sm border rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition ${
+          isDirty
+            ? 'bg-amber-50/95 border-amber-300'
+            : 'bg-white/95 border-slate-200'
+        }`}
+      >
         <div className="flex items-center gap-2 text-xs">
           {isDirty ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-              Alterações não salvas
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-semibold">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+              Você tem alterações não salvas
             </span>
           ) : (
-            <span className="text-slate-500">Todos os valores estão sincronizados.</span>
+            <span className="text-slate-500">Todos os 26 preços base estão sincronizados.</span>
           )}
         </div>
 
@@ -162,7 +168,9 @@ export default function PricingManager({ initialPricing }: { initialPricing: Pri
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white transition disabled:opacity-50"
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-white transition disabled:opacity-50 ${
+              isDirty ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-900 hover:bg-slate-800'
+            }`}
           >
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
             {saving ? 'Salvando...' : 'Salvar Tabela'}

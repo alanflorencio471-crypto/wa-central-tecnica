@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createAdminSupabase } from '@/lib/supabase/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { isAdminOrCommercial } from '@/lib/security';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -33,6 +34,10 @@ export async function GET(request: Request) {
     }
 
     if (quoteNumber) {
+      const authCtx = await getAuthenticatedUserContext();
+      if (!authCtx) {
+        return NextResponse.json({ error: 'Não autenticado.' }, { status: 401, headers: CORS_HEADERS });
+      }
       const { data, error } = await supabase
         .from('quotes')
         .select('*')
@@ -43,6 +48,12 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: 'Orçamento não encontrado.' }, { status: 404, headers: CORS_HEADERS });
       }
       return NextResponse.json({ quote: data }, { status: 200, headers: CORS_HEADERS });
+    }
+
+    // Listagem geral exige usuário autenticado
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401, headers: CORS_HEADERS });
     }
 
     // Retorna os últimos 50 orçamentos
@@ -64,6 +75,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const authCtx = await getAuthenticatedUserContext();
     const body = await request.json();
     const supabase = createAdminSupabase();
 
@@ -85,8 +97,10 @@ export async function POST(request: Request) {
       operador = 'Alan',
       itens = [],
       observacoes = '',
-      tenantId = '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
     } = body;
+
+    // Nunca confiar em tenantId vindo do corpo da requisição
+    const tenantId = authCtx?.tenantId || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
 
     if (!numero || !cliente) {
       return NextResponse.json({ error: 'Campos número e cliente são obrigatórios.' }, { status: 400, headers: CORS_HEADERS });
@@ -133,6 +147,12 @@ export async function POST(request: Request) {
 
     let savedQuote;
     if (existingQuote) {
+      if (!authCtx || !isAdminOrCommercial(authCtx.role)) {
+        return NextResponse.json(
+          { error: 'Apenas equipe comercial autenticada pode atualizar orçamentos existentes.' },
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
       const updatePayload: any = {
         customer_id: customerId,
         customer_name: cliente,

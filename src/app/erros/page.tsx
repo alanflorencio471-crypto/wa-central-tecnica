@@ -47,7 +47,7 @@ export default function ErrosPage() {
           supabase.from('user_roles').select('role').eq('user_id', user.id).single(),
         ]);
         if (prof?.full_name) setUserName(prof.full_name);
-        const metaRole = user.user_metadata?.role;
+        const metaRole = user.app_metadata?.role;
         const resolvedRole = (metaRole === 'commercial' ? 'commercial' : r?.role || 'technician') as UserRole;
         setRole(resolvedRole);
       }
@@ -186,7 +186,7 @@ export default function ErrosPage() {
             {filtered.map((err) => {
               const isOpen = expandedId === err.id || filtered.length === 1;
               return (
-                <div key={err.id} className="transition">
+                <div key={err.id} className="border-l-4 border-l-rose-500 transition">
                   <button
                     type="button"
                     onClick={() => setExpandedId(isOpen ? null : err.id)}

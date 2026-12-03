@@ -1,9 +1,17 @@
 import { NextResponse } from 'next/server';
-import { createAdminSupabase } from '@/lib/supabase/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { InventoryService } from '@/modules/inventory/inventory-service';
+import { isAdminOrCommercial } from '@/lib/security';
+
+const ALLOWED_WO_STATUSES = ['pendente', 'em_andamento', 'aguardando_aprovacao', 'concluida', 'cancelada'];
 
 export async function POST(request: Request) {
   try {
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+
     const {
       workOrderId,
       status,
@@ -17,8 +25,30 @@ export async function POST(request: Request) {
     if (!workOrderId || !status) {
       return NextResponse.json({ error: 'workOrderId e status são obrigatórios.' }, { status: 400 });
     }
+    if (!ALLOWED_WO_STATUSES.includes(status)) {
+      return NextResponse.json({ error: 'Status de OS inválido.' }, { status: 400 });
+    }
 
     const supabase = createAdminSupabase();
+
+    // Verifica existência e permissão do técnico sobre a OS
+    const { data: existingWo, error: woFetchErr } = await supabase
+      .from('work_orders')
+      .select('id, technician_id')
+      .eq('id', workOrderId)
+      .single();
+
+    if (woFetchErr || !existingWo) {
+      return NextResponse.json({ error: 'Ordem de Serviço não encontrada.' }, { status: 404 });
+    }
+
+    if (
+      !isAdminOrCommercial(authCtx.role) &&
+      existingWo.technician_id &&
+      existingWo.technician_id !== authCtx.user.id
+    ) {
+      return NextResponse.json({ error: 'Sem permissão para alterar OS atribuída a outro técnico.' }, { status: 403 });
+    }
 
     const updatePayload: any = {
       status,

@@ -19,8 +19,11 @@ export interface OrganizationSettings {
   pix_bank: string;
   warranty_days: number;
   primary_color: string;
+  accent_color?: string;
   logo_url?: string;
   warranty_terms: string;
+  responsible_name?: string;
+  technical_registry?: string;
 }
 
 export const DEFAULT_ORGANIZATION: OrganizationSettings = {
@@ -55,6 +58,24 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 export async function getOrganizationSettings(identifier = 'wa-climatizacao'): Promise<OrganizationSettings> {
   try {
     const supabase = createAdminSupabase();
+
+    // 1. Arquitetura Multi-Tenant: tenta ler da tabela `tenants` primeiro
+    let tenantQuery = supabase.from('tenants').select('*');
+    if (UUID_REGEX.test(identifier)) {
+      tenantQuery = tenantQuery.eq('id', identifier);
+    } else {
+      tenantQuery = tenantQuery.eq('slug', identifier);
+    }
+    const { data: tenantData, error: tenantErr } = await tenantQuery.maybeSingle();
+
+    if (!tenantErr && tenantData) {
+      return {
+        ...DEFAULT_ORGANIZATION,
+        ...tenantData,
+      };
+    }
+
+    // 2. Fallback legado (organization_settings) enquanto Fase 2/3 não é aplicada
     let query = supabase.from('organization_settings').select('*');
 
     if (UUID_REGEX.test(identifier)) {

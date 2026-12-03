@@ -1,13 +1,16 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
+import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { DEFAULT_ORGANIZATION, getOrganizationSettings } from '@/lib/organization';
+import { TenantProvider } from '@/components/tenant/TenantProvider';
 
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'W.A. ERP & Central Técnica | Sistema Integrado de Gestão e Climatização',
+  title: 'Central Técnica & ERP | Gestão Inteligente para Climatização',
   description:
-    'Sistema integrado de gestão empresarial (ERP), orçamentos, ordens de serviço de campo, estoque auditável e inteligência técnica HVAC da W.A. Climatização.',
+    'Plataforma integrada de gestão empresarial (ERP), orçamentos, ordens de serviço de campo, estoque auditável e inteligência técnica HVAC.',
   manifest: '/manual/manifest.json',
   robots: {
     index: false,
@@ -22,15 +25,46 @@ export const viewport: Viewport = {
   maximumScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  let tenant = DEFAULT_ORGANIZATION;
+  let memberships: any[] = [];
+  let isPlatformAdmin = false;
+
+  try {
+    const authCtx = await getAuthenticatedUserContext();
+    if (authCtx) {
+      memberships = authCtx.memberships || [];
+      isPlatformAdmin = authCtx.isPlatformAdmin || false;
+      tenant = await getOrganizationSettings(authCtx.tenantId);
+    } else {
+      tenant = await getOrganizationSettings('wa-climatizacao');
+    }
+  } catch {
+    tenant = DEFAULT_ORGANIZATION;
+  }
+
   return (
-    <html lang="pt-BR">
+    <html
+      lang="pt-BR"
+      style={
+        {
+          '--tenant-primary': tenant.primary_color || '#0B2545',
+          '--tenant-accent': tenant.accent_color || '#0EA5E9',
+        } as React.CSSProperties
+      }
+    >
       <body className={`${inter.className} antialiased min-h-screen bg-slate-100 text-slate-900`}>
-        {children}
+        <TenantProvider
+          tenant={tenant}
+          memberships={memberships}
+          isPlatformAdmin={isPlatformAdmin}
+        >
+          {children}
+        </TenantProvider>
       </body>
     </html>
   );

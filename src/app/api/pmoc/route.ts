@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server';
-import { createAdminSupabase } from '@/lib/supabase/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { getPmocContracts } from '@/lib/pmoc';
+import { isAdminOrCommercial } from '@/lib/security';
 
 export async function GET() {
   try {
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+
     const contracts = await getPmocContracts();
     return NextResponse.json({ success: true, contracts });
   } catch (err: any) {
@@ -13,18 +19,25 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+    if (!isAdminOrCommercial(authCtx.role)) {
+      return NextResponse.json({ error: 'Sem permissão para gerenciar contratos PMOC.' }, { status: 403 });
+    }
+
     const body = await request.json();
     const action = body.action || 'create';
 
     const supabase = createAdminSupabase();
+    const tenantId = authCtx.tenantId;
 
     // 1. Criar novo Contrato PMOC
     if (action === 'create') {
       const year = new Date().getFullYear();
       const count = Math.floor(Math.random() * 900) + 100;
       const contractNumber = body.contract_number || `PMOC-${year}-${count}`;
-
-      const tenantId = body.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
 
       const payload = {
         tenant_id: tenantId,
@@ -64,8 +77,6 @@ export async function POST(request: Request) {
       const year = new Date().getFullYear();
       const randomSeq = Math.floor(Math.random() * 900) + 100;
       const orderNumber = `OS-PMOC-${year}-${randomSeq}`;
-
-      const tenantId = body.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
 
       const osPayload = {
         tenant_id: tenantId,

@@ -293,13 +293,22 @@ export default async function PropostaPage({
           {(() => {
             let obsText = '';
             if (quote.notes) {
-              try {
-                const parsed = JSON.parse(quote.notes);
-                if (parsed && typeof parsed === 'object') {
-                  obsText = String(parsed.obs_comercial || '').trim();
+              const cleanedNotes = String(quote.notes)
+                .replace(/\|?\s*\[WA:(?:[1-5]|NR_SENT|NR|WAIT_EQUIP|WAIT_OBRA|WAIT_APPROVAL)\][^|]*/g, '')
+                .replace(/\|?\s*❓[^|]*/g, '')
+                .trim();
+              if (cleanedNotes) {
+                try {
+                  const parsed = JSON.parse(cleanedNotes);
+                  if (parsed && typeof parsed === 'object') {
+                    obsText = String(parsed.obs_comercial || '').trim();
+                  }
+                } catch {
+                  // Nunca exibe JSON bruto para o cliente
+                  if (!cleanedNotes.startsWith('{') && !cleanedNotes.startsWith('[')) {
+                    obsText = cleanedNotes;
+                  }
                 }
-              } catch {
-                obsText = String(quote.notes).trim();
               }
             }
             if (!obsText) return null;

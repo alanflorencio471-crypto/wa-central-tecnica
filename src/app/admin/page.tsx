@@ -65,8 +65,8 @@ export default async function AdminPage({
   );
   const metaRoleByUser = new Map<string, string>(
     (authUsersRes?.data?.users || [])
-      .filter((u: any) => u.user_metadata?.role)
-      .map((u: any) => [u.id, String(u.user_metadata.role)])
+      .filter((u: any) => u.app_metadata?.role)
+      .map((u: any) => [u.id, String(u.app_metadata.role)])
   );
   const profiles =
     adminProfiles && adminProfiles.length > 0
@@ -103,7 +103,8 @@ export default async function AdminPage({
       email,
       password,
       email_confirm: true,
-      user_metadata: { full_name: fullName, phone, role },
+      user_metadata: { full_name: fullName, phone },
+      app_metadata: { role },
     });
 
     if (authErr || !created.user) {
@@ -453,14 +454,31 @@ export default async function AdminPage({
                         : userRole === 'commercial'
                         ? 'Orçamentista'
                         : 'Técnico';
+                    const roleBadgeCls =
+                      userRole === 'admin'
+                        ? 'bg-slate-900 text-white'
+                        : userRole === 'commercial'
+                        ? 'bg-sky-50 text-sky-800 border border-sky-200'
+                        : 'bg-emerald-50 text-emerald-800 border border-emerald-200';
+                    const isBlocked = p.status === 'blocked';
                     return (
-                      <li key={p.id} className="py-2.5 flex items-center justify-between gap-2">
+                      <li
+                        key={p.id}
+                        className={`py-2.5 px-2 -mx-2 rounded-lg flex items-center justify-between gap-2 ${
+                          isBlocked ? 'bg-amber-50/60 border-l-4 border-l-amber-500' : ''
+                        }`}
+                      >
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-800 truncate">
                             {p.full_name}{' '}
-                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium ml-1">
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ml-1 ${roleBadgeCls}`}>
                               {roleLabel}
                             </span>
+                            {isBlocked && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold ml-1">
+                                Bloqueado
+                              </span>
+                            )}
                           </p>
                           <p className="text-slate-500 truncate">
                             {p.email}

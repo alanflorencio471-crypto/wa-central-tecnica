@@ -55,7 +55,7 @@ export default function ProcedimentosPage() {
           supabase.from('user_roles').select('role').eq('user_id', user.id).single(),
         ]);
         if (prof?.full_name) setUserName(prof.full_name);
-        const metaRole = user.user_metadata?.role;
+        const metaRole = user.app_metadata?.role;
         setRole((metaRole === 'commercial' ? 'commercial' : r?.role || 'technician') as UserRole);
       }
 
@@ -179,8 +179,15 @@ export default function ProcedimentosPage() {
                 : [];
               const doneCount = steps.filter((st: any) => checkedSteps[`${proc.id}-${st.id}`]).length;
 
+              const accentCls =
+                steps.length > 0 && doneCount === steps.length
+                  ? 'border-l-4 border-l-emerald-500 bg-emerald-50/20'
+                  : doneCount > 0
+                  ? 'border-l-4 border-l-amber-500 bg-amber-50/20'
+                  : 'border-l-4 border-l-slate-200';
+
               return (
-                <div key={proc.id}>
+                <div key={proc.id} className={accentCls}>
                   <button
                     type="button"
                     onClick={() => setExpandedId(isOpen ? null : proc.id)}

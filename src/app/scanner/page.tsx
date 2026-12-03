@@ -51,7 +51,7 @@ export default function ScannerPage() {
         supabase.from('user_roles').select('role').eq('user_id', user.id).single(),
       ]);
       if (prof?.full_name) setUserName(prof.full_name);
-      const metaRole = user.user_metadata?.role;
+      const metaRole = user.app_metadata?.role;
       setRole((metaRole === 'commercial' ? 'commercial' : r?.role || 'technician') as UserRole);
     }
     loadUser();

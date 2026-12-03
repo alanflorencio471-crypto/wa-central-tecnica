@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
+import { useTenant } from '@/components/tenant/TenantProvider';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -126,11 +127,15 @@ export function AppShell({ children, userName, role }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { tenant, memberships, isPlatformAdmin, switchTenant } = useTenant();
 
-  const visibleAreas = AREAS.filter((area) => area.roles.includes(role)).map((area) => {
-    const allowedTabs = area.tabs.filter((t) => t.roles.includes(role));
+  // Normaliza owner/manager para o conjunto de menus de admin
+  const menuRole: UserRole = role === 'owner' || role === 'manager' ? 'admin' : role;
+
+  const visibleAreas = AREAS.filter((area) => area.roles.includes(menuRole)).map((area) => {
+    const allowedTabs = area.tabs.filter((t) => t.roles.includes(menuRole));
     const defaultHref =
-      area.id === 'base-tecnica' && role === 'commercial'
+      area.id === 'base-tecnica' && menuRole === 'commercial'
         ? '/equipamentos'
         : allowedTabs[0]?.href || area.href;
     return { ...area, href: defaultHref, tabs: allowedTabs };
@@ -171,8 +176,12 @@ export function AppShell({ children, userName, role }: AppShellProps) {
         ];
 
   const roleLabel =
-    role === 'admin'
+    role === 'owner'
+      ? 'Proprietário'
+      : role === 'admin'
       ? 'Administrador'
+      : role === 'manager'
+      ? 'Gestor'
       : role === 'commercial'
       ? 'Orçamentista'
       : role === 'client'
@@ -190,16 +199,43 @@ export function AppShell({ children, userName, role }: AppShellProps) {
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-slate-900">
       {/* SIDEBAR DESKTOP MINIMALISTA (5 ÁREAS) */}
       <aside className="hidden lg:flex lg:w-56 lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/90 z-30">
-        <div className="px-4 h-14 border-b border-slate-100 flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#0B2545] flex items-center justify-center shrink-0">
-            <Snowflake className="w-4 h-4 text-sky-400" />
+        <div className="px-4 py-3 border-b border-slate-100 space-y-2">
+          <div className="flex items-center gap-2.5">
+            <div
+              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 overflow-hidden"
+              style={{ backgroundColor: tenant.primary_color || '#0B2545' }}
+            >
+              {tenant.logo_url ? (
+                <img
+                  src={tenant.logo_url}
+                  alt={tenant.company_name}
+                  className="w-full h-full object-contain p-1"
+                />
+              ) : (
+                <Snowflake className="w-4 h-4 text-sky-400" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <span className="font-bold text-xs tracking-tight text-slate-900 block truncate">
+                {tenant.company_name || 'Central Operacional'}
+              </span>
+              <span className="text-[10px] text-slate-400 block truncate">Central Operacional</span>
+            </div>
           </div>
-          <div className="min-w-0">
-            <span className="font-bold text-xs tracking-tight text-slate-900 block truncate">
-              W.A. Climatização
-            </span>
-            <span className="text-[10px] text-slate-400 block truncate">Central Operacional</span>
-          </div>
+          {memberships.length > 1 && (
+            <select
+              aria-label="Alternar empresa"
+              value={tenant.id || ''}
+              onChange={(e) => switchTenant(e.target.value)}
+              className="w-full text-[11px] font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-slate-400"
+            >
+              {memberships.map((m) => (
+                <option key={m.tenantId} value={m.tenantId}>
+                  {m.companyName || m.slug || m.tenantId}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto">
@@ -221,6 +257,22 @@ export function AppShell({ children, userName, role }: AppShellProps) {
               </Link>
             );
           })}
+
+          {isPlatformAdmin && (
+            <div className="pt-3 mt-3 border-t border-slate-100">
+              <Link
+                href="/super-admin"
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-semibold transition ${
+                  pathname.startsWith('/super-admin')
+                    ? 'bg-sky-600 text-white'
+                    : 'text-sky-700 bg-sky-50/70 hover:bg-sky-100/80'
+                }`}
+              >
+                <Settings className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Super-Admin SaaS</span>
+              </Link>
+            </div>
+          )}
         </nav>
 
         <div className="p-3 border-t border-slate-100">

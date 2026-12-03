@@ -1,4 +1,5 @@
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { sanitizePostgrestValue } from '@/lib/security';
 
 export interface PmocEquipment {
   tag: string; // Ex: AC-01
@@ -160,12 +161,15 @@ export async function getPmocContracts(): Promise<PmocContract[]> {
  * Busca um contrato PMOC específico por share_token ou id
  */
 export async function getPmocContractByTokenOrId(identifier: string): Promise<PmocContract | null> {
+  const safeId = sanitizePostgrestValue(identifier);
+  if (!safeId) return null;
+
   try {
     const supabase = createAdminSupabase();
     const { data, error } = await supabase
       .from('pmoc_contracts')
       .select('*')
-      .or(`share_token.eq.${identifier},id.eq.${identifier}`)
+      .or(`share_token.eq.${safeId},id.eq.${safeId}`)
       .maybeSingle();
 
     if (!error && data) {

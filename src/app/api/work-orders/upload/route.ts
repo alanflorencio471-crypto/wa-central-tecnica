@@ -1,10 +1,19 @@
 import { NextResponse } from 'next/server';
-import { createAdminSupabase } from '@/lib/supabase/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { isAdminOrCommercial } from '@/lib/security';
 
 export const maxDuration = 60;
 
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
+const ALLOWED_MIME_PREFIXES = ['image/', 'application/pdf'];
+
 export async function POST(request: Request) {
   try {
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     const workOrderId = formData.get('workOrderId') as string | null;
@@ -18,10 +27,39 @@ export async function POST(request: Request) {
     }
 
     const supabase = createAdminSupabase();
+
+    // Verifica existência e permissão sobre a OS
+    const { data: existingWo, error: woErr } = await supabase
+      .from('work_orders')
+      .select('id, technician_id')
+      .eq('id', workOrderId)
+      .single();
+
+    if (woErr || !existingWo) {
+      return NextResponse.json({ error: 'Ordem de Serviço não encontrada.' }, { status: 404 });
+    }
+
+    if (
+      !isAdminOrCommercial(authCtx.role) &&
+      existingWo.technician_id &&
+      existingWo.technician_id !== authCtx.user.id
+    ) {
+      return NextResponse.json({ error: 'Sem permissão para registrar mídia nesta OS.' }, { status: 403 });
+    }
+
     let publicUrl: string | null = null;
 
     if (file && file.size > 0) {
-      const ext = file.name.split('.').pop() || 'jpg';
+      if (file.size > MAX_UPLOAD_BYTES) {
+        return NextResponse.json({ error: 'Arquivo excede o limite de 15 MB.' }, { status: 400 });
+      }
+      const mime = file.type || 'image/jpeg';
+      if (!ALLOWED_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix))) {
+        return NextResponse.json({ error: 'Tipo de arquivo não permitido. Envie apenas imagens ou PDF.' }, { status: 400 });
+      }
+
+      const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const ext = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'pdf'].includes(rawExt) ? rawExt : 'jpg';
       const cleanFileName = `${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${ext}`;
       const storagePath = `wo-${workOrderId}/${cleanFileName}`;
 

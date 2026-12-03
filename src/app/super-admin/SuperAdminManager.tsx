@@ -1,0 +1,424 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  Building2,
+  Plus,
+  ShieldCheck,
+  CheckCircle2,
+  PauseCircle,
+  AlertTriangle,
+  Users,
+  Sparkles,
+  Loader2,
+  X,
+} from 'lucide-react';
+
+interface PlanRow {
+  id: string;
+  slug: string;
+  name: string;
+  price_monthly_cents: number;
+  max_users: number;
+  max_monthly_ai_calls: number;
+}
+
+interface TenantRow {
+  id: string;
+  slug: string;
+  company_name: string;
+  cnpj?: string | null;
+  city?: string | null;
+  state?: string | null;
+  whatsapp?: string | null;
+  primary_color?: string;
+  status: 'trialing' | 'active' | 'past_due' | 'suspended' | 'canceled';
+  plan_id?: string | null;
+  active_users: number;
+  plans?: PlanRow | null;
+  created_at: string;
+}
+
+const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
+  active: { label: 'Ativa', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  trialing: { label: 'Trial', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+  past_due: { label: 'Inadimplente', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+  suspended: { label: 'Suspensa', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+  canceled: { label: 'Cancelada', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+};
+
+export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolean }) {
+  const [loading, setLoading] = useState(true);
+  const [migrated, setMigrated] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [tenants, setTenants] = useState<TenantRow[]>([]);
+  const [plans, setPlans] = useState<PlanRow[]>([]);
+  const [showCreate, setShowCreate] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const [form, setForm] = useState({
+    company_name: '',
+    slug: '',
+    cnpj: '',
+    city: '',
+    whatsapp: '',
+    plan_id: '',
+    owner_name: '',
+    owner_email: '',
+    owner_password: '',
+  });
+
+  async function loadData() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/manual/api/super-admin/tenants', { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error || 'Sem acesso ao painel Super-Admin.');
+        setMigrated(false);
+      } else {
+        setMigrated(Boolean(data.migrated));
+        setTenants(data.tenants || []);
+        setPlans(data.plans || []);
+        if (data.error) setError(data.error);
+      }
+    } catch (e: any) {
+      setError(e?.message || 'Erro de conexão.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  async function handleCreateTenant(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch('/manual/api/super-admin/tenants', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create_tenant', ...form }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error || 'Erro ao criar empresa.');
+      } else {
+        setShowCreate(false);
+        setForm({
+          company_name: '',
+          slug: '',
+          cnpj: '',
+          city: '',
+          whatsapp: '',
+          plan_id: '',
+          owner_name: '',
+          owner_email: '',
+          owner_password: '',
+        });
+        await loadData();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleStatusChange(tenantId: string, status: string) {
+    const res = await fetch('/manual/api/super-admin/tenants', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'update_status', tenantId, status }),
+    });
+    if (res.ok) await loadData();
+  }
+
+  async function handlePlanChange(tenantId: string, planId: string) {
+    const res = await fetch('/manual/api/super-admin/tenants', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'change_plan', tenantId, planId }),
+    });
+    if (res.ok) await loadData();
+  }
+
+  const activeCount = tenants.filter((t) => t.status === 'active' || t.status === 'trialing').length;
+  const suspendedCount = tenants.filter((t) => t.status === 'suspended' || t.status === 'past_due').length;
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full mb-1.5">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            Painel Central SaaS
+          </div>
+          <h1 className="text-xl font-bold text-slate-900">Empresas & Assinaturas</h1>
+          <p className="text-xs text-slate-500">
+            Gerencie tenants ativos, planos contratados, limites de usuários e bloqueios operacionais.
+          </p>
+        </div>
+
+        {migrated && isPlatformAdmin && (
+          <button
+            onClick={() => setShowCreate(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
+          >
+            <Plus className="w-4 h-4" />
+            Nova Empresa
+          </button>
+        )}
+      </div>
+
+      {/* Aviso quando migrations da Fase 2 ainda não foram rodadas */}
+      {!migrated && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <div className="text-xs text-amber-900 space-y-1">
+            <p className="font-semibold">Aguardando aplicação das migrations Multi-Tenant no Supabase</p>
+            <p>
+              {error ||
+                'Execute os 3 arquivos SQL da Fase 2 em supabase/migrations/20261203_01..03 no SQL Editor do Supabase para ativar o painel multi-tenant.'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4">
+          <p className="text-[11px] font-medium text-slate-500">Total de Empresas</p>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{tenants.length}</p>
+        </div>
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4">
+          <p className="text-[11px] font-medium text-slate-500">Ativas / Trial</p>
+          <p className="text-2xl font-bold text-emerald-700 mt-1">{activeCount}</p>
+        </div>
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4">
+          <p className="text-[11px] font-medium text-slate-500">Suspensas / Inadimplentes</p>
+          <p className="text-2xl font-bold text-amber-600 mt-1">{suspendedCount}</p>
+        </div>
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4">
+          <p className="text-[11px] font-medium text-slate-500">Planos Configurados</p>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{plans.length}</p>
+        </div>
+      </div>
+
+      {/* Tabela de Empresas */}
+      <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden">
+        {loading ? (
+          <div className="p-10 flex items-center justify-center gap-2 text-xs text-slate-500">
+            <Loader2 className="w-4 h-4 animate-spin" /> Carregando empresas...
+          </div>
+        ) : tenants.length === 0 ? (
+          <div className="p-10 text-center text-xs text-slate-500">
+            Nenhuma empresa cadastrada na tabela <code className="font-mono">tenants</code> ainda.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  <th className="px-4 py-3">Empresa</th>
+                  <th className="px-4 py-3">Plano</th>
+                  <th className="px-4 py-3">Limites</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {tenants.map((t) => {
+                  const badge = STATUS_BADGE[t.status] || STATUS_BADGE.active;
+                  return (
+                    <tr key={t.id} className="hover:bg-slate-50/60">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className="w-7 h-7 rounded-md flex items-center justify-center text-white shrink-0"
+                            style={{ backgroundColor: t.primary_color || '#0B2545' }}
+                          >
+                            <Building2 className="w-3.5 h-3.5" />
+                          </div>
+                          <div>
+                            <p className="font-semibold text-slate-900">{t.company_name}</p>
+                            <p className="text-[11px] text-slate-400">
+                              {t.slug} {t.city ? `· ${t.city}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <select
+                          value={t.plan_id || ''}
+                          onChange={(e) => handlePlanChange(t.id, e.target.value)}
+                          className="text-xs border border-slate-200 rounded-md px-2 py-1 bg-white text-slate-700"
+                        >
+                          {plans.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name} (R$ {(p.price_monthly_cents / 100).toFixed(0)}/mês)
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        <div className="flex items-center gap-3 text-[11px]">
+                          <span className="inline-flex items-center gap-1">
+                            <Users className="w-3.5 h-3.5 text-slate-400" />
+                            {t.active_users}/{t.plans?.max_users ?? '∞'}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Sparkles className="w-3.5 h-3.5 text-slate-400" />
+                            {t.plans?.max_monthly_ai_calls ?? '∞'} IA/mês
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${badge.cls}`}>
+                          {badge.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {t.status === 'suspended' ? (
+                          <button
+                            onClick={() => handleStatusChange(t.id, 'active')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-semibold"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Reativar
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handleStatusChange(t.id, 'suspended')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-semibold"
+                          >
+                            <PauseCircle className="w-3.5 h-3.5" /> Suspender
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modal Nova Empresa */}
+      {showCreate && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-900">Cadastrar Nova Empresa (Tenant)</h2>
+              <button onClick={() => setShowCreate(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateTenant} className="p-5 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="block font-medium text-slate-700 mb-1">Nome da Empresa *</label>
+                  <input
+                    required
+                    value={form.company_name}
+                    onChange={(e) => setForm({ ...form, company_name: e.target.value })}
+                    placeholder="Ex.: Clima Sul Refrigeração"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Slug (Subdomínio)</label>
+                  <input
+                    value={form.slug}
+                    onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                    placeholder="clima-sul"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Plano</label>
+                  <select
+                    value={form.plan_id}
+                    onChange={(e) => setForm({ ...form, plan_id: e.target.value })}
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white"
+                  >
+                    <option value="">Starter (Padrão)</option>
+                    {plans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Cidade</label>
+                  <input
+                    value={form.city}
+                    onChange={(e) => setForm({ ...form, city: e.target.value })}
+                    placeholder="Campinas"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">WhatsApp</label>
+                  <input
+                    value={form.whatsapp}
+                    onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+                    placeholder="5519999999999"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100">
+                <p className="font-semibold text-slate-800 mb-2">Proprietário Inicial (Opcional)</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    value={form.owner_name}
+                    onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
+                    placeholder="Nome do responsável"
+                    className="border border-slate-200 rounded-lg px-3 py-2"
+                  />
+                  <input
+                    type="email"
+                    value={form.owner_email}
+                    onChange={(e) => setForm({ ...form, owner_email: e.target.value })}
+                    placeholder="email@empresa.com.br"
+                    className="border border-slate-200 rounded-lg px-3 py-2"
+                  />
+                  <input
+                    type="password"
+                    value={form.owner_password}
+                    onChange={(e) => setForm({ ...form, owner_password: e.target.value })}
+                    placeholder="Senha inicial (mín. 6 caracteres)"
+                    className="col-span-2 border border-slate-200 rounded-lg px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(false)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-200 text-slate-600 font-medium"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {saving ? 'Criando...' : 'Criar Empresa'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

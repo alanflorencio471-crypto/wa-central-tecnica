@@ -1,15 +1,20 @@
 import { NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { InventoryService } from '@/modules/inventory/inventory-service';
+import { isAdminOrCommercial } from '@/lib/security';
 
 export async function GET(request: Request) {
   try {
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category') || undefined;
     const alertsOnly = searchParams.get('alerts') === 'true';
 
-    const authCtx = await getAuthenticatedUserContext();
-    const tenantId = authCtx?.tenantId || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
+    const tenantId = authCtx.tenantId;
     const supabase = createAdminSupabase();
 
     if (alertsOnly) {
@@ -27,8 +32,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const authCtx = await getAuthenticatedUserContext();
-    const tenantId = authCtx?.tenantId || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
-    const performedBy = authCtx?.profile?.full_name || 'Usuário do Sistema';
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+
+    const tenantId = authCtx.tenantId;
+    const performedBy = authCtx.profile?.full_name || 'Usuário do Sistema';
 
     const body = await request.json();
     const action = body.action || 'movement';
@@ -66,6 +75,9 @@ export async function POST(request: Request) {
     }
 
     if (action === 'create_item') {
+      if (!isAdminOrCommercial(authCtx.role)) {
+        return NextResponse.json({ error: 'Sem permissão para cadastrar novos itens de estoque.' }, { status: 403 });
+      }
       const {
         code,
         name,

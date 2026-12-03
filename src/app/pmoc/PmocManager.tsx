@@ -209,24 +209,24 @@ export function PmocManager({ initialContracts }: Props) {
         </button>
       </div>
 
-      {/* Métricas enxutas e reais */}
+      {/* Métricas enxutas com destaque semântico */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
-          <span className="text-[11px] font-medium text-slate-500 block">Receita Recorrente (MRR)</span>
-          <div className="text-xl font-semibold text-slate-900 mt-0.5">{formatBRL(totalMrr)}</div>
+        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-emerald-500">
+          <span className="text-xs font-medium text-slate-600 block">Receita Recorrente (MRR)</span>
+          <div className="text-2xl font-bold text-emerald-700 tabular-nums mt-1">{formatBRL(totalMrr)}</div>
         </div>
 
-        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
-          <span className="text-[11px] font-medium text-slate-500 block">Contratos Ativos</span>
-          <div className="text-xl font-semibold text-slate-900 mt-0.5">
+        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-sky-500">
+          <span className="text-xs font-medium text-slate-600 block">Contratos Ativos</span>
+          <div className="text-2xl font-bold text-slate-900 mt-1">
             {activeContracts.length}{' '}
             <span className="text-xs font-normal text-slate-400">de {contracts.length}</span>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
-          <span className="text-[11px] font-medium text-slate-500 block">Máquinas em PMOC</span>
-          <div className="text-xl font-semibold text-slate-900 mt-0.5">{totalEquipments} aparelhos</div>
+        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-slate-900">
+          <span className="text-xs font-medium text-slate-600 block">Máquinas em PMOC</span>
+          <div className="text-2xl font-bold text-slate-900 mt-1">{totalEquipments} aparelhos</div>
         </div>
       </div>
 
@@ -284,7 +284,11 @@ export function PmocManager({ initialContracts }: Props) {
             return (
               <div
                 key={contract.id}
-                className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 space-y-3.5 hover:border-slate-300 transition"
+                className={`bg-white rounded-xl p-4 sm:p-5 border space-y-3.5 transition ${
+                  contract.status === 'ativo'
+                    ? 'border-slate-200 border-l-4 border-l-emerald-500 hover:border-slate-300'
+                    : 'border-amber-300 border-l-4 border-l-amber-500 bg-amber-50/25'
+                }`}
               >
                 {/* Cabeçalho do Card */}
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">

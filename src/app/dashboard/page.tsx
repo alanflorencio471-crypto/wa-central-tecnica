@@ -2,8 +2,9 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { AppShell } from '@/components/layout/AppShell';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { DashboardCommercialCard } from './DashboardCommercialCard';
 import { scheduleLabel } from '@/lib/agenda';
 import {
   ArrowRight,
@@ -17,9 +18,17 @@ import {
   DollarSign,
   MapPin,
   CheckCircle2,
+  AlertCircle,
+  TrendingUp,
+  Clock,
+  UserX,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
+
+function brl(v: number) {
+  return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
 
 export default async function DashboardPage() {
   const ctx = await getAuthenticatedUserContext();
@@ -34,45 +43,74 @@ export default async function DashboardPage() {
     isManager
       ? admin
           .from('quotes')
-          .select('id, quote_number, customer_name, customer_city, equipment_brand, equipment_btus, quantity, total, status, created_at')
+          .select(
+            'id, quote_number, customer_name, customer_city, service_type, equipment_brand, equipment_btus, quantity, total, total_pix, status, notes, created_at'
+          )
           .order('created_at', { ascending: false })
-          .limit(100)
+          .limit(200)
       : Promise.resolve({ data: [] as any[] }),
     !isClient
       ? admin
           .from('work_orders')
-          .select('id, order_number, customer_name, customer_city, customer_address, equipment_brand, equipment_model, status, scheduled_for, technician_id, technician_name, created_at')
+          .select(
+            'id, order_number, customer_name, customer_city, customer_address, equipment_brand, equipment_model, status, scheduled_for, technician_id, technician_name, total_service, total_additionals, created_at'
+          )
           .neq('status', 'cancelada')
-          .neq('status', 'concluida')
           .order('scheduled_for', { ascending: true, nullsFirst: true })
-          .limit(100)
+          .limit(200)
       : Promise.resolve({ data: [] as any[] }),
   ]);
 
   const allQuotes = quotes || [];
-  const allWOs = (workOrders || []).filter((wo: any) =>
+  const allWOsRaw = (workOrders || []).filter((wo: any) =>
     role === 'technician' ? !wo.technician_id || wo.technician_id === ctx.user.id : true
   );
+  const openWOs = allWOsRaw.filter((wo: any) => wo.status !== 'concluida');
+  const doneWOs = allWOsRaw.filter((wo: any) => wo.status === 'concluida');
 
+  // Segmentação Comercial (com valores reais em R$)
   const pendingLeads = allQuotes.filter((q: any) => q.status === 'Pendente' && !(Number(q.total) > 0));
-  const openQuotes = allQuotes.filter((q: any) => q.status === 'Pendente' && Number(q.total) > 0);
-  const unscheduledWOs = allWOs.filter((wo: any) => !wo.scheduled_for);
-  const scheduledWOs = allWOs.filter((wo: any) => !!wo.scheduled_for);
+  const negotiatingQuotes = allQuotes.filter((q: any) => q.status === 'Pendente' && Number(q.total) > 0);
+  const approvedQuotes = allQuotes.filter((q: any) => q.status === 'Aprovado');
 
+  const negotiatingTotal = negotiatingQuotes.reduce((s: number, q: any) => s + (Number(q.total) || 0), 0);
+  const approvedTotal = approvedQuotes.reduce((s: number, q: any) => s + (Number(q.total) || 0), 0);
+  const conversionRate =
+    allQuotes.length > 0 ? Math.round((approvedQuotes.length / allQuotes.length) * 100) : 0;
+
+  // Segmentação Operacional
+  const unscheduledWOs = openWOs.filter((wo: any) => !wo.scheduled_for);
+  const scheduledWOs = openWOs.filter((wo: any) => !!wo.scheduled_for);
+  const unassignedWOs = scheduledWOs.filter((wo: any) => !wo.technician_id);
+  const openWOsValue = openWOs.reduce(
+    (s: number, wo: any) => s + (Number(wo.total_service) || 0) + (Number(wo.total_additionals) || 0),
+    0
+  );
+
+  // Fila comercial aberta (Pendentes: sem preço primeiro, depois em negociação/follow-up)
+  const openCommercialQuotes = [...pendingLeads, ...negotiatingQuotes];
+
+  // Fila prioritária operacional: Aprovados sem data primeiro, depois agendados
+  const priorityOperation = [
+    ...unscheduledWOs.slice(0, 4),
+    ...scheduledWOs.slice(0, Math.max(0, 6 - Math.min(unscheduledWOs.length, 4))),
+  ];
+
+  const totalUrgent = pendingLeads.length + unscheduledWOs.length + unassignedWOs.length;
   const firstName = (profile.full_name || 'Equipe').split(' ')[0];
 
   if (isClient) {
     return (
       <AppShell userName={profile.full_name} role={role}>
         <div className="max-w-3xl space-y-5">
-          <PageHeader
-            title={`Olá, ${firstName}`}
-            description="Bem-vindo à Central da W.A. Climatização."
-          />
+          <div>
+            <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Olá, {firstName}</h1>
+            <p className="text-xs text-slate-500 mt-0.5">Bem-vindo à Central da W.A. Climatização.</p>
+          </div>
           <EmptyState
             icon={<CheckCircle2 className="w-5 h-5" />}
             title="Área do Cliente"
-            description="Para acompanhar um orçamento, agendar uma visita ou visualizar um atendimento em andamento, utilize o link enviado no seu WhatsApp."
+            description="Para acompanhar um orçamento, agendar uma visita ou ver um atendimento ao vivo, utilize o link enviado no seu WhatsApp."
             action={
               <Link
                 href="/apresentacao"
@@ -90,25 +128,31 @@ export default async function DashboardPage() {
   return (
     <AppShell userName={profile.full_name} role={role}>
       <div className="space-y-5">
-        <PageHeader
-          title={`Olá, ${firstName}`}
-          description={
-            isManager
-              ? 'Resumo do que precisa da sua atenção agora.'
-              : 'Seus atendimentos ativos e ferramentas de campo.'
-          }
-          actions={
-            isManager ? (
+        {/* Cabeçalho */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+              Hoje · Olá, {firstName}
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isManager
+                ? 'Acompanhe valores em aberto, aprovações e o que exige sua ação imediata.'
+                : 'Seus atendimentos ativos e ferramentas técnicas de campo.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isManager ? (
               <>
                 <Link
                   href="/orcamentos"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition"
+                  className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition"
                 >
                   <FileText className="w-3.5 h-3.5" /> Orçamentos
                 </Link>
                 <Link
                   href="/agenda"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition"
+                  className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
                 >
                   <Calendar className="w-3.5 h-3.5" /> Agenda
                 </Link>
@@ -117,151 +161,199 @@ export default async function DashboardPage() {
               <>
                 <Link
                   href="/ordens-servico"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition"
+                  className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition"
                 >
                   <Wrench className="w-3.5 h-3.5" /> Minhas OS
                 </Link>
                 <Link
                   href="/scanner"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition"
+                  className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
                 >
                   <Camera className="w-3.5 h-3.5" /> Ler Etiqueta
                 </Link>
               </>
-            )
-          }
-        />
-
-        {/* Indicadores enxutos */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {isManager ? (
-            <>
-              <Link
-                href="/orcamentos"
-                className="bg-white border border-slate-200 rounded-xl p-3.5 hover:border-slate-300 transition"
-              >
-                <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
-                  {pendingLeads.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
-                  Aguardando preço
-                </span>
-                <span className="text-xl font-semibold text-slate-900 mt-1 block">
-                  {pendingLeads.length}
-                </span>
-              </Link>
-              <Link
-                href="/orcamentos"
-                className="bg-white border border-slate-200 rounded-xl p-3.5 hover:border-slate-300 transition"
-              >
-                <span className="text-[11px] font-medium text-slate-500 block">Em negociação</span>
-                <span className="text-xl font-semibold text-slate-900 mt-1 block">
-                  {openQuotes.length}
-                </span>
-              </Link>
-              <Link
-                href="/agenda"
-                className="bg-white border border-slate-200 rounded-xl p-3.5 hover:border-slate-300 transition"
-              >
-                <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
-                  {unscheduledWOs.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
-                  Aprovados sem data
-                </span>
-                <span className="text-xl font-semibold text-slate-900 mt-1 block">
-                  {unscheduledWOs.length}
-                </span>
-              </Link>
-              <Link
-                href="/ordens-servico"
-                className="bg-white border border-slate-200 rounded-xl p-3.5 hover:border-slate-300 transition"
-              >
-                <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
-                  {scheduledWOs.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />}
-                  Agendados / Em campo
-                </span>
-                <span className="text-xl font-semibold text-slate-900 mt-1 block">
-                  {scheduledWOs.length}
-                </span>
-              </Link>
-            </>
-          ) : (
-            <>
-              <Link
-                href="/agenda"
-                className="bg-white border border-slate-200 rounded-xl p-3.5 hover:border-slate-300 transition"
-              >
-                <span className="text-[11px] font-medium text-slate-500 block">Atendimentos agendados</span>
-                <span className="text-xl font-semibold text-slate-900 mt-1 block">{scheduledWOs.length}</span>
-              </Link>
-              <Link
-                href="/ordens-servico"
-                className="bg-white border border-slate-200 rounded-xl p-3.5 hover:border-slate-300 transition"
-              >
-                <span className="text-[11px] font-medium text-slate-500 block">OS abertas</span>
-                <span className="text-xl font-semibold text-slate-900 mt-1 block">{allWOs.length}</span>
-              </Link>
-            </>
-          )}
+            )}
+          </div>
         </div>
 
-        {/* Blocos de Ação Imediata */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-          {isManager && (
-            <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                <h2 className="text-xs font-semibold text-slate-800">
-                  Novos Leads Aguardando Preço ({pendingLeads.length})
-                </h2>
-                <Link
-                  href="/orcamentos"
-                  className="text-xs font-medium text-sky-700 hover:underline inline-flex items-center gap-1"
-                >
-                  Ver todos <ArrowRight className="w-3 h-3" />
-                </Link>
+        {/* FAIXA DE ATENÇÃO IMEDIATA (chama o olho para o que está travado agora) */}
+        {isManager && totalUrgent > 0 && (
+          <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5 text-xs text-amber-950">
+              <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                <AlertCircle className="w-4 h-4" />
               </div>
-              {pendingLeads.length === 0 ? (
-                <p className="p-6 text-xs text-slate-500 text-center">
-                  Nenhum lead pendente de precificação.
+              <div>
+                <p className="font-semibold text-sm text-amber-950">
+                  {totalUrgent} {totalUrgent === 1 ? 'pendência precisa' : 'pendências precisam'} da sua atenção agora
                 </p>
+                <p className="text-amber-900/90 mt-0.5">
+                  {[
+                    pendingLeads.length > 0 && `${pendingLeads.length} lead(s) aguardando preço`,
+                    unscheduledWOs.length > 0 && `${unscheduledWOs.length} aprovado(s) sem data`,
+                    unassignedWOs.length > 0 && `${unassignedWOs.length} agendado(s) sem técnico`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {pendingLeads.length > 0 ? (
+                <Link
+                  href={`/orcamentos?refinar=${encodeURIComponent(pendingLeads[0].quote_number)}`}
+                  className="h-8 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                >
+                  Precificar agora <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              ) : unscheduledWOs.length > 0 ? (
+                <Link
+                  href={`/agenda?os=${encodeURIComponent(unscheduledWOs[0].order_number)}`}
+                  className="h-8 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                >
+                  Agendar agora <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               ) : (
-                <div className="divide-y divide-slate-100">
-                  {pendingLeads.slice(0, 6).map((q: any) => (
-                    <div
-                      key={q.id}
-                      className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-900 truncate">
-                          {q.customer_name}{' '}
-                          <span className="font-normal text-slate-400">• {q.quote_number}</span>
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                          {q.customer_city || 'Indaiatuba'}
-                          {q.equipment_brand ? ` • ${q.equipment_brand}` : ''}
-                          {q.equipment_btus ? ` ${q.equipment_btus} BTUs` : ''}
-                          {(q.quantity || 1) > 1 ? ` (${q.quantity} un.)` : ''}
-                        </p>
-                      </div>
-                      <Link
-                        href={`/orcamentos?refinar=${encodeURIComponent(q.quote_number)}`}
-                        className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium whitespace-nowrap transition"
-                      >
-                        Precificar
-                      </Link>
-                    </div>
-                  ))}
-                </div>
+                <Link
+                  href="/agenda"
+                  className="h-8 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                >
+                  Definir técnico <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               )}
-            </section>
+            </div>
+          </div>
+        )}
+
+        {/* 4 KPIs EXECUTIVOS COM VALORES EM R$ E DESTAQUE SEMÂNTICO */}
+        {isManager ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {/* KPI 1: Aguardando Preço (URGENTE) */}
+            <Link
+              href="/orcamentos"
+              className={`rounded-xl p-4 border transition block ${
+                pendingLeads.length > 0
+                  ? 'bg-amber-50/70 border-amber-300 hover:border-amber-400'
+                  : 'bg-white border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-600">Aguardando preço</span>
+                <Clock className={`w-4 h-4 ${pendingLeads.length > 0 ? 'text-amber-600' : 'text-slate-400'}`} />
+              </div>
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <span className={`text-2xl font-bold tabular-nums ${pendingLeads.length > 0 ? 'text-amber-800' : 'text-slate-900'}`}>
+                  {pendingLeads.length}
+                </span>
+                <span className={`text-[11px] font-semibold ${pendingLeads.length > 0 ? 'text-amber-700' : 'text-slate-400'}`}>
+                  {pendingLeads.length > 0 ? 'Responder já →' : 'Em dia'}
+                </span>
+              </div>
+            </Link>
+
+            {/* KPI 2: Em Negociação (DINHEIRO NA MESA) */}
+            <Link
+              href="/orcamentos"
+              className="bg-white border border-slate-200 hover:border-sky-300 rounded-xl p-4 transition block border-l-4 border-l-sky-500"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-600">Em negociação</span>
+                <TrendingUp className="w-4 h-4 text-sky-600" />
+              </div>
+              <p className="text-2xl font-bold text-slate-900 tabular-nums mt-2">
+                {brl(negotiatingTotal)}
+              </p>
+              <p className="text-[11px] text-sky-700 font-medium mt-0.5">
+                {negotiatingQuotes.length} {negotiatingQuotes.length === 1 ? 'proposta ativa' : 'propostas ativas'}
+              </p>
+            </Link>
+
+            {/* KPI 3: Aprovados (DINHEIRO FECHADO) */}
+            <Link
+              href="/portfolio"
+              className="bg-white border border-slate-200 hover:border-emerald-300 rounded-xl p-4 transition block border-l-4 border-l-emerald-500"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-600">Aprovados</span>
+                <DollarSign className="w-4 h-4 text-emerald-600" />
+              </div>
+              <p className="text-2xl font-bold text-emerald-700 tabular-nums mt-2">
+                {brl(approvedTotal)}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {approvedQuotes.length} fechados · Conversão <strong className="text-slate-700">{conversionRate}%</strong>
+              </p>
+            </Link>
+
+            {/* KPI 4: Operação em Aberto */}
+            <Link
+              href="/agenda"
+              className={`rounded-xl p-4 border transition block ${
+                unscheduledWOs.length > 0
+                  ? 'bg-white border-amber-300 border-l-4 border-l-amber-500 hover:border-amber-400'
+                  : 'bg-white border-slate-200 border-l-4 border-l-slate-900 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-600">Serviços em aberto</span>
+                <Calendar className={`w-4 h-4 ${unscheduledWOs.length > 0 ? 'text-amber-600' : 'text-slate-500'}`} />
+              </div>
+              <p className="text-2xl font-bold text-slate-900 tabular-nums mt-2">
+                {brl(openWOsValue)}
+              </p>
+              <p className="text-[11px] mt-0.5">
+                {unscheduledWOs.length > 0 ? (
+                  <span className="text-amber-700 font-semibold">{unscheduledWOs.length} sem data</span>
+                ) : (
+                  <span className="text-emerald-700 font-medium">Todos agendados</span>
+                )}
+                <span className="text-slate-400"> · {scheduledWOs.length} na escala</span>
+              </p>
+            </Link>
+          </div>
+        ) : (
+          /* KPIs do Técnico (sem preços) */
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <Link href="/agenda" className="bg-white border border-slate-200 border-l-4 border-l-sky-500 rounded-xl p-4">
+              <span className="text-xs font-medium text-slate-500 block">Agendados</span>
+              <span className="text-2xl font-bold text-slate-900 mt-1 block">{scheduledWOs.length}</span>
+            </Link>
+            <Link href="/ordens-servico" className="bg-white border border-slate-200 border-l-4 border-l-amber-500 rounded-xl p-4">
+              <span className="text-xs font-medium text-slate-500 block">OS em aberto</span>
+              <span className="text-2xl font-bold text-slate-900 mt-1 block">{openWOs.length}</span>
+            </Link>
+            <Link href="/ordens-servico" className="bg-white border border-slate-200 border-l-4 border-l-emerald-500 rounded-xl p-4">
+              <span className="text-xs font-medium text-slate-500 block">Concluídas</span>
+              <span className="text-2xl font-bold text-emerald-700 mt-1 block">{doneWOs.length}</span>
+            </Link>
+          </div>
+        )}
+
+        {/* 2 COLUNAS COM PRIORIDADE DE ESPAÇO (60% COMERCIAL / 40% OPERAÇÃO) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* COLUNA 1: COMERCIAL PRIORITÁRIO COM STATUS E FILTROS */}
+          {isManager && (
+            <div className="lg:col-span-7">
+              <DashboardCommercialCard quotes={openCommercialQuotes} />
+            </div>
           )}
 
+          {/* COLUNA 2: OPERAÇÃO & ESCALA */}
           <section
             className={`bg-white border border-slate-200 rounded-xl overflow-hidden ${
-              !isManager ? 'lg:col-span-2' : ''
+              !isManager ? 'lg:col-span-12' : 'lg:col-span-5'
             }`}
           >
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-slate-800">
-                Próximos Atendimentos & Escala ({allWOs.length})
-              </h2>
+            <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+                  Operação · Escala & Campo
+                </h2>
+                {isManager && unscheduledWOs.length > 0 && (
+                  <StatusBadge label={`${unscheduledWOs.length} sem data`} tone="warning" />
+                )}
+              </div>
               <Link
                 href="/agenda"
                 className="text-xs font-medium text-sky-700 hover:underline inline-flex items-center gap-1"
@@ -269,46 +361,77 @@ export default async function DashboardPage() {
                 Abrir agenda <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
-            {allWOs.length === 0 ? (
-              <p className="p-6 text-xs text-slate-500 text-center">
-                Nenhum atendimento pendente na escala.
+
+            {priorityOperation.length === 0 ? (
+              <p className="p-8 text-xs text-slate-500 text-center">
+                Nenhum atendimento aberto na operação.
               </p>
             ) : (
               <div className="divide-y divide-slate-100">
-                {allWOs.slice(0, 6).map((wo: any) => {
+                {priorityOperation.map((wo: any) => {
                   const sched = wo.scheduled_for ? scheduleLabel(wo.scheduled_for) : null;
+                  const missingDate = !sched;
+                  const missingTech = !!sched && !wo.technician_id;
+                  const woValue = (Number(wo.total_service) || 0) + (Number(wo.total_additionals) || 0);
+
                   return (
                     <div
                       key={wo.id}
-                      className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition"
+                      className={`px-4 py-3 flex items-center justify-between gap-3 transition ${
+                        missingDate
+                          ? 'border-l-4 border-l-amber-500 bg-amber-50/35 hover:bg-amber-50/60'
+                          : missingTech
+                          ? 'border-l-4 border-l-sky-500 hover:bg-slate-50/70'
+                          : 'hover:bg-slate-50/70'
+                      }`}
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-900 truncate">
-                          {wo.customer_name}{' '}
-                          <span className="font-normal text-slate-400">• {wo.order_number}</span>
-                        </p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-xs font-semibold text-slate-900 truncate">
+                            {wo.customer_name}
+                          </p>
+                          {isManager && woValue > 0 && (
+                            <span className="text-xs font-bold text-emerald-700 tabular-nums shrink-0">
+                              {brl(woValue)}
+                            </span>
+                          )}
+                          {missingTech && isManager && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">
+                              <UserX className="w-3 h-3" /> Sem técnico
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate mt-0.5">
                           <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
                           <span>{wo.customer_city || 'Indaiatuba'}</span>
-                          <span>•</span>
+                          <span>·</span>
                           <span
                             className={
-                              sched ? 'text-slate-700 font-medium capitalize' : 'text-amber-700 font-medium'
+                              sched
+                                ? 'text-slate-700 font-medium capitalize'
+                                : 'text-amber-700 font-semibold'
                             }
                           >
                             {sched || 'Sem data definida'}
                           </span>
+                          {wo.technician_name && <span>· {wo.technician_name}</span>}
                         </p>
                       </div>
+
                       <Link
                         href={
-                          !sched && isManager
+                          missingDate && isManager
                             ? `/agenda?os=${encodeURIComponent(wo.order_number)}`
                             : `/ordens-servico?os=${encodeURIComponent(wo.order_number)}`
                         }
-                        className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium whitespace-nowrap transition"
+                        className={`h-8 px-3 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1 transition shrink-0 ${
+                          missingDate && isManager
+                            ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                            : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'
+                        }`}
                       >
-                        {!sched && isManager ? 'Agendar' : 'Abrir OS'}
+                        {missingDate && isManager ? 'Agendar' : 'Abrir OS'}
+                        <ArrowRight className="w-3 h-3" />
                       </Link>
                     </div>
                   );
@@ -318,7 +441,7 @@ export default async function DashboardPage() {
           </section>
         </div>
 
-        {/* Atalhos discretos respeitando RBAC */}
+        {/* Atalhos discretos */}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80 text-xs">
           <span className="text-slate-500 font-medium mr-1">Acesso rápido:</span>
           {isManager && (

@@ -2,8 +2,10 @@
 // DOMÍNIO: IAM & PERMISSÕES (Controle de Acesso por Perfil)
 // =============================================================================
 
-export type UserRole = 
-  | 'admin'         // Dono/Gerente: Acesso total (faturamento, relatórios, equipe, estoque)
+export type UserRole =
+  | 'owner'         // Proprietário do Tenant: Acesso total + assinatura/plano
+  | 'admin'         // Administrador: Acesso total operacional (faturamento, equipe, estoque)
+  | 'manager'       // Gestor Operacional: Agenda, OS, comercial e estoque
   | 'commercial'    // Vendedor: Cria orçamentos, atende leads, mas não vê custos internos
   | 'technician'    // Técnico de Campo: Executa OS, tira fotos, assina, baixa estoque do carro
   | 'client';       // Cliente Final: Apenas visualiza e aprova seu orçamento / rastreia OS
@@ -31,10 +33,19 @@ export interface PermissionCheck {
 
 export function getRolePermissions(role: UserRole): PermissionCheck {
   switch (role) {
+    case 'owner':
     case 'admin':
       return {
         canViewFinances: true,
         canManageTeam: true,
+        canEditPricing: true,
+        canExecuteWorkOrder: true,
+        canManageInventory: true,
+      };
+    case 'manager':
+      return {
+        canViewFinances: true,
+        canManageTeam: false,
         canEditPricing: true,
         canExecuteWorkOrder: true,
         canManageInventory: true,

@@ -145,27 +145,51 @@ export default function EstoqueManager({
         </InlineAlert>
       )}
 
-      {/* Métricas enxutas e coerentes */}
+      {/* Alerta chamativo quando há itens abaixo do mínimo */}
+      {lowStockCount > 0 && selectedCategory !== 'low' && (
+        <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950">
+          <div className="font-medium">
+            <strong className="font-semibold">Atenção:</strong> {lowStockCount}{' '}
+            {lowStockCount === 1 ? 'item está' : 'itens estão'} abaixo do estoque mínimo e precisam de reposição.
+          </div>
+          <button
+            type="button"
+            onClick={() => setSelectedCategory('low')}
+            className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition"
+          >
+            Ver itens para repor
+          </button>
+        </div>
+      )}
+
+      {/* Métricas enxutas com destaque semântico */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-slate-900">
           <span className="text-[11px] font-medium text-slate-500 block">Itens no catálogo</span>
-          <span className="text-xl font-semibold text-slate-900 mt-0.5 block">{items.length}</span>
+          <span className="text-xl font-bold text-slate-900 mt-0.5 block">{items.length}</span>
         </div>
-        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-sky-500">
           <span className="text-[11px] font-medium text-slate-500 block">Disponíveis na van</span>
-          <span className="text-xl font-semibold text-slate-900 mt-0.5 block">{inVehicleCount} itens</span>
+          <span className="text-xl font-bold text-slate-900 mt-0.5 block">{inVehicleCount} itens</span>
         </div>
-        <div className="bg-white rounded-xl p-3.5 border border-slate-200">
-          <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
-            {lowStockCount > 0 && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
-            Reposição urgente
+        <button
+          type="button"
+          onClick={() => setSelectedCategory(selectedCategory === 'low' ? 'all' : 'low')}
+          className={`text-left rounded-xl p-3.5 border transition ${
+            lowStockCount > 0
+              ? 'bg-amber-50/70 border-amber-300 border-l-4 border-l-amber-500 hover:border-amber-400'
+              : 'bg-white border-slate-200'
+          }`}
+        >
+          <span className="text-[11px] font-medium text-slate-600 block">Reposição urgente</span>
+          <span className={`text-xl font-bold mt-0.5 block ${lowStockCount > 0 ? 'text-amber-800' : 'text-slate-900'}`}>
+            {lowStockCount}
           </span>
-          <span className="text-xl font-semibold text-slate-900 mt-0.5 block">{lowStockCount}</span>
-        </div>
+        </button>
         {isAdmin && (
-          <div className="bg-white rounded-xl p-3.5 border border-slate-200">
+          <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-emerald-500">
             <span className="text-[11px] font-medium text-slate-500 block">Valor em estoque (custo)</span>
-            <span className="text-xl font-semibold text-slate-900 mt-0.5 block">
+            <span className="text-xl font-bold text-emerald-700 mt-0.5 block tabular-nums">
               {totalStockValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
             </span>
           </div>
@@ -304,7 +328,14 @@ export default function EstoqueManager({
                   const total = item.stockCentral + item.stockVehicle;
                   const isLow = total <= item.minStockAlert;
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 transition">
+                    <tr
+                      key={item.id}
+                      className={`transition ${
+                        isLow
+                          ? 'bg-amber-50/45 hover:bg-amber-50/75'
+                          : 'hover:bg-slate-50/70'
+                      }`}
+                    >
                       <td className="py-3 px-4">
                         <p className="font-semibold text-slate-900">{item.name}</p>
                         <span className="text-[11px] font-mono text-slate-400">{item.code}</span>

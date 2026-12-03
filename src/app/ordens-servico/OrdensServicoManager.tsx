@@ -1,37 +1,35 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { 
-  Search, 
-  MapPin, 
-  AirVent, 
-  Clock, 
-  Wrench, 
-  CheckCircle2, 
-  MessageSquare, 
-  ExternalLink, 
-  Bot, 
-  Camera, 
-  AlertTriangle, 
-  Truck, 
-  PlusCircle, 
-  X, 
-  Upload, 
-  Loader2, 
-  DollarSign, 
-  ChevronRight, 
-  FileText, 
-  PenTool,
+import {
+  Search,
+  Wrench,
+  CheckCircle2,
+  MessageSquare,
+  ExternalLink,
+  Bot,
+  Camera,
+  AlertTriangle,
+  Truck,
+  Upload,
+  Loader2,
+  FileText,
   Image as ImageIcon,
-  Calendar
+  Calendar,
+  MapPin,
+  AirVent,
 } from 'lucide-react';
 import { setActiveEquipment } from '@/lib/active-equipment';
 import { SignaturePadModal } from '@/components/SignaturePadModal';
 import { compressImage } from '@/lib/image-compress';
 import { scheduleLabel, waLinkToCustomer } from '@/lib/agenda';
 import { msgOnTheWay, msgReportReady } from '@/lib/whatsapp-messages';
+import { SlideOverDrawer } from '@/components/ui/SlideOverDrawer';
+import { InlineAlert } from '@/components/ui/InlineAlert';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { StatusBadge, StatusTone } from '@/components/ui/StatusBadge';
 
 interface WorkOrder {
   id: string;
@@ -63,6 +61,17 @@ interface WorkOrderEvent {
   created_at: string;
 }
 
+function statusMeta(status: string): { label: string; tone: StatusTone } {
+  if (status === 'concluida') return { label: 'Concluída', tone: 'success' };
+  if (status === 'em_andamento') return { label: 'Em Execução', tone: 'warning' };
+  if (status === 'em_deslocamento') return { label: 'A Caminho', tone: 'info' };
+  return { label: 'Pendente', tone: 'neutral' };
+}
+
+function formatBRL(v: number) {
+  return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
 export default function OrdensServicoManager({
   initialOrders,
   initialEvents = [],
@@ -79,24 +88,52 @@ export default function OrdensServicoManager({
   const [statusFilter, setStatusFilter] = useState<string>('todos');
   const [cityFilter, setCityFilter] = useState<string>('all');
   const [scheduleFilter, setScheduleFilter] = useState<'todos' | 'agendadas' | 'sem_data'>('todos');
-  const [activeModalWO, setActiveModalWO] = useState<WorkOrder | null>(null);
-  const hidePrices = userRole === 'technician';
 
-  const cities = Array.from(new Set(orders.map((o) => o.customer_city).filter(Boolean) as string[])).sort();
+  // Drawer lateral de execução
+  const [activeWO, setActiveWO] = useState<WorkOrder | null>(null);
+  const [drawerTab, setDrawerTab] = useState<'fotos' | 'imprevisto' | 'detalhes'>('fotos');
+  const [photoStage, setPhotoStage] = useState<'foto_antes' | 'foto_depois'>('foto_antes');
+  const [showOptionalNotes, setShowOptionalNotes] = useState(false);
 
-  // Estados do formulário de upload / imprevisto
-  const [actionType, setActionType] = useState<'foto_antes' | 'foto_depois' | 'imprevisto_adicional'>('foto_antes');
-  const [eventTitle, setEventTitle] = useState('Foto de início / Antes');
+  const [eventTitle, setEventTitle] = useState('');
   const [eventDesc, setEventDesc] = useState('');
   const [eventAmount, setEventAmount] = useState('0');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [uploadFeedback, setUploadFeedback] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [signatureModalWO, setSignatureModalWO] = useState<WorkOrder | null>(null);
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const hidePrices = userRole === 'technician';
+
+  useEffect(() => {
+    if (!uploadFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(uploadFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [uploadFile]);
+
+  const cities = useMemo(
+    () => Array.from(new Set(orders.map((o) => o.customer_city).filter(Boolean) as string[])).sort(),
+    [orders]
+  );
+
+  // Contadores dinâmicos em tempo real
+  const counts = useMemo(() => {
+    return {
+      todos: orders.length,
+      pendente: orders.filter((o) => o.status === 'pendente').length,
+      em_deslocamento: orders.filter((o) => o.status === 'em_deslocamento').length,
+      em_andamento: orders.filter((o) => o.status === 'em_andamento').length,
+      concluida: orders.filter((o) => o.status === 'concluida').length,
+    };
+  }, [orders]);
 
   function clearSelectedFile() {
     setUploadFile(null);
@@ -104,25 +141,21 @@ export default function OrdensServicoManager({
     if (galleryInputRef.current) galleryInputRef.current.value = '';
   }
 
-  function openExecutionModal(wo: WorkOrder) {
+  function openExecutionDrawer(wo: WorkOrder) {
     const woEvents = events.filter((ev) => ev.work_order_id === wo.id);
     const hasAntes = woEvents.some((ev) => ev.event_type === 'foto_antes');
     const hasDepois = woEvents.some((ev) => ev.event_type === 'foto_depois');
-    if (hasAntes && !hasDepois) {
-      setActionType('foto_depois');
-      setEventTitle('Foto concluída / Depois');
-    } else {
-      setActionType('foto_antes');
-      setEventTitle('Foto de início / Antes');
-    }
+    setPhotoStage(hasAntes && !hasDepois ? 'foto_depois' : 'foto_antes');
+    setDrawerTab('fotos');
+    setShowOptionalNotes(false);
+    setEventTitle('');
     setEventDesc('');
     setEventAmount('0');
-    setUploadFeedback(null);
+    setFeedback(null);
     clearSelectedFile();
-    setActiveModalWO(wo);
+    setActiveWO(wo);
   }
 
-  // Abre automaticamente a OS específica quando vier via link direto (?os=OS-xxx)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const targetOs = params.get('os');
@@ -132,29 +165,28 @@ export default function OrdensServicoManager({
     );
     if (match) {
       setSearch(match.order_number);
-      openExecutionModal(match);
+      openExecutionDrawer(match);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const filtered = orders.filter((o) => {
-    const matchesStatus = statusFilter === 'todos' || o.status === statusFilter;
-    const matchesCity = cityFilter === 'all' || (o.customer_city || '') === cityFilter;
-    const matchesSchedule =
-      scheduleFilter === 'todos' ||
-      (scheduleFilter === 'agendadas' && !!o.scheduled_for) ||
-      (scheduleFilter === 'sem_data' && !o.scheduled_for);
-    const term = search.toLowerCase();
-    const matchesSearch =
-      !term ||
-      o.order_number.toLowerCase().includes(term) ||
-      o.customer_name.toLowerCase().includes(term) ||
-      (o.customer_city && o.customer_city.toLowerCase().includes(term)) ||
-      (o.equipment_brand && o.equipment_brand.toLowerCase().includes(term)) ||
-      (o.equipment_model && o.equipment_model.toLowerCase().includes(term));
-
-    return matchesStatus && matchesCity && matchesSchedule && matchesSearch;
-  });
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (statusFilter !== 'todos' && o.status !== statusFilter) return false;
+      if (cityFilter !== 'all' && (o.customer_city || '') !== cityFilter) return false;
+      if (scheduleFilter === 'agendadas' && !o.scheduled_for) return false;
+      if (scheduleFilter === 'sem_data' && o.scheduled_for) return false;
+      if (!term) return true;
+      return (
+        o.order_number.toLowerCase().includes(term) ||
+        o.customer_name.toLowerCase().includes(term) ||
+        (o.customer_city || '').toLowerCase().includes(term) ||
+        (o.equipment_brand || '').toLowerCase().includes(term) ||
+        (o.equipment_model || '').toLowerCase().includes(term)
+      );
+    });
+  }, [orders, statusFilter, cityFilter, scheduleFilter, search]);
 
   function handleCarregarNoApp(order: WorkOrder) {
     if (order.equipment_model || order.equipment_brand) {
@@ -163,13 +195,13 @@ export default function OrdensServicoManager({
         model_code: order.equipment_model || '',
         scanned_at: new Date().toISOString(),
       });
-      alert(`Equipamento ${order.equipment_brand} ${order.equipment_model || ''} ativado na sessão técnica! Você já pode consultar a IA, Manuais ou Scanner.`);
       router.push('/assistente');
     }
   }
 
   async function handleMudarStatus(workOrderId: string, novoStatus: string) {
     setStatusUpdating(true);
+    setFeedback(null);
     try {
       const res = await fetch('/manual/api/work-orders/status', {
         method: 'POST',
@@ -181,15 +213,15 @@ export default function OrdensServicoManager({
         setOrders((prev) =>
           prev.map((o) => (o.id === workOrderId ? { ...o, status: novoStatus } : o))
         );
-        if (activeModalWO && activeModalWO.id === workOrderId) {
-          setActiveModalWO((prev) => (prev ? { ...prev, status: novoStatus } : null));
+        if (activeWO && activeWO.id === workOrderId) {
+          setActiveWO((prev) => (prev ? { ...prev, status: novoStatus } : null));
         }
+        setFeedback({ type: 'success', text: `Status atualizado para "${statusMeta(novoStatus).label}".` });
       } else {
-        alert('Erro ao atualizar status.');
+        setFeedback({ type: 'error', text: 'Não foi possível atualizar o status.' });
       }
-    } catch (e) {
-      console.error(e);
-      alert('Erro de conexão ao atualizar status.');
+    } catch {
+      setFeedback({ type: 'error', text: 'Erro de conexão ao atualizar status.' });
     } finally {
       setStatusUpdating(false);
     }
@@ -197,8 +229,9 @@ export default function OrdensServicoManager({
 
   async function handleEnviarEvento(e: React.FormEvent) {
     e.preventDefault();
-    if (!activeModalWO) return;
+    if (!activeWO) return;
 
+    const actionType = drawerTab === 'imprevisto' ? 'imprevisto_adicional' : photoStage;
     const finalTitle =
       eventTitle.trim() ||
       (actionType === 'foto_antes'
@@ -208,19 +241,19 @@ export default function OrdensServicoManager({
         : 'Serviço Adicional');
 
     if (actionType !== 'imprevisto_adicional' && !uploadFile) {
-      alert('Selecione ou tire uma foto antes de salvar.');
+      setFeedback({ type: 'error', text: 'Selecione ou tire uma foto antes de enviar.' });
       return;
     }
 
     setIsSubmitting(true);
-    setUploadFeedback(null);
+    setFeedback(null);
     try {
       const formData = new FormData();
-      formData.append('workOrderId', activeModalWO.id);
+      formData.append('workOrderId', activeWO.id);
       formData.append('eventType', actionType);
       formData.append('title', finalTitle);
       formData.append('description', eventDesc);
-      formData.append('additionalAmount', eventAmount);
+      formData.append('additionalAmount', drawerTab === 'imprevisto' ? eventAmount : '0');
       if (uploadFile) {
         const compressedFile = await compressImage(uploadFile);
         formData.append('file', compressedFile);
@@ -237,279 +270,181 @@ export default function OrdensServicoManager({
           setEvents((prev) => [...prev, data.event]);
         }
         clearSelectedFile();
+        setEventTitle('');
         setEventDesc('');
         setEventAmount('0');
 
         if (actionType === 'foto_antes') {
-          setActionType('foto_depois');
-          setEventTitle('Foto concluída / Depois');
-          setUploadFeedback('Foto Antes salva! Agora você já pode tirar ou escolher a Foto Depois.');
+          setPhotoStage('foto_depois');
+          setFeedback({ type: 'success', text: 'Foto ANTES salva! Agora você já pode enviar a foto DEPOIS.' });
         } else if (actionType === 'foto_depois') {
-          setUploadFeedback('Foto Depois salva com sucesso na linha do tempo!');
+          setFeedback({ type: 'success', text: 'Foto DEPOIS salva no laudo técnico.' });
         } else {
-          setUploadFeedback('Registro adicional enviado com sucesso!');
+          setFeedback({ type: 'success', text: 'Imprevisto / adicional registrado na OS.' });
         }
       } else {
-        const err = await res.json();
-        alert(`Erro ao registrar: ${err.error || 'Falha no envio'}`);
+        const err = await res.json().catch(() => ({}));
+        setFeedback({ type: 'error', text: err.error || 'Erro ao salvar registro.' });
       }
-    } catch (err) {
-      console.error(err);
-      alert('Erro de conexão ao enviar registro.');
+    } catch {
+      setFeedback({ type: 'error', text: 'Erro de conexão ao enviar registro.' });
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  function formatBRL(val: number) {
-    return (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  }
+  const activeWoEvents = useMemo(
+    () => (activeWO ? events.filter((ev) => ev.work_order_id === activeWO.id) : []),
+    [events, activeWO]
+  );
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      {/* Busca e Filtros */}
-      <div className="p-4 sm:p-5 border-b border-slate-200 space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+    <div className="space-y-4">
+      {/* Barra única superior: Abas dinâmicas + busca + filtros */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+          {([
+            { id: 'todos', label: `Todas (${counts.todos})` },
+            { id: 'pendente', label: `Pendentes (${counts.pendente})` },
+            { id: 'em_deslocamento', label: `A Caminho (${counts.em_deslocamento})` },
+            { id: 'em_andamento', label: `Em Execução (${counts.em_andamento})` },
+            { id: 'concluida', label: `Concluídas (${counts.concluida})` },
+          ] as const).map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => setStatusFilter(st.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+                statusFilter === st.id
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 sm:w-56">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por cliente, cidade, OS ou modelo..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+              placeholder="Buscar OS, cliente ou aparelho..."
+              className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              { id: 'todos', label: 'Todas as OS' },
-              { id: 'pendente', label: 'Pendentes' },
-              { id: 'em_deslocamento', label: 'A Caminho' },
-              { id: 'em_andamento', label: 'Em Andamento' },
-              { id: 'concluida', label: 'Concluídas' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                  statusFilter === tab.id
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100 text-xs">
           <select
             value={cityFilter}
             onChange={(e) => setCityFilter(e.target.value)}
             aria-label="Filtrar por cidade"
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+            className="h-8 px-2.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700"
           >
-            <option value="all">Todas as cidades</option>
+            <option value="all">Cidades</option>
             {cities.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
+              <option key={c} value={c}>{c}</option>
             ))}
           </select>
 
           <select
             value={scheduleFilter}
-            onChange={(e) => setScheduleFilter(e.target.value as 'todos' | 'agendadas' | 'sem_data')}
-            aria-label="Filtrar por agendamento"
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
+            onChange={(e) => setScheduleFilter(e.target.value as any)}
+            aria-label="Filtrar por agenda"
+            className="h-8 px-2.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700"
           >
-            <option value="todos">Agenda: Todas</option>
-            <option value="agendadas">Agendadas</option>
-            <option value="sem_data">Aguardando agenda</option>
+            <option value="todos">Agenda</option>
+            <option value="agendadas">Com data</option>
+            <option value="sem_data">Sem data</option>
           </select>
-
-          {(search || statusFilter !== 'todos' || cityFilter !== 'all' || scheduleFilter !== 'todos') && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setStatusFilter('todos');
-                setCityFilter('all');
-                setScheduleFilter('todos');
-              }}
-              className="px-2.5 py-1.5 rounded-lg text-sky-700 hover:bg-sky-50 font-semibold transition"
-            >
-              Limpar filtros
-            </button>
-          )}
         </div>
       </div>
 
-      {/* Lista */}
+      {/* Lista limpa em 1 único container branco */}
       {filtered.length === 0 ? (
-        <div className="p-12 text-center text-slate-400">
-          <p className="text-sm">Nenhuma ordem de serviço encontrada.</p>
-        </div>
+        <EmptyState
+          icon={<Wrench className="w-5 h-5" />}
+          title="Nenhuma ordem de serviço encontrada"
+          description="Ajuste o status ou a busca para visualizar os atendimentos."
+        />
       ) : (
-        <div className="divide-y divide-slate-100">
+        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden">
           {filtered.map((o) => {
-            const cleanPhone = (o.customer_phone || '').replace(/\D/g, '');
-            const whatsUrl = cleanPhone
-              ? `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(
-                  `Olá, ${o.customer_name}! Sou o técnico da W.A. Climatização responsável pelo seu atendimento (${o.order_number}).`
-                )}`
-              : null;
+            const meta = statusMeta(o.status);
+            const woEvs = events.filter((ev) => ev.work_order_id === o.id);
+            const antesCount = woEvs.filter((ev) => ev.event_type === 'foto_antes').length;
+            const depoisCount = woEvs.filter((ev) => ev.event_type === 'foto_depois').length;
+            const sched = o.scheduled_for ? scheduleLabel(o.scheduled_for) : null;
 
-            const clientTrackingUrl = `/acompanhar?token=${o.share_token}`;
-            const woEvents = events.filter((ev) => ev.work_order_id === o.id);
-            const antesCount = woEvents.filter((ev) => ev.event_type === 'foto_antes').length;
-            const depoisCount = woEvents.filter((ev) => ev.event_type === 'foto_depois').length;
+            const rowAccent =
+              o.status === 'em_andamento'
+                ? 'border-l-4 border-l-amber-500 bg-amber-50/25 hover:bg-amber-50/50'
+                : o.status === 'em_deslocamento'
+                ? 'border-l-4 border-l-sky-500 bg-sky-50/25 hover:bg-sky-50/50'
+                : o.status === 'concluida'
+                ? 'border-l-4 border-l-emerald-500 hover:bg-slate-50/80'
+                : !sched
+                ? 'border-l-4 border-l-amber-400 bg-amber-50/20 hover:bg-amber-50/40'
+                : 'hover:bg-slate-50/80';
 
             return (
-              <div key={o.id} className="p-4 sm:p-5 hover:bg-slate-50/70 transition flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-slate-900 text-base">{o.order_number}</span>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                        o.status === 'concluida'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : o.status === 'em_andamento'
-                          ? 'bg-amber-100 text-amber-800'
-                          : o.status === 'em_deslocamento'
-                          ? 'bg-sky-100 text-sky-800'
-                          : 'bg-slate-100 text-slate-700'
-                      }`}
-                    >
-                      {o.status === 'concluida' ? (
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                      ) : (
-                        <Clock className="w-3 h-3" />
-                      )}
-                      {o.status === 'concluida'
-                        ? 'Concluída'
-                        : o.status === 'em_andamento'
-                        ? 'Em Andamento'
-                        : o.status === 'em_deslocamento'
-                        ? 'A Caminho'
-                        : 'Pendente'}
+              <div
+                key={o.id}
+                onClick={() => openExecutionDrawer(o)}
+                className={`px-4 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 cursor-pointer transition ${rowAccent}`}
+              >
+                {/* Bloco 1: OS + Status + Cliente */}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-slate-900">
+                      {o.order_number}
                     </span>
-                    {o.scheduled_for ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 capitalize">
-                        <Calendar className="w-3 h-3 text-indigo-600" />
-                        {scheduleLabel(o.scheduled_for)}
-                      </span>
-                    ) : (
-                      <Link
-                        href="/agenda"
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
-                      >
-                        <Calendar className="w-3 h-3" /> Aguardando Agenda
-                      </Link>
-                    )}
-                    {o.technician_name && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">
-                        Técnico: {o.technician_name}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="text-sm">
-                    <span className="font-semibold text-slate-800">{o.customer_name}</span>
-                    <span className="text-xs text-slate-500 ml-2">
-                      <MapPin className="w-3 h-3 inline text-slate-400 mr-0.5" />
-                      {o.customer_city || 'Indaiatuba'}
-                      {o.customer_address ? ` • ${o.customer_address}` : ''}
-                      {o.customer_phone ? ` • ${o.customer_phone}` : ''}
+                    <StatusBadge label={meta.label} tone={meta.tone} />
+                    <span className={`text-[11px] inline-flex items-center gap-1 ${sched ? 'text-slate-600 capitalize' : 'text-amber-700 font-medium'}`}>
+                      <Calendar className="w-3 h-3 text-slate-400" />
+                      {sched || 'Sem data definida'}
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 pt-1">
-                    <span className="bg-slate-100 px-2.5 py-1 rounded-md font-medium flex items-center gap-1">
-                      <AirVent className="w-3.5 h-3.5 text-sky-600" />
-                      {o.equipment_brand || 'Marca n/i'} {o.equipment_model ? `• ${o.equipment_model}` : ''}
+                  <p className="text-xs text-slate-800 font-medium truncate">
+                    {o.customer_name}
+                    <span className="text-slate-400 font-normal">
+                      {' '}· {o.customer_city || 'Indaiatuba'}
+                      {o.equipment_brand ? ` · ${o.equipment_brand}` : ''}
+                      {o.technician_name ? ` · Téc: ${o.technician_name}` : ''}
                     </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-md font-semibold text-[11px] border ${
-                        antesCount > 0
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200'
-                      }`}
-                    >
-                      {antesCount > 0 ? `✓ Foto Antes (${antesCount})` : 'Foto Antes: Pendente'}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-md font-semibold text-[11px] border ${
-                        depoisCount > 0
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-slate-50 text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {depoisCount > 0 ? `✓ Foto Depois (${depoisCount})` : 'Foto Depois: Pendente'}
-                    </span>
-                    {!hidePrices && (
-                      <span className="font-semibold text-slate-900">
-                        Total: {formatBRL((o.total_service || 0) + (o.total_additionals || 0))}
-                      </span>
-                    )}
-                  </div>
+                  </p>
                 </div>
 
-                {/* Ações Técnicas */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => openExecutionModal(o)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition"
-                  >
-                    <Wrench className="w-3.5 h-3.5" />
-                    <span>Executar / Fotos</span>
-                  </button>
-
-                  {whatsUrl && (
-                    <a
-                      href={whatsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition border border-emerald-200 text-xs font-medium"
-                      title="Chamar cliente no WhatsApp"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>WhatsApp</span>
-                    </a>
-                  )}
-
-                  <Link
-                    href={`/laudo?token=${o.share_token}`}
-                    target="_blank"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition border border-slate-200 text-xs font-medium"
-                    title="Ver Laudo Técnico Fotográfico & PDF"
-                  >
-                    <FileText className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Laudo</span>
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={() => handleCarregarNoApp(o)}
-                    className="p-2 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs transition border border-sky-200"
-                    title="Carregar modelo no Assistente Técnico"
-                  >
-                    <Bot className="w-4 h-4" />
-                  </button>
+                {/* Bloco 2: Progresso minimalista + Valor + Botão único */}
+                <div
+                  className="flex items-center justify-between md:justify-end gap-4 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center gap-3 text-[11px]">
+                    <span className={antesCount > 0 ? 'text-emerald-700 font-medium' : 'text-slate-400'}>
+                      Antes {antesCount > 0 ? '✓' : '○'}
+                    </span>
+                    <span className={depoisCount > 0 ? 'text-emerald-700 font-medium' : 'text-slate-400'}>
+                      Depois {depoisCount > 0 ? '✓' : '○'}
+                    </span>
+                  </div>
 
                   {!hidePrices && (
-                    <Link
-                      href={clientTrackingUrl}
-                      target="_blank"
-                      className="p-2 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition border border-slate-200"
-                      title="Ver Portal do Cliente ao Vivo"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                    </Link>
+                    <span className="text-xs font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                      {formatBRL((o.total_service || 0) + (o.total_additionals || 0))}
+                    </span>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => openExecutionDrawer(o)}
+                    className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition whitespace-nowrap"
+                  >
+                    Executar
+                  </button>
                 </div>
               </div>
             );
@@ -517,71 +452,37 @@ export default function OrdensServicoManager({
         </div>
       )}
 
-      {/* MODAL DE EXECUÇÃO DE CAMPO DO TÉCNICO */}
-      {activeModalWO && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7 shadow-2xl border border-slate-200 space-y-5">
-            
-            {/* Topo do Modal */}
-            <div className="flex items-start justify-between gap-2 pb-4 border-b border-slate-100">
-              <div className="min-w-0">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Painel de Execução em Campo
-                </span>
-                <h3 className="text-base sm:text-lg font-black text-slate-900 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="whitespace-nowrap">{activeModalWO.order_number}</span>
-                  <span className="text-xs font-semibold text-slate-500 truncate">
-                    ({activeModalWO.customer_name})
-                  </span>
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveModalWO(null)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Informações de Agendamento e Acesso */}
-            {activeModalWO.scheduled_for && (
-              <div className="bg-indigo-50/80 border border-indigo-200 rounded-2xl p-3.5 text-xs text-indigo-950 flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                  <Calendar className="w-4 h-4" />
-                </div>
-                <div className="space-y-0.5">
-                  <span className="font-bold text-indigo-950 block capitalize">
-                    Data Agendada: {scheduleLabel(activeModalWO.scheduled_for)}
-                  </span>
-                  {activeModalWO.customer_address && (
-                    <span className="text-slate-600 block">
-                      📍 Endereço / Acesso: <strong>{activeModalWO.customer_address}</strong>
-                    </span>
-                  )}
-                  {activeModalWO.technician_notes && (
-                    <span className="text-slate-500 block italic text-[11px] pt-0.5">
-                      {activeModalWO.technician_notes}
-                    </span>
-                  )}
-                </div>
-              </div>
+      {/* SLIDE-OVER DRAWER DE EXECUÇÃO EM CAMPO */}
+      <SlideOverDrawer
+        open={Boolean(activeWO)}
+        onClose={() => setActiveWO(null)}
+        title={activeWO ? `${activeWO.order_number} · ${activeWO.customer_name}` : 'Ordem de Serviço'}
+        subtitle={
+          activeWO
+            ? `${activeWO.customer_city || 'Indaiatuba'}${activeWO.customer_address ? ` — ${activeWO.customer_address}` : ''}`
+            : undefined
+        }
+        headerExtra={activeWO ? <StatusBadge {...statusMeta(activeWO.status)} /> : null}
+      >
+        {activeWO && (
+          <div className="space-y-5">
+            {feedback && (
+              <InlineAlert variant={feedback.type} onDismiss={() => setFeedback(null)}>
+                {feedback.text}
+              </InlineAlert>
             )}
 
-            {/* Ações de Deslocamento e Status */}
-            <div className="space-y-2">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                1. Atualizar Status para o Cliente
-              </span>
-              <div className="grid grid-cols-3 gap-2 text-xs">
+            {/* Stepper horizontal de etapas */}
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   disabled={statusUpdating}
-                  onClick={() => handleMudarStatus(activeModalWO.id, 'em_deslocamento')}
-                  className={`py-2.5 px-3 rounded-xl font-bold flex flex-col items-center justify-center gap-1 border transition ${
-                    activeModalWO.status === 'em_deslocamento'
+                  onClick={() => handleMudarStatus(activeWO.id, 'em_deslocamento')}
+                  className={`py-2.5 px-2 rounded-lg border text-xs font-medium flex flex-col items-center gap-1 transition ${
+                    activeWO.status === 'em_deslocamento'
                       ? 'bg-sky-600 text-white border-sky-600'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-sky-50'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   <Truck className="w-4 h-4" />
@@ -591,11 +492,11 @@ export default function OrdensServicoManager({
                 <button
                   type="button"
                   disabled={statusUpdating}
-                  onClick={() => handleMudarStatus(activeModalWO.id, 'em_andamento')}
-                  className={`py-2.5 px-3 rounded-xl font-bold flex flex-col items-center justify-center gap-1 border transition ${
-                    activeModalWO.status === 'em_andamento'
-                      ? 'bg-amber-500 text-white border-amber-500'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-amber-50'
+                  onClick={() => handleMudarStatus(activeWO.id, 'em_andamento')}
+                  className={`py-2.5 px-2 rounded-lg border text-xs font-medium flex flex-col items-center gap-1 transition ${
+                    activeWO.status === 'em_andamento'
+                      ? 'bg-amber-600 text-white border-amber-600'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   <Wrench className="w-4 h-4" />
@@ -605,27 +506,26 @@ export default function OrdensServicoManager({
                 <button
                   type="button"
                   disabled={statusUpdating}
-                  onClick={() => setSignatureModalWO(activeModalWO)}
-                  className={`py-2.5 px-3 rounded-xl font-bold flex flex-col items-center justify-center gap-1 border transition ${
-                    activeModalWO.status === 'concluida'
+                  onClick={() => setSignatureModalWO(activeWO)}
+                  className={`py-2.5 px-2 rounded-lg border text-xs font-medium flex flex-col items-center gap-1 transition ${
+                    activeWO.status === 'concluida'
                       ? 'bg-emerald-600 text-white border-emerald-600'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-200'
                   }`}
-                  title="Concluir serviço e coletar assinatura"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{activeModalWO.status === 'concluida' ? 'Concluída' : 'Concluir & Assinar'}</span>
+                  <span>{activeWO.status === 'concluida' ? 'Concluída' : 'Concluir & Assinar'}</span>
                 </button>
               </div>
 
-              {/* Aviso rápido no WhatsApp conforme etapa */}
-              {activeModalWO.status === 'em_deslocamento' && (() => {
+              {/* Ação contextual de WhatsApp conforme etapa */}
+              {activeWO.status === 'em_deslocamento' && (() => {
                 const url = waLinkToCustomer(
-                  activeModalWO.customer_phone,
+                  activeWO.customer_phone,
                   msgOnTheWay({
-                    customerName: activeModalWO.customer_name,
-                    technicianName: activeModalWO.technician_name || 'William Andrade',
-                    workOrderToken: activeModalWO.share_token,
+                    customerName: activeWO.customer_name,
+                    technicianName: activeWO.technician_name || 'William Andrade',
+                    workOrderToken: activeWO.share_token,
                   })
                 );
                 if (!url) return null;
@@ -634,21 +534,20 @@ export default function OrdensServicoManager({
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+                    className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition"
                   >
-                    <MessageSquare className="w-4 h-4" />
-                    <span>Avisar Cliente no WhatsApp (Estou a caminho + Link)</span>
+                    <MessageSquare className="w-3.5 h-3.5" /> Avisar cliente que estou a caminho
                   </a>
                 );
               })()}
 
-              {activeModalWO.status === 'concluida' && (() => {
+              {activeWO.status === 'concluida' && (() => {
                 const url = waLinkToCustomer(
-                  activeModalWO.customer_phone,
+                  activeWO.customer_phone,
                   msgReportReady({
-                    customerName: activeModalWO.customer_name,
-                    orderNumber: activeModalWO.order_number,
-                    workOrderToken: activeModalWO.share_token,
+                    customerName: activeWO.customer_name,
+                    orderNumber: activeWO.order_number,
+                    workOrderToken: activeWO.share_token,
                   })
                 );
                 if (!url) return null;
@@ -657,283 +556,337 @@ export default function OrdensServicoManager({
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+                    className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition"
                   >
-                    <MessageSquare className="w-4 h-4" />
-                    <span>Enviar Laudo Técnico no WhatsApp</span>
+                    <MessageSquare className="w-3.5 h-3.5" /> Enviar laudo no WhatsApp do cliente
                   </a>
                 );
               })()}
-
-              {/* Ação de Laudo PDF */}
-              <div className="flex items-center justify-end pt-1">
-                <Link
-                  href={`/laudo?token=${activeModalWO.share_token}`}
-                  target="_blank"
-                  className="py-1.5 px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs border border-slate-200 inline-flex items-center gap-1.5 transition"
-                >
-                  <FileText className="w-3.5 h-3.5 text-slate-500" /> Ver Laudo / PDF
-                </Link>
-              </div>
             </div>
 
-            {/* Formulário de Fotos ou Imprevisto */}
-            <form onSubmit={handleEnviarEvento} className="space-y-3 pt-2 border-t border-slate-100">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  2. Fotos do Atendimento
-                </span>
-                {(() => {
-                  const woEvs = events.filter((ev) => ev.work_order_id === activeModalWO.id);
-                  const nAntes = woEvs.filter((ev) => ev.event_type === 'foto_antes').length;
-                  const nDepois = woEvs.filter((ev) => ev.event_type === 'foto_depois').length;
-                  return (
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold">
-                      <span className={`px-2 py-0.5 rounded-full ${nAntes > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
-                        Antes: {nAntes}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full ${nDepois > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
-                        Depois: {nDepois}
-                      </span>
-                    </div>
-                  );
-                })()}
-              </div>
+            {/* 3 Abas internas do Drawer */}
+            <div className="sticky -top-4 z-10 bg-white -mx-5 px-5 pt-2 pb-2.5 flex items-center gap-1.5 border-b border-slate-200 overflow-x-auto">
+              {([
+                { id: 'fotos', label: 'Fotos (Antes / Depois)' },
+                { id: 'imprevisto', label: 'Imprevistos / Adicionais' },
+                { id: 'detalhes', label: 'Detalhes & Atalhos' },
+              ] as const).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setDrawerTab(t.id);
+                    setFeedback(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                    drawerTab === t.id
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
 
-              {uploadFeedback && (
-                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold px-3 py-2.5 rounded-xl flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{uploadFeedback}</span>
+            {/* ABA 1: FOTOS */}
+            {drawerTab === 'fotos' && (
+              <form onSubmit={handleEnviarEvento} className="space-y-4 text-xs">
+                <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setPhotoStage('foto_antes')}
+                    className={`py-1.5 rounded-md font-medium transition ${
+                      photoStage === 'foto_antes' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                    }`}
+                  >
+                    1. Foto Antes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoStage('foto_depois')}
+                    className={`py-1.5 rounded-md font-medium transition ${
+                      photoStage === 'foto_depois' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                    }`}
+                  >
+                    2. Foto Depois
+                  </button>
                 </div>
-              )}
 
-              {/* Miniaturas já enviadas */}
-              {(() => {
-                const sentPhotos = events.filter(
-                  (ev) => ev.work_order_id === activeModalWO.id && ev.media_urls && ev.media_urls.length > 0
-                );
-                if (sentPhotos.length === 0) return null;
-                return (
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                    {sentPhotos.map((ev) => (
-                      <div key={ev.id} className="shrink-0 text-center">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={ev.media_urls![0]}
-                          alt={ev.title}
-                          className="w-12 h-12 rounded-lg object-cover border border-slate-200"
-                        />
-                        <span className="text-[9px] font-bold text-slate-500 block mt-0.5">
-                          {ev.event_type === 'foto_antes' ? 'Antes' : ev.event_type === 'foto_depois' ? 'Depois' : 'Extra'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-
-              {/* Seletor de Tipo */}
-              <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold text-slate-600">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActionType('foto_antes');
-                    setEventTitle('Foto de início / Antes');
-                  }}
-                  className={`py-2 rounded-lg transition ${
-                    actionType === 'foto_antes' ? 'bg-white text-slate-900 shadow-sm' : ''
-                  }`}
-                >
-                  Foto Antes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActionType('foto_depois');
-                    setEventTitle('Foto concluída / Depois');
-                  }}
-                  className={`py-2 rounded-lg transition ${
-                    actionType === 'foto_depois' ? 'bg-white text-slate-900 shadow-sm' : ''
-                  }`}
-                >
-                  Foto Depois
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActionType('imprevisto_adicional');
-                    setEventTitle('Serviço Adicional Não Orçado');
-                  }}
-                  className={`py-2 rounded-lg transition text-amber-800 ${
-                    actionType === 'imprevisto_adicional' ? 'bg-amber-100 text-amber-900 shadow-sm' : ''
-                  }`}
-                >
-                  ⚠️ Imprevisto
-                </button>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Título do Registro
-                </label>
+                {/* Inputs ocultos de câmera e galeria */}
                 <input
-                  type="text"
-                  value={eventTitle}
-                  onChange={(e) => setEventTitle(e.target.value)}
-                  placeholder="Ex: Troca de capacitor, limpeza da serpentina..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Descrição Explicativa (Visível ao Cliente)
-                </label>
-                <textarea
-                  value={eventDesc}
-                  onChange={(e) => setEventDesc(e.target.value)}
-                  placeholder="Explique o que foi verificado para dar total segurança ao cliente..."
-                  rows={2}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500 resize-none"
-                />
-              </div>
-
-              {actionType === 'imprevisto_adicional' && (
-                <div className="bg-amber-50 p-3.5 rounded-xl border border-amber-200 space-y-1">
-                  <label className="text-xs font-bold text-amber-900 block">
-                    Valor Adicional Cobrado (R$)
-                  </label>
-                  <input
-                    type="number"
-                    step="10"
-                    min="0"
-                    value={eventAmount}
-                    onChange={(e) => setEventAmount(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-sm font-bold text-amber-900 focus:outline-none"
-                    required
-                  />
-                  <span className="text-[11px] text-amber-800 block">
-                    O cliente receberá este valor para aprovar na tela do celular dele com 1 clique.
-                  </span>
-                </div>
-              )}
-
-              {/* Upload da Foto com Câmera ou Galeria */}
-              <div>
-                <label className="text-xs font-bold text-slate-700 uppercase block mb-1.5">
-                  Anexar Foto da Ocorrência *
-                </label>
-
-                {/* Inputs invisíveis: um para câmera direta e outro para galeria */}
-                <input
+                  ref={cameraInputRef}
                   type="file"
                   accept="image/*"
                   capture="environment"
-                  ref={cameraInputRef}
-                  className="hidden"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  className="hidden"
                 />
                 <input
+                  ref={galleryInputRef}
                   type="file"
                   accept="image/*"
-                  ref={galleryInputRef}
-                  className="hidden"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  className="hidden"
                 />
 
-                {!uploadFile ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => cameraInputRef.current?.click()}
-                      className="py-3 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs border border-sky-200 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 shadow-sm"
-                    >
-                      <Camera className="w-5 h-5 text-sky-600" />
-                      <span>📸 Tirar Foto (Câmera)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => galleryInputRef.current?.click()}
-                      className="py-3 px-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs border border-emerald-200 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 shadow-sm"
-                    >
-                      <ImageIcon className="w-5 h-5 text-emerald-600" />
-                      <span>🖼️ Escolher da Galeria</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-3 animate-in fade-in duration-200">
-                    <div className="flex items-center gap-2.5 overflow-hidden">
-                      <div className="w-12 h-12 rounded-xl bg-slate-200 overflow-hidden shrink-0 border border-slate-300">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={URL.createObjectURL(uploadFile)}
-                          alt="Preview"
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div className="overflow-hidden">
-                        <span className="text-xs font-bold text-slate-900 truncate block">
-                          {uploadFile.name}
-                        </span>
-                        <span className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" /> Foto selecionada e pronta
-                        </span>
-                      </div>
-                    </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="py-3.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-medium flex flex-col items-center gap-1.5 transition"
+                  >
+                    <Camera className="w-5 h-5 text-sky-600" />
+                    <span>Tirar Foto</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => galleryInputRef.current?.click()}
+                    className="py-3.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-medium flex flex-col items-center gap-1.5 transition"
+                  >
+                    <ImageIcon className="w-5 h-5 text-emerald-600" />
+                    <span>Escolher da Galeria</span>
+                  </button>
+                </div>
+
+                {previewUrl && (
+                  <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={previewUrl} alt="Prévia da foto" className="w-full max-h-52 object-contain" />
                     <button
                       type="button"
                       onClick={clearSelectedFile}
-                      className="text-xs text-rose-600 hover:text-rose-700 font-bold px-2 py-1 rounded-lg hover:bg-rose-50 transition shrink-0"
+                      className="absolute top-2 right-2 px-2 py-1 rounded-md bg-slate-900/80 text-white text-[11px]"
                     >
-                      Trocar Foto
+                      Remover
                     </button>
                   </div>
                 )}
-              </div>
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-md transition flex items-center justify-center gap-2 cursor-pointer ${
-                  actionType === 'imprevisto_adicional'
-                    ? 'bg-amber-600 hover:bg-amber-500'
-                    : 'bg-sky-600 hover:bg-sky-500'
-                }`}
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Enviando...</span>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="w-4 h-4" />
-                    <span>
-                      {actionType === 'imprevisto_adicional'
-                        ? 'Enviar Notificação de Adicional ao Cliente'
-                        : 'Salvar Foto na Linha do Tempo'}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowOptionalNotes((v) => !v)}
+                    className="text-[11px] font-medium text-sky-700 hover:underline"
+                  >
+                    {showOptionalNotes ? 'Ocultar legenda opcional' : '+ Adicionar legenda ou observação (opcional)'}
+                  </button>
+                  {showOptionalNotes && (
+                    <div className="mt-2 space-y-2">
+                      <input
+                        type="text"
+                        value={eventTitle}
+                        onChange={(e) => setEventTitle(e.target.value)}
+                        placeholder="Legenda da foto (opcional)"
+                        className="w-full h-9 px-3 rounded-lg border border-slate-200"
+                      />
+                      <textarea
+                        rows={2}
+                        value={eventDesc}
+                        onChange={(e) => setEventDesc(e.target.value)}
+                        placeholder="Observação técnica..."
+                        className="w-full p-2.5 rounded-lg border border-slate-200"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !uploadFile}
+                  className="w-full h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-medium inline-flex items-center justify-center gap-1.5 transition"
+                >
+                  {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                  {isSubmitting ? 'Enviando...' : photoStage === 'foto_antes' ? 'Salvar Foto Antes' : 'Salvar Foto Depois'}
+                </button>
+
+                {/* Galeria de fotos já enviadas */}
+                {activeWoEvents.filter((e) => e.event_type === 'foto_antes' || e.event_type === 'foto_depois').length > 0 && (
+                  <div className="pt-3 border-t border-slate-100 space-y-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      Fotos registradas nesta OS
                     </span>
-                  </>
+                    <div className="grid grid-cols-3 gap-2">
+                      {activeWoEvents
+                        .filter((e) => (e.event_type === 'foto_antes' || e.event_type === 'foto_depois') && e.media_urls?.[0])
+                        .map((ev) => (
+                          <a
+                            key={ev.id}
+                            href={ev.media_urls![0]}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group relative rounded-lg overflow-hidden border border-slate-200 aspect-square bg-slate-100"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={ev.media_urls![0]} alt={ev.title} className="w-full h-full object-cover" />
+                            <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[10px]">
+                              {ev.event_type === 'foto_antes' ? 'Antes' : 'Depois'}
+                            </span>
+                          </a>
+                        ))}
+                    </div>
+                  </div>
                 )}
-              </button>
-            </form>
+              </form>
+            )}
 
+            {/* ABA 2: IMPREVISTOS / ADICIONAIS */}
+            {drawerTab === 'imprevisto' && (
+              <form onSubmit={handleEnviarEvento} className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Descrição do imprevisto / serviço extra <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={eventTitle}
+                    onChange={(e) => setEventTitle(e.target.value)}
+                    placeholder="Ex: Troca de capacitor 35uF + 2m de cobre extra"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Valor adicional (R$)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="10"
+                    value={eventAmount}
+                    onChange={(e) => setEventAmount(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Detalhes para o cliente</label>
+                  <textarea
+                    rows={2}
+                    value={eventDesc}
+                    onChange={(e) => setEventDesc(e.target.value)}
+                    placeholder="Explique o motivo técnico para aprovação transparente..."
+                    className="w-full p-2.5 rounded-lg border border-slate-200 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => galleryInputRef.current?.click()}
+                    className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1.5"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    {uploadFile ? `Foto anexada: ${uploadFile.name}` : 'Anexar foto de evidência (opcional)'}
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !eventTitle.trim()}
+                  className="w-full h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-medium inline-flex items-center justify-center gap-1.5 transition"
+                >
+                  {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+                  {isSubmitting ? 'Registrando...' : 'Registrar Adicional na OS'}
+                </button>
+              </form>
+            )}
+
+            {/* ABA 3: DETALHES & ATALHOS */}
+            {drawerTab === 'detalhes' && (
+              <div className="space-y-4 text-xs">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                  <div className="flex items-center gap-2 text-slate-700">
+                    <AirVent className="w-4 h-4 text-slate-400 shrink-0" />
+                    <span>
+                      <strong>Equipamento:</strong> {activeWO.equipment_brand || 'Não informado'}{' '}
+                      {activeWO.equipment_model ? `• ${activeWO.equipment_model}` : ''}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-slate-700">
+                    <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                    <span>
+                      <strong>Local:</strong> {activeWO.customer_address || 'Endereço não informado'} ·{' '}
+                      {activeWO.customer_city || 'Indaiatuba'}
+                    </span>
+                  </div>
+                  {!hidePrices && (
+                    <div className="pt-1 border-t border-slate-200 flex items-center justify-between">
+                      <span className="text-slate-500">Valor total (serviço + adicionais)</span>
+                      <strong className="text-slate-900 text-sm">
+                        {formatBRL((activeWO.total_service || 0) + (activeWO.total_additionals || 0))}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCarregarNoApp(activeWO)}
+                    className="h-9 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium inline-flex items-center justify-center gap-1.5 transition"
+                  >
+                    <Bot className="w-3.5 h-3.5" /> Abrir na IA Técnica
+                  </button>
+
+                  {activeWO.share_token && (
+                    <Link
+                      href={`/laudo?token=${activeWO.share_token}`}
+                      target="_blank"
+                      className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center justify-center gap-1.5 transition"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-slate-500" /> Ver Laudo PDF
+                    </Link>
+                  )}
+
+                  {!hidePrices && activeWO.share_token && (
+                    <Link
+                      href={`/acompanhar?token=${activeWO.share_token}`}
+                      target="_blank"
+                      className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center justify-center gap-1.5 transition"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-slate-500" /> Portal do Cliente
+                    </Link>
+                  )}
+
+                  {activeWO.customer_phone && (
+                    <a
+                      href={waLinkToCustomer(
+                        activeWO.customer_phone,
+                        `Olá ${activeWO.customer_name}! Contato referente à OS ${activeWO.order_number}.`
+                      ) || '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-9 px-3 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-medium inline-flex items-center justify-center gap-1.5 transition"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" /> WhatsApp do Cliente
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      )}
-      {/* MODAL DE ASSINATURA DIGITAL DO CLIENTE */}
+        )}
+      </SlideOverDrawer>
+
+      {/* MODAL DE ASSINATURA */}
       {signatureModalWO && (
         <SignaturePadModal
-          isOpen={!!signatureModalWO}
+          isOpen={Boolean(signatureModalWO)}
           onClose={() => setSignatureModalWO(null)}
           workOrderId={signatureModalWO.id}
           orderNumber={signatureModalWO.order_number}
           customerName={signatureModalWO.customer_name}
           onSuccess={() => {
-            alert('✅ Atendimento concluído com sucesso e assinatura coletada! O Laudo Fotográfico com Garantia de 90 dias já está emitido.');
-            setActiveModalWO((prev) => prev ? { ...prev, status: 'concluida' } : null);
-            router.refresh();
+            setOrders((prev) =>
+              prev.map((o) => (o.id === signatureModalWO.id ? { ...o, status: 'concluida' } : o))
+            );
+            if (activeWO && activeWO.id === signatureModalWO.id) {
+              setActiveWO((prev) => (prev ? { ...prev, status: 'concluida' } : null));
+            }
+            setFeedback({ type: 'success', text: 'OS concluída e assinada com sucesso! Laudo PDF liberado.' });
           }}
         />
       )}

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { checkTenantAiQuota, recordTenantAiUsage } from '@/lib/ai-quota';
 
 export const maxDuration = 60;
 
@@ -27,6 +28,22 @@ export async function POST(request: Request) {
     if (!ctx) {
       return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
     }
+
+    const quota = await checkTenantAiQuota(ctx.tenantId);
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: `Limite mensal de IA do plano atingido (${quota.usedThisMonth}/${quota.monthlyLimit}). Faça upgrade para continuar.`,
+        },
+        { status: 429 }
+      );
+    }
+
+    recordTenantAiUsage({
+      tenantId: ctx.tenantId,
+      userId: ctx.user.id,
+      feature: 'scanner',
+    }).catch(() => {});
 
     const { imageBase64, mimeType } = await request.json();
     if (!imageBase64 || typeof imageBase64 !== 'string') {

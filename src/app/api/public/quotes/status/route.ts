@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createAdminSupabase } from '@/lib/supabase/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { isAdminOrCommercial } from '@/lib/security';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -13,29 +14,40 @@ export async function OPTIONS() {
 
 export async function POST(request: Request) {
   try {
-    const { 
-      quoteId, 
+    const {
+      quoteId,
+      shareToken,
       status = 'Aprovado',
       scheduledDate,
       scheduledPeriod,
       accessNotes,
     } = await request.json();
 
-    if (!quoteId) {
-      return NextResponse.json({ error: 'quoteId é obrigatório.' }, { status: 400, headers: CORS_HEADERS });
+    if (!quoteId && !shareToken) {
+      return NextResponse.json({ error: 'quoteId ou shareToken é obrigatório.' }, { status: 400, headers: CORS_HEADERS });
     }
+
+    const authCtx = await getAuthenticatedUserContext();
+    const isStaff = Boolean(authCtx && isAdminOrCommercial(authCtx.role));
 
     const supabase = createAdminSupabase();
 
     // 1. Busca orçamento existente
-    const { data: quote, error: errQ } = await supabase
-      .from('quotes')
-      .select('*')
-      .eq('id', quoteId)
-      .single();
+    let quoteQuery = supabase.from('quotes').select('*');
+    if (quoteId) {
+      quoteQuery = quoteQuery.eq('id', quoteId);
+    } else {
+      quoteQuery = quoteQuery.eq('share_token', shareToken);
+    }
+    const { data: quote, error: errQ } = await quoteQuery.single();
 
     if (errQ || !quote) {
       return NextResponse.json({ error: errQ?.message || 'Orçamento não encontrado.' }, { status: 404, headers: CORS_HEADERS });
+    }
+
+    // Sem autenticação da equipe, exige shareToken válido correspondente ao orçamento
+    if (!isStaff && (!shareToken || quote.share_token !== shareToken)) {
+      return NextResponse.json({ error: 'Token da proposta inválido ou ausente.' }, { status: 403, headers: CORS_HEADERS });
     }
 
     // Calcula data/hora de agendamento se fornecido

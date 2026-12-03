@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { AppShell } from '@/components/layout/AppShell';
+import { PageHeader } from '@/components/ui/PageHeader';
 import OrdensServicoManager from './OrdensServicoManager';
 
 export const metadata = {
@@ -13,6 +14,9 @@ export const dynamic = 'force-dynamic';
 export default async function OrdensServicoPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
+  if (ctx.role !== 'admin' && ctx.role !== 'technician' && ctx.role !== 'commercial') {
+    redirect('/dashboard');
+  }
 
   const { supabase, profile, role } = ctx;
 
@@ -30,37 +34,15 @@ export default async function OrdensServicoPage() {
 
   const allOrders = workOrders || [];
   const allEvents = workOrderEvents || [];
-  const pendentes = allOrders.filter((o) => o.status === 'pendente');
-  const emAndamento = allOrders.filter((o) => o.status === 'em_andamento' || o.status === 'em_deslocamento');
-  const concluidas = allOrders.filter((o) => o.status === 'concluida');
 
   return (
     <AppShell userName={profile.full_name} role={role}>
-      <div className="space-y-5">
-        {/* Cabeçalho + Resumo compacto */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Ordens de Serviço
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Atendimentos técnicos em campo vinculados aos orçamentos aprovados.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-medium">
-              Pendentes: <strong>{pendentes.length}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 border border-sky-200 font-medium">
-              Em andamento: <strong>{emAndamento.length}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
-              Concluídas: <strong>{concluidas.length}</strong>
-            </span>
-          </div>
-        </div>
+      <div className="space-y-4">
+        <PageHeader
+          title="Ordens de Serviço"
+          description="Atendimentos em campo, registro fotográfico antes/depois, adicionais e assinatura."
+        />
 
-        {/* Gerenciador */}
         <OrdensServicoManager initialOrders={allOrders} initialEvents={allEvents} userRole={role} />
       </div>
     </AppShell>

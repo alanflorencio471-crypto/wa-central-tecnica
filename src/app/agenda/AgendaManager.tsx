@@ -5,19 +5,16 @@ import Link from 'next/link';
 import {
   Calendar,
   Clock,
-  MapPin,
-  AirVent,
-  UserCheck,
   MessageSquare,
   Wrench,
   CheckCircle2,
-  X,
   Loader2,
   Send,
   Search,
-  ChevronDown,
-  ChevronRight,
   SlidersHorizontal,
+  FileText,
+  ArrowRight,
+  CalendarClock,
 } from 'lucide-react';
 import AvailabilityCalendarEditor from './AvailabilityCalendarEditor';
 import {
@@ -33,6 +30,10 @@ import {
   waLinkToCustomer,
 } from '@/lib/agenda';
 import { msgConfirmation, msgSchedulingLink } from '@/lib/whatsapp-messages';
+import { ModalShell } from '@/components/ui/ModalShell';
+import { InlineAlert } from '@/components/ui/InlineAlert';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 
 interface Technician {
   id: string;
@@ -77,25 +78,26 @@ export default function AgendaManager({
   initialAgendaConfig?: AgendaAvailabilityConfig;
 }) {
   const [orders, setOrders] = useState<AgendaOrder[]>(initialOrders);
-  const [tab, setTab] = useState<'aguardando' | 'agenda' | 'concluidas' | 'disponibilidade'>(() => {
-    const hasUnscheduled = initialOrders.some((o) => !o.scheduled_for && o.status !== 'concluida');
-    return hasUnscheduled ? 'aguardando' : 'agenda';
-  });
+  const [view, setView] = useState<'escala' | 'concluidas' | 'disponibilidade'>('escala');
+  const [mobilePane, setMobilePane] = useState<'aguardando' | 'confirmados'>(() =>
+    initialOrders.some((o) => !o.scheduled_for && o.status !== 'concluida') ? 'aguardando' : 'confirmados'
+  );
 
-  // Modal de agendamento manual pela equipe
+  // Modal de agendamento (Data + Período + Endereço + Técnico opcional)
   const [schedulingOrder, setSchedulingOrder] = useState<AgendaOrder | null>(null);
   const [pickDate, setPickDate] = useState<string>(todayIso());
   const [pickPeriod, setPickPeriod] = useState<PeriodId>('tarde');
   const [pickAddress, setPickAddress] = useState<string>('');
+  const [pickTechId, setPickTechId] = useState<string>('');
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [uiNotice, setUiNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Filtros
   const [search, setSearch] = useState('');
   const [cityFilter, setCityFilter] = useState('all');
   const [periodFilter, setPeriodFilter] = useState<'all' | PeriodId>('all');
   const [techFilter, setTechFilter] = useState('all');
-  const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>({});
 
   const canManage = userRole === 'admin' || userRole === 'commercial';
 
@@ -108,10 +110,6 @@ export default function AgendaManager({
     const term = search.trim().toLowerCase();
     return orders.filter((o) => {
       if (cityFilter !== 'all' && (o.customer_city || '') !== cityFilter) return false;
-      if (periodFilter !== 'all') {
-        const s = fromScheduledIso(o.scheduled_for);
-        if (!s || s.period !== periodFilter) return false;
-      }
       if (techFilter === 'unassigned' && o.technician_name) return false;
       if (techFilter !== 'all' && techFilter !== 'unassigned' && o.technician_name !== techFilter) return false;
       if (!term) return true;
@@ -123,11 +121,7 @@ export default function AgendaManager({
         (o.equipment_brand || '').toLowerCase().includes(term)
       );
     });
-  }, [orders, search, cityFilter, periodFilter, techFilter]);
-
-  const hasActiveFilter = Boolean(
-    search.trim() || cityFilter !== 'all' || periodFilter !== 'all' || techFilter !== 'all'
-  );
+  }, [orders, search, cityFilter, techFilter]);
 
   const unscheduled = useMemo(
     () => filteredOrders.filter((o) => !o.scheduled_for && o.status !== 'concluida'),
@@ -137,14 +131,20 @@ export default function AgendaManager({
   const scheduledActive = useMemo(
     () =>
       filteredOrders
-        .filter((o) => !!o.scheduled_for && o.status !== 'concluida')
+        .filter((o) => {
+          if (!o.scheduled_for || o.status === 'concluida') return false;
+          if (periodFilter !== 'all') {
+            const s = fromScheduledIso(o.scheduled_for);
+            if (!s || s.period !== periodFilter) return false;
+          }
+          return true;
+        })
         .sort((a, b) => (a.scheduled_for || '').localeCompare(b.scheduled_for || '')),
-    [filteredOrders]
+    [filteredOrders, periodFilter]
   );
 
   const completed = useMemo(() => filteredOrders.filter((o) => o.status === 'concluida'), [filteredOrders]);
 
-  // Agrupa a agenda confirmada por dia (YYYY-MM-DD)
   const groupedByDay = useMemo(() => {
     const map = new Map<string, AgendaOrder[]>();
     scheduledActive.forEach((o) => {
@@ -156,15 +156,20 @@ export default function AgendaManager({
     return Array.from(map.entries());
   }, [scheduledActive]);
 
+  const hasActiveFilter = Boolean(
+    search.trim() || cityFilter !== 'all' || periodFilter !== 'all' || techFilter !== 'all'
+  );
+
   function openScheduleModal(o: AgendaOrder) {
     const existing = fromScheduledIso(o.scheduled_for);
     setSchedulingOrder(o);
     setPickDate(existing?.date || todayIso());
     setPickPeriod(existing?.period || 'tarde');
     setPickAddress(o.customer_address || '');
+    setPickTechId(o.technician_id || '');
+    setUiNotice(null);
   }
 
-  // Abre automaticamente a OS específica quando vier via link direto (?os=OS-xxx)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const targetOs = params.get('os');
@@ -175,58 +180,24 @@ export default function AgendaManager({
     if (match) {
       setSearch(match.order_number);
       if (match.status === 'concluida') {
-        setTab('concluidas');
-      } else if (!match.scheduled_for) {
-        setTab('aguardando');
-        if (canManage) openScheduleModal(match);
+        setView('concluidas');
       } else {
-        setTab('agenda');
+        setView('escala');
+        if (!match.scheduled_for && canManage) {
+          setMobilePane('aguardando');
+          openScheduleModal(match);
+        } else {
+          setMobilePane('confirmados');
+        }
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function handleSaveSchedule() {
-    if (!schedulingOrder) return;
-    setSavingSchedule(true);
-    try {
-      const res = await fetch('/manual/api/public/agenda', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          workOrderId: schedulingOrder.id,
-          date: pickDate,
-          period: pickPeriod,
-          address: pickAddress,
-          source: 'equipe',
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Erro ao salvar agendamento.');
-
-      setOrders((prev) =>
-        prev.map((o) =>
-          o.id === schedulingOrder.id
-            ? {
-                ...o,
-                scheduled_for: json.workOrder?.scheduled_for,
-                customer_address: json.workOrder?.customer_address || pickAddress || o.customer_address,
-              }
-            : o
-        )
-      );
-      setSchedulingOrder(null);
-      setTab('agenda');
-    } catch (e: any) {
-      alert(e.message);
-    } finally {
-      setSavingSchedule(false);
-    }
-  }
-
   async function handleAssignTech(orderId: string, techId: string) {
     const tech = technicians.find((t) => t.id === techId);
     setAssigningId(orderId);
+    setUiNotice(null);
     try {
       const res = await fetch('/manual/api/work-orders/assign', {
         method: 'POST',
@@ -251,559 +222,666 @@ export default function AgendaManager({
             : o
         )
       );
+      setUiNotice({
+        type: 'success',
+        text: tech ? `Técnico ${tech.full_name} atribuído.` : 'Técnico removido do atendimento.',
+      });
     } catch (e: any) {
-      alert(e.message);
+      setUiNotice({ type: 'error', text: e.message || 'Erro ao atribuir técnico.' });
     } finally {
       setAssigningId(null);
     }
   }
 
+  async function handleSaveSchedule() {
+    if (!schedulingOrder) return;
+    setSavingSchedule(true);
+    setUiNotice(null);
+    try {
+      const res = await fetch('/manual/api/public/agenda', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workOrderId: schedulingOrder.id,
+          date: pickDate,
+          period: pickPeriod,
+          address: pickAddress,
+          source: 'equipe',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao salvar agendamento.');
+
+      let nextTechId = schedulingOrder.technician_id || null;
+      let nextTechName = schedulingOrder.technician_name || null;
+
+      if (canManage && pickTechId !== (schedulingOrder.technician_id || '')) {
+        const tech = technicians.find((t) => t.id === pickTechId);
+        const assignRes = await fetch('/manual/api/work-orders/assign', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            workOrderId: schedulingOrder.id,
+            technicianId: tech ? tech.id : null,
+            technicianName: tech ? tech.full_name : null,
+          }),
+        });
+        if (assignRes.ok) {
+          nextTechId = tech ? tech.id : null;
+          nextTechName = tech ? tech.full_name : null;
+        }
+      }
+
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === schedulingOrder.id
+            ? {
+                ...o,
+                scheduled_for: json.workOrder?.scheduled_for,
+                customer_address: json.workOrder?.customer_address || pickAddress || o.customer_address,
+                technician_id: nextTechId,
+                technician_name: nextTechName,
+              }
+            : o
+        )
+      );
+      setSchedulingOrder(null);
+      setMobilePane('confirmados');
+      setUiNotice({ type: 'success', text: `Atendimento ${schedulingOrder.order_number} agendado.` });
+    } catch (e: any) {
+      setUiNotice({ type: 'error', text: e.message || 'Erro ao agendar atendimento.' });
+    } finally {
+      setSavingSchedule(false);
+    }
+  }
+
   return (
-    <div className="space-y-5">
-      {/* Abas principais */}
-      <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
-        <button
-          type="button"
-          onClick={() => setTab('aguardando')}
-          className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-medium transition flex items-center justify-center gap-2 ${
-            tab === 'aguardando'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>Aguardando</span>
-          <span
-            className={`px-1.5 py-0.5 rounded-full text-[11px] ${
-              tab === 'aguardando' ? 'bg-white/20 text-white' : 'bg-amber-50 text-amber-800'
-            }`}
-          >
-            {unscheduled.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTab('agenda')}
-          className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-medium transition flex items-center justify-center gap-2 ${
-            tab === 'agenda'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Calendar className="w-3.5 h-3.5" />
-          <span>Agenda Confirmada</span>
-          <span
-            className={`px-1.5 py-0.5 rounded-full text-[11px] ${
-              tab === 'agenda' ? 'bg-white/20 text-white' : 'bg-sky-50 text-sky-800'
-            }`}
-          >
-            {scheduledActive.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTab('concluidas')}
-          className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-medium transition flex items-center justify-center gap-2 ${
-            tab === 'concluidas'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>Concluídas ({completed.length})</span>
-        </button>
-
-        {canManage && (
+    <div className="space-y-4">
+      {/* Navegação de visão estilo Linear (sem caixa externa pesada) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setTab('disponibilidade')}
-            className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-medium transition flex items-center justify-center gap-2 sm:ml-auto ${
-              tab === 'disponibilidade'
+            onClick={() => setView('escala')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 ${
+              view === 'escala'
                 ? 'bg-slate-900 text-white'
-                : 'text-slate-700 bg-slate-100 hover:bg-slate-200'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Disponibilidade</span>
+            <Calendar className="w-3.5 h-3.5" />
+            Escala ({unscheduled.length + scheduledActive.length})
           </button>
-        )}
-      </div>
 
-      {/* Barra de Filtros */}
-      {tab !== 'disponibilidade' && (
-      <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center gap-2 text-xs">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar cliente, OS, cidade ou aparelho..."
-            className="w-full h-8 pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-          />
-        </div>
-
-        <select
-          value={cityFilter}
-          onChange={(e) => setCityFilter(e.target.value)}
-          aria-label="Filtrar por cidade"
-          className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-sky-500"
-        >
-          <option value="all">Todas as cidades</option>
-          {cities.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-
-        {tab !== 'aguardando' && (
-          <select
-            value={periodFilter}
-            onChange={(e) => setPeriodFilter(e.target.value as 'all' | PeriodId)}
-            aria-label="Filtrar por período"
-            className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-sky-500"
-          >
-            <option value="all">Todos os períodos</option>
-            {PERIODS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label} ({p.hours})
-              </option>
-            ))}
-          </select>
-        )}
-
-        {canManage && (
-          <select
-            value={techFilter}
-            onChange={(e) => setTechFilter(e.target.value)}
-            aria-label="Filtrar por técnico"
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:border-sky-500"
-          >
-            <option value="all">Todos os técnicos</option>
-            <option value="unassigned">Sem técnico definido</option>
-            {technicians.map((t) => (
-              <option key={t.id} value={t.full_name}>
-                {t.full_name}
-              </option>
-            ))}
-          </select>
-        )}
-
-        {hasActiveFilter && (
           <button
             type="button"
-            onClick={() => {
-              setSearch('');
-              setCityFilter('all');
-              setPeriodFilter('all');
-              setTechFilter('all');
-            }}
-            className="px-2.5 py-1.5 rounded-lg text-sky-700 hover:bg-sky-50 font-semibold transition"
+            onClick={() => setView('concluidas')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 ${
+              view === 'concluidas'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
           >
-            Limpar filtros
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            Concluídas ({completed.length})
           </button>
+
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => setView('disponibilidade')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 ${
+                view === 'disponibilidade'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Disponibilidade
+            </button>
+          )}
+        </div>
+
+        {/* Filtros inline enxutos */}
+        {view !== 'disponibilidade' && (
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            <div className="relative flex-1 sm:w-56">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar cliente, OS, cidade..."
+                className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+              />
+            </div>
+
+            <select
+              value={cityFilter}
+              onChange={(e) => setCityFilter(e.target.value)}
+              aria-label="Filtrar por cidade"
+              className="h-8 px-2.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-sky-500"
+            >
+              <option value="all">Cidades</option>
+              {cities.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+
+            {view === 'escala' && (
+              <select
+                value={periodFilter}
+                onChange={(e) => setPeriodFilter(e.target.value as 'all' | PeriodId)}
+                aria-label="Filtrar por período"
+                className="h-8 px-2.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-sky-500"
+              >
+                <option value="all">Períodos</option>
+                {PERIODS.map((p) => (
+                  <option key={p.id} value={p.id}>{p.label}</option>
+                ))}
+              </select>
+            )}
+
+            {canManage && (
+              <select
+                value={techFilter}
+                onChange={(e) => setTechFilter(e.target.value)}
+                aria-label="Filtrar por técnico"
+                className="h-8 px-2.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-sky-500"
+              >
+                <option value="all">Técnicos</option>
+                <option value="unassigned">Sem técnico</option>
+                {technicians.map((t) => (
+                  <option key={t.id} value={t.full_name}>{t.full_name}</option>
+                ))}
+              </select>
+            )}
+
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setCityFilter('all');
+                  setPeriodFilter('all');
+                  setTechFilter('all');
+                }}
+                className="text-xs font-medium text-sky-700 hover:underline px-1"
+              >
+                Limpar
+              </button>
+            )}
+          </div>
         )}
       </div>
+
+      {uiNotice && (
+        <InlineAlert variant={uiNotice.type} onDismiss={() => setUiNotice(null)}>
+          {uiNotice.text}
+        </InlineAlert>
       )}
 
-      {/* ABA 1: AGUARDANDO AGENDAMENTO */}
-      {tab === 'aguardando' && (
-        <div className="space-y-3">
-          {unscheduled.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
-              Nenhum atendimento aprovado aguardando data no momento.
-            </div>
-          ) : (
-            unscheduled.map((o) => {
-              const quoteToken = o.quotes?.share_token;
-              const quoteNum = o.quotes?.quote_number || o.order_number;
-              const waScheduleUrl = quoteToken
-                ? waLinkToCustomer(
-                    o.customer_phone,
-                    msgSchedulingLink({
-                      customerName: o.customer_name,
-                      quoteNumber: quoteNum,
-                      quoteToken,
-                    })
-                  )
-                : null;
+      {/* VISÃO 1: ESCALA EM SPLIT VIEW (PENDENTES À ESQUERDA + LINHA DO TEMPO À DIREITA) */}
+      {view === 'escala' && (
+        <div className="space-y-4">
+          {/* Alternador Mobile */}
+          <div className="lg:hidden grid grid-cols-2 bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setMobilePane('aguardando')}
+              className={`py-1.5 rounded-md transition ${
+                mobilePane === 'aguardando' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              Sem data ({unscheduled.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobilePane('confirmados')}
+              className={`py-1.5 rounded-md transition ${
+                mobilePane === 'confirmados' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              Agendados ({scheduledActive.length})
+            </button>
+          </div>
 
-              return (
-                <div
-                  key={o.id}
-                  className="bg-white rounded-2xl border border-amber-200 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-black text-slate-900 text-sm">{o.order_number}</span>
-                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                        Sem data definida
-                      </span>
-                      {canManage && (
-                        <span className="text-xs font-semibold text-slate-700">{brl(o.total_service)}</span>
-                      )}
-                    </div>
-                    <p className="text-sm font-bold text-slate-800">{o.customer_name}</p>
-                    <p className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        {o.customer_city || 'Indaiatuba'}
-                        {o.customer_address ? ` • ${o.customer_address}` : ''}
-                      </span>
-                      {o.equipment_brand && (
-                        <span className="inline-flex items-center gap-1">
-                          <AirVent className="w-3.5 h-3.5 text-sky-600" />
-                          {o.equipment_brand} {o.equipment_model ? `• ${o.equipment_model}` : ''}
-                        </span>
-                      )}
-                    </p>
-                  </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* COLUNA ESQUERDA: FILA AGUARDANDO DATA */}
+            <aside
+              className={`lg:col-span-4 space-y-2.5 ${
+                mobilePane === 'confirmados' ? 'hidden lg:block' : 'block'
+              }`}
+            >
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <span className={`w-2 h-2 rounded-full ${unscheduled.length > 0 ? 'bg-amber-500' : 'bg-slate-300'}`} />
+                  Aguardando data ({unscheduled.length})
+                </h2>
+              </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {canManage && (
-                      <button
-                        type="button"
-                        onClick={() => openScheduleModal(o)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm transition"
-                      >
-                        <Calendar className="w-3.5 h-3.5" /> Definir Data & Técnico
-                      </button>
-                    )}
-
-                    {waScheduleUrl && (
-                      <a
-                        href={waScheduleUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold text-xs transition"
-                      >
-                        <Send className="w-3.5 h-3.5" /> Enviar Link de Agenda
-                      </a>
-                    )}
-                  </div>
+              {unscheduled.length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
+                  Todos os atendimentos aprovados já têm data definida.
                 </div>
-              );
-            })
-          )}
-        </div>
-      )}
+              ) : (
+                <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden">
+                  {unscheduled.map((o) => {
+                    const quoteToken = o.quotes?.share_token;
+                    const quoteNum = o.quotes?.quote_number || o.order_number;
+                    const waLink = quoteToken
+                      ? waLinkToCustomer(
+                          o.customer_phone,
+                          msgSchedulingLink({
+                            customerName: o.customer_name,
+                            quoteNumber: quoteNum,
+                            quoteToken,
+                          })
+                        )
+                      : null;
 
-      {/* ABA 2: AGENDA CONFIRMADA AGRUPADA POR DIA */}
-      {tab === 'agenda' && (
-        <div className="space-y-6">
-          {groupedByDay.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
-              Nenhum atendimento agendado para os próximos dias.
-            </div>
-          ) : (
-            groupedByDay.map(([day, dayOrders]) => {
-              const rel = relativeDayLabel(day);
-              const isDayCollapsed = Boolean(collapsedDays[day]);
-              return (
-                <div key={day} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setCollapsedDays((prev) => ({ ...prev, [day]: !isDayCollapsed }))}
-                    className="w-full px-4 py-3 bg-slate-50/80 hover:bg-slate-100/70 border-b border-slate-100 flex items-center justify-between gap-2 text-left transition"
-                  >
-                    <div className="flex items-center gap-2">
-                      {isDayCollapsed ? (
-                        <ChevronRight className="w-4 h-4 text-slate-500" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4 text-slate-500" />
-                      )}
-                      <span className="text-sm font-black text-slate-900 capitalize">
-                        {rel ? `${rel} — ${formatDateLong(day)}` : formatDateLong(day)}
-                      </span>
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                        {dayOrders.length} {dayOrders.length === 1 ? 'atendimento' : 'atendimentos'}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-semibold text-sky-700">
-                      {isDayCollapsed ? 'Maximizar' : 'Minimizar'}
-                    </span>
-                  </button>
-
-                  {!isDayCollapsed && (
-                  <div className="p-3 space-y-2.5">
-                    {dayOrders.map((o) => {
-                      const s = fromScheduledIso(o.scheduled_for);
-                      const period = s ? periodInfo(s.period) : null;
-                      const waConfirmUrl = o.scheduled_for
-                        ? waLinkToCustomer(
-                            o.customer_phone,
-                            msgConfirmation({
-                              customerName: o.customer_name,
-                              scheduledFor: o.scheduled_for,
-                              technicianName: o.technician_name,
-                              address: o.customer_address || o.customer_city,
-                              workOrderToken: o.share_token,
-                            })
-                          )
-                        : null;
-
-                      return (
-                        <div
-                          key={o.id}
-                          className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                        >
-                          <div className="space-y-1.5 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {period && (
-                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
-                                  {period.label} ({period.hours})
-                                </span>
-                              )}
-                              <span className="font-black text-slate-900 text-sm">{o.order_number}</span>
-                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 uppercase">
-                                {o.status.replace('_', ' ')}
-                              </span>
-                            </div>
-
-                            <p className="text-sm font-bold text-slate-800">
+                    return (
+                      <div key={o.id} className="p-3.5 space-y-2 border-l-4 border-l-amber-500 bg-amber-50/30 hover:bg-amber-50/55 transition">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-900 truncate">
                               {o.customer_name}
-                              {canManage && (
-                                <span className="text-xs font-normal text-slate-500">
-                                  {' '}• {brl(o.total_service)}
-                                </span>
-                              )}
                             </p>
-
-                            <p className="text-xs text-slate-500 flex flex-wrap items-center gap-3">
-                              <span className="inline-flex items-center gap-1">
-                                <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                                {o.customer_city || 'Indaiatuba'}
-                                {o.customer_address ? ` — ${o.customer_address}` : ''}
-                              </span>
-                              {o.equipment_brand && (
-                                <span className="inline-flex items-center gap-1">
-                                  <AirVent className="w-3.5 h-3.5 text-sky-600" />
-                                  {o.equipment_brand} {o.equipment_model ? `• ${o.equipment_model}` : ''}
-                                </span>
-                              )}
+                            <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                              {o.order_number} · {o.customer_city || 'Indaiatuba'}
                             </p>
                           </div>
-
-                          <div className="flex flex-wrap items-center gap-2">
-                            {/* Atribuição de Técnico */}
-                            {canManage ? (
-                              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                                <UserCheck className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                <select
-                                  value={o.technician_id || ''}
-                                  disabled={assigningId === o.id}
-                                  onChange={(e) => handleAssignTech(o.id, e.target.value)}
-                                  className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
-                                >
-                                  <option value="">Sem técnico</option>
-                                  {technicians.map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                      {t.full_name}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            ) : (
-                              o.technician_name && (
-                                <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-xl">
-                                  Técnico: {o.technician_name}
-                                </span>
-                              )
-                            )}
-
-                            {canManage && o.technician_id && (() => {
-                              const tech = technicians.find((t) => t.id === o.technician_id);
-                              const techPhone = (tech?.phone || '').replace(/\D/g, '');
-                              const techMsg = [
-                                `🔧 *Nova OS Escalada — ${o.order_number}*`,
-                                `👤 Cliente: ${o.customer_name}`,
-                                `📍 Local: ${o.customer_city || 'Indaiatuba'}${o.customer_address ? ` — ${o.customer_address}` : ''}`,
-                                o.scheduled_for ? `📅 Agenda: ${formatDateLong(fromScheduledIso(o.scheduled_for)?.date || '')} (${period?.label || ''})` : '',
-                                o.equipment_brand ? `❄️ Equipamento: ${o.equipment_brand}${o.equipment_model ? ` • ${o.equipment_model}` : ''}` : '',
-                                `📲 Abrir OS e Fotos: https://wa-central-tecnica.vercel.app/manual/ordens-servico?os=${encodeURIComponent(o.order_number)}`,
-                              ]
-                                .filter(Boolean)
-                                .join('\n');
-                              const dispatchUrl = techPhone.length >= 10
-                                ? `https://wa.me/${techPhone.startsWith('55') ? techPhone : `55${techPhone}`}?text=${encodeURIComponent(techMsg)}`
-                                : `https://api.whatsapp.com/send?text=${encodeURIComponent(techMsg)}`;
-                              return (
-                                <a
-                                  href={dispatchUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title="Enviar detalhes da OS no WhatsApp do técnico"
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold text-xs transition"
-                                >
-                                  <Send className="w-3.5 h-3.5" /> Notificar Técnico
-                                </a>
-                              );
-                            })()}
-
-                            {canManage && (
-                              <button
-                                type="button"
-                                onClick={() => openScheduleModal(o)}
-                                className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-                              >
-                                Reagendar
-                              </button>
-                            )}
-
-                            {waConfirmUrl && (
-                              <a
-                                href={waConfirmUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition"
-                                title="Enviar confirmação com dia, período e link de rastreio"
-                              >
-                                <MessageSquare className="w-3.5 h-3.5" /> Confirmar WhatsApp
-                              </a>
-                            )}
-
-                            <Link
-                              href={`/ordens-servico?os=${encodeURIComponent(o.order_number)}`}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition"
-                            >
-                              <Wrench className="w-3.5 h-3.5" /> Abrir OS
-                            </Link>
-                          </div>
+                          {canManage && Number(o.total_service) > 0 && (
+                            <span className="text-xs font-semibold text-slate-700 shrink-0">
+                              {brl(o.total_service)}
+                            </span>
+                          )}
                         </div>
-                      );
-                    })}
-                  </div>
-                  )}
+
+                        {(o.equipment_brand || o.equipment_model) && (
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {o.equipment_brand} {o.equipment_model ? `• ${o.equipment_model}` : ''}
+                          </p>
+                        )}
+
+                        <div className="flex items-center gap-1.5 pt-1">
+                          {canManage && (
+                            <button
+                              type="button"
+                              onClick={() => openScheduleModal(o)}
+                              className="flex-1 h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 transition"
+                            >
+                              Definir data <ArrowRight className="w-3 h-3" />
+                            </button>
+                          )}
+                          {waLink && (
+                            <a
+                              href={waLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Enviar link de agendamento no WhatsApp"
+                              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-emerald-700 text-xs font-medium inline-flex items-center gap-1 transition"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" /> Link WA
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })
-          )}
-        </div>
-      )}
+              )}
+            </aside>
 
-      {/* ABA 3: CONCLUÍDAS */}
-      {tab === 'concluidas' && (
-        <div className="space-y-2.5">
-          {completed.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
-              Nenhum atendimento concluído ainda.
-            </div>
-          ) : (
-            completed.map((o) => (
-              <div
-                key={o.id}
-                className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-4"
-              >
-                <div>
-                  <span className="font-bold text-slate-900 text-sm">{o.order_number}</span>
-                  <span className="text-sm text-slate-700 ml-2">{o.customer_name}</span>
-                  <span className="text-xs text-slate-400 block">
-                    {o.customer_city} {o.technician_name ? `• Técnico: ${o.technician_name}` : ''}
-                  </span>
-                </div>
-                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-                  Concluída{canManage ? ` • ${brl(o.total_service)}` : ''}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* ABA 4: CALENDÁRIO VISUAL DE DISPONIBILIDADE (MESES, DIAS, HORÁRIOS E VAGAS) */}
-      {tab === 'disponibilidade' && canManage && (
-        <AvailabilityCalendarEditor initialConfig={initialAgendaConfig} />
-      )}
-
-      {/* MODAL DE AGENDAMENTO PELA EQUIPE */}
-      {schedulingOrder && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <span className="text-[11px] font-bold text-sky-600 uppercase">Agendar Atendimento</span>
-                <h3 className="text-base font-black text-slate-900">
-                  {schedulingOrder.order_number} — {schedulingOrder.customer_name}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSchedulingOrder(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Data do Atendimento</label>
-                <input
-                  type="date"
-                  value={pickDate}
-                  min={todayIso()}
-                  onChange={(e) => setPickDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            {/* COLUNA DIREITA: LINHA DO TEMPO POR DIA (SEM CARD DENTRO DE CARD) */}
+            <section
+              className={`lg:col-span-8 space-y-5 ${
+                mobilePane === 'aguardando' ? 'hidden lg:block' : 'block'
+              }`}
+            >
+              {groupedByDay.length === 0 ? (
+                <EmptyState
+                  icon={<Calendar className="w-5 h-5" />}
+                  title="Nenhum atendimento agendado"
+                  description="Defina a data nos pedidos aguardando à esquerda ou envie o link de agenda ao cliente."
                 />
-              </div>
+              ) : (
+                groupedByDay.map(([dayKey, list]) => {
+                  const rel = relativeDayLabel(dayKey);
+                  return (
+                    <div key={dayKey} className="space-y-2">
+                      {/* Cabeçalho leve da data (direto no canvas) */}
+                      <div className="flex items-center justify-between px-1">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 capitalize">
+                            {formatDateLong(dayKey)}
+                          </h3>
+                          {rel && <StatusBadge label={rel} tone="info" dot={false} />}
+                        </div>
+                        <span className="text-[11px] text-slate-400">
+                          {list.length} {list.length === 1 ? 'atendimento' : 'atendimentos'}
+                        </span>
+                      </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Período</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {PERIODS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setPickPeriod(p.id)}
-                      className={`py-2 px-2 rounded-xl border text-xs font-bold transition ${
-                        pickPeriod === p.id
-                          ? 'bg-sky-600 text-white border-sky-600'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                      }`}
-                    >
-                      {p.label}
-                      <span className="block text-[10px] font-normal opacity-80">{p.hours}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+                      {/* 1 única tabela/lista limpa por dia */}
+                      <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden">
+                        {list.map((o) => {
+                          const slot = fromScheduledIso(o.scheduled_for);
+                          const period = slot ? periodInfo(slot.period) : null;
+                          const waConfirmUrl =
+                            o.scheduled_for && o.share_token
+                              ? waLinkToCustomer(
+                                  o.customer_phone,
+                                  msgConfirmation({
+                                    customerName: o.customer_name,
+                                    scheduledFor: o.scheduled_for,
+                                    technicianName: o.technician_name || 'William Andrade',
+                                    address: o.customer_address || o.customer_city || undefined,
+                                    workOrderToken: o.share_token,
+                                  })
+                                )
+                              : null;
 
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Endereço / Acesso</label>
-                <input
-                  type="text"
-                  value={pickAddress}
-                  onChange={(e) => setPickAddress(e.target.value)}
-                  placeholder="Rua, número, bairro, ponto de referência..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
-            </div>
+                          const tech = technicians.find((t) => t.id === o.technician_id);
+                          const techPhone = (tech?.phone || '').replace(/\D/g, '');
+                          const techDispatchUrl =
+                            canManage && o.technician_id
+                              ? (() => {
+                                  const techMsg = [
+                                    `🔧 *Nova OS Escalada — ${o.order_number}*`,
+                                    `👤 Cliente: ${o.customer_name}`,
+                                    `📍 Local: ${o.customer_city || 'Indaiatuba'}${o.customer_address ? ` — ${o.customer_address}` : ''}`,
+                                    slot ? `📅 Agenda: ${formatDateLong(slot.date)} (${period?.label || ''})` : '',
+                                    o.equipment_brand ? `❄️ Equipamento: ${o.equipment_brand}${o.equipment_model ? ` • ${o.equipment_model}` : ''}` : '',
+                                    `📲 Abrir OS: https://wa-central-tecnica.vercel.app/manual/ordens-servico?os=${encodeURIComponent(o.order_number)}`,
+                                  ]
+                                    .filter(Boolean)
+                                    .join('\n');
+                                  return techPhone.length >= 10
+                                    ? `https://wa.me/${techPhone.startsWith('55') ? techPhone : `55${techPhone}`}?text=${encodeURIComponent(techMsg)}`
+                                    : `https://api.whatsapp.com/send?text=${encodeURIComponent(techMsg)}`;
+                                })()
+                              : null;
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setSchedulingOrder(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveSchedule}
-                disabled={savingSchedule || !pickDate}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs"
-              >
-                {savingSchedule ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calendar className="w-4 h-4" />}
-                Salvar na Agenda
-              </button>
-            </div>
+                          return (
+                            <div
+                              key={o.id}
+                              className={`p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
+                                !o.technician_id
+                                  ? 'border-l-4 border-l-amber-400 bg-amber-50/20 hover:bg-amber-50/40'
+                                  : 'border-l-4 border-l-sky-500 hover:bg-slate-50/70'
+                              }`}
+                            >
+                              {/* Esquerda: Período + Dados essenciais */}
+                              <div className="flex items-start gap-3 min-w-0 flex-1">
+                                <div className="w-16 shrink-0 pt-0.5">
+                                  <span className="text-xs font-semibold text-slate-900 block">
+                                    {period?.label || 'Horário'}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 block">
+                                    {period?.hours || 'A combinar'}
+                                  </span>
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-semibold text-slate-900 truncate">
+                                      {o.customer_name}
+                                    </span>
+                                    <span className="text-[11px] font-mono text-slate-400">
+                                      {o.order_number}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                    {o.customer_address
+                                      ? `${o.customer_address} · ${o.customer_city || 'Indaiatuba'}`
+                                      : o.customer_city || 'Indaiatuba'}
+                                    {o.equipment_brand ? ` · ${o.equipment_brand}` : ''}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Direita: Técnico inline + Ações limpas */}
+                              <div className="flex flex-wrap items-center gap-1.5 sm:justify-end shrink-0">
+                                {canManage ? (
+                                  <select
+                                    value={o.technician_id || ''}
+                                    disabled={assigningId === o.id}
+                                    onChange={(e) => handleAssignTech(o.id, e.target.value)}
+                                    aria-label="Técnico responsável"
+                                    className={`h-8 px-2 text-xs rounded-lg border focus:outline-none focus:border-sky-500 max-w-[145px] ${
+                                      !o.technician_id
+                                        ? 'border-amber-300 bg-amber-50 text-amber-900 font-semibold'
+                                        : 'border-slate-200 bg-white text-slate-700'
+                                    }`}
+                                  >
+                                    <option value="">Sem técnico</option>
+                                    {technicians.map((t) => (
+                                      <option key={t.id} value={t.id}>{t.full_name}</option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  o.technician_name && (
+                                    <span className="text-[11px] text-slate-600 bg-slate-100 px-2 py-1 rounded-md">
+                                      {o.technician_name}
+                                    </span>
+                                  )
+                                )}
+
+                                {techDispatchUrl && (
+                                  <a
+                                    href={techDispatchUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Notificar técnico no WhatsApp"
+                                    className="h-8 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sky-700 inline-flex items-center justify-center transition"
+                                  >
+                                    <Send className="w-3.5 h-3.5" />
+                                  </a>
+                                )}
+
+                                {waConfirmUrl && (
+                                  <a
+                                    href={waConfirmUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Confirmar data com cliente no WhatsApp"
+                                    className="h-8 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-emerald-700 inline-flex items-center justify-center transition"
+                                  >
+                                    <MessageSquare className="w-3.5 h-3.5" />
+                                  </a>
+                                )}
+
+                                {canManage && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openScheduleModal(o)}
+                                    title="Reagendar"
+                                    className="h-8 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition"
+                                  >
+                                    <CalendarClock className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+
+                                <Link
+                                  href={`/ordens-servico?os=${encodeURIComponent(o.order_number)}`}
+                                  className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1 transition"
+                                >
+                                  <Wrench className="w-3 h-3" /> OS
+                                </Link>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </section>
           </div>
         </div>
       )}
+
+      {/* VISÃO 2: CONCLUÍDAS */}
+      {view === 'concluidas' && (
+        completed.length === 0 ? (
+          <EmptyState
+            icon={<CheckCircle2 className="w-5 h-5" />}
+            title="Nenhum atendimento concluído"
+            description="Os atendimentos finalizados aparecerão aqui com acesso direto ao laudo PDF."
+          />
+        ) : (
+          <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden">
+            {completed.map((o) => (
+              <div
+                key={o.id}
+                className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/70 transition text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-900 truncate">{o.customer_name}</span>
+                    <span className="font-mono text-[11px] text-slate-400">{o.order_number}</span>
+                    <StatusBadge label="Concluída" tone="success" />
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                    {o.customer_city || 'Indaiatuba'}
+                    {o.technician_name ? ` · Téc: ${o.technician_name}` : ''}
+                    {o.equipment_brand ? ` · ${o.equipment_brand}` : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {o.share_token && (
+                    <Link
+                      href={`/laudo?token=${o.share_token}`}
+                      target="_blank"
+                      className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1.5 transition"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-slate-500" /> Laudo PDF
+                    </Link>
+                  )}
+                  <Link
+                    href={`/ordens-servico?os=${encodeURIComponent(o.order_number)}`}
+                    className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium inline-flex items-center gap-1 transition"
+                  >
+                    Abrir OS
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      )}
+
+      {/* VISÃO 3: DISPONIBILIDADE */}
+      {view === 'disponibilidade' && canManage && (
+        <AvailabilityCalendarEditor initialConfig={initialAgendaConfig} />
+      )}
+
+      {/* MODAL DE AGENDAMENTO LIMPO (COM TÉCNICO OPCIONAL) */}
+      <ModalShell
+        open={Boolean(schedulingOrder)}
+        onClose={() => {
+          if (!savingSchedule) setSchedulingOrder(null);
+        }}
+        title={schedulingOrder ? `Agendar ${schedulingOrder.order_number}` : 'Agendar'}
+        subtitle={schedulingOrder ? `${schedulingOrder.customer_name} · ${schedulingOrder.customer_city || 'Indaiatuba'}` : undefined}
+        maxWidth="md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setSchedulingOrder(null)}
+              disabled={savingSchedule}
+              className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveSchedule}
+              disabled={savingSchedule || !pickDate}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium disabled:opacity-50"
+            >
+              {savingSchedule ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Clock className="w-3.5 h-3.5" />}
+              {savingSchedule ? 'Salvando...' : 'Confirmar Agendamento'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4 text-xs">
+          <div>
+            <label htmlFor="ag-date" className="block font-medium text-slate-700 mb-1">
+              Data do atendimento <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="ag-date"
+              type="date"
+              value={pickDate}
+              onChange={(e) => setPickDate(e.target.value)}
+              className="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+            />
+          </div>
+
+          <div>
+            <span className="block font-medium text-slate-700 mb-1.5">
+              Período <span className="text-rose-500">*</span>
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {PERIODS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPickPeriod(p.id)}
+                  className={`py-2.5 px-2 rounded-lg border text-center transition ${
+                    pickPeriod === p.id
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="block font-semibold text-xs">{p.label}</span>
+                  <span className={`block text-[10px] mt-0.5 ${pickPeriod === p.id ? 'text-slate-300' : 'text-slate-400'}`}>
+                    {p.hours}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {canManage && (
+            <div>
+              <label htmlFor="ag-tech" className="block font-medium text-slate-700 mb-1">
+                Técnico responsável (opcional)
+              </label>
+              <select
+                id="ag-tech"
+                value={pickTechId}
+                onChange={(e) => setPickTechId(e.target.value)}
+                className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-sky-500"
+              >
+                <option value="">Definir depois</option>
+                {technicians.map((t) => (
+                  <option key={t.id} value={t.id}>{t.full_name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="ag-addr" className="block font-medium text-slate-700 mb-1">
+              Endereço do local
+            </label>
+            <input
+              id="ag-addr"
+              type="text"
+              value={pickAddress}
+              onChange={(e) => setPickAddress(e.target.value)}
+              placeholder="Rua, número, bairro, condomínio..."
+              className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+            />
+          </div>
+        </div>
+      </ModalShell>
     </div>
   );
 }

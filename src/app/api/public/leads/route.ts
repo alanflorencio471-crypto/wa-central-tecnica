@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { interpretarComIA, extrairServico } from '@/lib/interpretar-pedido';
+import { isAdminOrCommercial } from '@/lib/security';
 
 export const maxDuration = 30;
 
@@ -17,6 +18,14 @@ export async function OPTIONS() {
 // Tira o pedido da fila (já atendido ou descartado)
 export async function PATCH(request: Request) {
   try {
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401, headers: CORS_HEADERS });
+    }
+    if (!isAdminOrCommercial(authCtx.role)) {
+      return NextResponse.json({ error: 'Sem permissão para atualizar leads.' }, { status: 403, headers: CORS_HEADERS });
+    }
+
     const { id, status } = await request.json();
     if (!id || !['Em Negociação', 'Cancelado'].includes(status)) {
       return NextResponse.json({ error: 'Dados inválidos.' }, { status: 400, headers: CORS_HEADERS });
@@ -38,6 +47,14 @@ export async function PATCH(request: Request) {
 // Lista os pedidos do site que ainda não viraram orçamento
 export async function GET() {
   try {
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401, headers: CORS_HEADERS });
+    }
+    if (!isAdminOrCommercial(authCtx.role)) {
+      return NextResponse.json({ error: 'Sem permissão para listar leads.' }, { status: 403, headers: CORS_HEADERS });
+    }
+
     const supabase = createAdminSupabase();
     const { data: leads, error } = await supabase
       .from('quotes')

@@ -1,37 +1,38 @@
 'use client';
 
-import React, { useState } from 'react';
-import { 
-  Building2, 
-  Phone, 
-  MapPin, 
-  CreditCard, 
-  ShieldCheck, 
-  Save, 
-  CheckCircle2, 
-  Loader2, 
-  Sparkles,
-  Globe,
-  Share2,
-  AlertCircle
-} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Save, Loader2, Check } from 'lucide-react';
 import { OrganizationSettings } from '@/lib/organization';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 
-interface Props {
+interface ConfiguracoesManagerProps {
   initialSettings: OrganizationSettings;
 }
 
-export function ConfiguracoesManager({ initialSettings }: Props) {
+export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerProps) {
+  const [savedSnapshot, setSavedSnapshot] = useState<OrganizationSettings>(initialSettings);
   const [formData, setFormData] = useState<OrganizationSettings>(initialSettings);
   const [regionsInput, setRegionsInput] = useState(
+    (initialSettings.service_regions || []).join(', ')
+  );
+  const [savedRegions, setSavedRegions] = useState(
     (initialSettings.service_regions || []).join(', ')
   );
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const isDirty = useMemo(
+    () =>
+      JSON.stringify(formData) !== JSON.stringify(savedSnapshot) ||
+      regionsInput !== savedRegions,
+    [formData, savedSnapshot, regionsInput, savedRegions]
+  );
+
   function handleChange(field: keyof OrganizationSettings, value: any) {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    setSaveSuccess(false);
+    setSaveError(null);
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -40,17 +41,17 @@ export function ConfiguracoesManager({ initialSettings }: Props) {
     setSaveSuccess(false);
     setSaveError(null);
 
-    const regions = regionsInput
-      .split(',')
-      .map((r) => r.trim())
-      .filter(Boolean);
-
-    const payload = {
-      ...formData,
-      service_regions: regions,
-    };
-
     try {
+      const regionsArray = regionsInput
+        .split(',')
+        .map((r) => r.trim())
+        .filter(Boolean);
+
+      const payload = {
+        ...formData,
+        service_regions: regionsArray,
+      };
+
       const res = await fetch('/manual/api/organization', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -58,268 +59,329 @@ export function ConfiguracoesManager({ initialSettings }: Props) {
       });
 
       const data = await res.json();
-      if (res.ok) {
+      if (res.ok && data.success) {
+        setSavedSnapshot(payload);
+        setSavedRegions(regionsInput);
         setSaveSuccess(true);
-        setTimeout(() => setSaveSuccess(false), 4000);
+        setTimeout(() => setSaveSuccess(false), 4500);
       } else {
         setSaveError(data.error || 'Erro ao salvar configurações.');
       }
-    } catch (err: any) {
+    } catch {
       setSaveError('Erro de conexão ao salvar configurações.');
     } finally {
       setIsSaving(false);
     }
   }
 
+  const inputCls =
+    'w-full h-9 px-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition';
+  const labelCls = 'block text-xs font-medium text-slate-700 mb-1.5';
+
   return (
-    <div className="max-w-4xl space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+    <form onSubmit={handleSave} className="max-w-5xl space-y-6">
+      {/* Barra superior sticky estilo Stripe Settings */}
+      <div className="sticky top-14 lg:top-12 z-10 bg-[#F8FAFC]/95 backdrop-blur-sm py-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
             Configurações da Empresa
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Dados aplicados automaticamente nas propostas comerciais, acompanhamento ao vivo e laudos em PDF.
+            Aplicadas automaticamente nas propostas comerciais, acompanhamento ao vivo e laudos PDF.
           </p>
         </div>
-        <span className="text-[11px] font-mono text-slate-500 bg-white border border-slate-200 px-2.5 py-1 rounded-lg self-start sm:self-auto">
-          {formData.slug}
-        </span>
+
+        <div className="flex items-center gap-3 self-start sm:self-auto">
+          {isDirty && !saveSuccess && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              Alterações não salvas
+            </span>
+          )}
+          {saveSuccess && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+              <Check className="w-3.5 h-3.5" /> Salvo
+            </span>
+          )}
+          <button
+            type="submit"
+            disabled={isSaving}
+            className="h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition disabled:opacity-50"
+          >
+            {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            {isSaving ? 'Salvando...' : 'Salvar alterações'}
+          </button>
+        </div>
       </div>
 
-      {saveSuccess && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center gap-2.5 text-emerald-900 text-xs font-medium">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>Configurações salvas com sucesso! Propostas e laudos já refletem os novos dados.</span>
-        </div>
-      )}
-
       {saveError && (
-        <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2.5 text-rose-900 text-xs font-medium">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{saveError}</span>
-        </div>
+        <InlineAlert variant="error" onDismiss={() => setSaveError(null)}>
+          {saveError}
+        </InlineAlert>
+      )}
+      {saveSuccess && (
+        <InlineAlert variant="success" onDismiss={() => setSaveSuccess(false)}>
+          Configurações atualizadas. Todas as novas propostas e laudos já refletem estes dados.
+        </InlineAlert>
       )}
 
-      <form onSubmit={handleSave} className="space-y-4">
-        {/* Bloco 1: Dados Institucionais & Fiscais */}
-        <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
-          <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
-            <Building2 className="w-4 h-4 text-slate-500" />
-            Dados Institucionais & Fiscais
-          </h3>
+      {/* Superfície plana dividida apenas por linhas sutis (2 colunas: descrição 1/3 + campos 2/3) */}
+      <div className="divide-y divide-slate-200">
+        {/* Seção 1: Identidade & Fiscal */}
+        <section className="py-6 first:pt-2 grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-slate-900">Identidade & Fiscal</h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Nome exibido nos cabeçalhos, CNPJ e regiões de atuação da empresa.
+            </p>
+            <p className="text-[11px] font-mono text-slate-400 pt-1">
+              ID: {formData.slug}
+            </p>
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">Nome da Empresa (Exibição)</label>
+              <label htmlFor="cfg-name" className={labelCls}>
+                Nome de exibição <span className="text-rose-500">*</span>
+              </label>
               <input
+                id="cfg-name"
                 type="text"
                 value={formData.company_name}
                 onChange={(e) => handleChange('company_name', e.target.value)}
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
+                className={inputCls}
                 required
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">Razão Social / Nome Fantasia Completo</label>
+              <label htmlFor="cfg-trade" className={labelCls}>
+                Razão social / Nome fantasia
+              </label>
               <input
+                id="cfg-trade"
                 type="text"
                 value={formData.trade_name}
                 onChange={(e) => handleChange('trade_name', e.target.value)}
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
+                className={inputCls}
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">CNPJ</label>
+              <label htmlFor="cfg-cnpj" className={labelCls}>
+                CNPJ
+              </label>
               <input
+                id="cfg-cnpj"
                 type="text"
                 value={formData.cnpj}
                 onChange={(e) => handleChange('cnpj', e.target.value)}
                 placeholder="00.000.000/0001-00"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium font-mono"
+                className={`${inputCls} font-mono`}
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block font-bold text-slate-700 uppercase mb-1">Cidade Sede</label>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <label htmlFor="cfg-city" className={labelCls}>
+                  Cidade sede
+                </label>
                 <input
+                  id="cfg-city"
                   type="text"
                   value={formData.city}
                   onChange={(e) => handleChange('city', e.target.value)}
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 uppercase mb-1">UF (Estado)</label>
+                <label htmlFor="cfg-state" className={labelCls}>
+                  UF
+                </label>
                 <input
+                  id="cfg-state"
                   type="text"
                   value={formData.state}
                   onChange={(e) => handleChange('state', e.target.value)}
                   maxLength={2}
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium uppercase"
+                  className={`${inputCls} uppercase`}
                 />
               </div>
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block font-bold text-slate-700 uppercase mb-1">
-                Regiões / Cidades Atendidas (separadas por vírgula)
+              <label htmlFor="cfg-regions" className={labelCls}>
+                Cidades atendidas (separadas por vírgula)
               </label>
               <input
+                id="cfg-regions"
                 type="text"
                 value={regionsInput}
-                onChange={(e) => setRegionsInput(e.target.value)}
+                onChange={(e) => {
+                  setRegionsInput(e.target.value);
+                  setSaveSuccess(false);
+                }}
                 placeholder="Ex: Indaiatuba, Salto, Itu, Elias Fausto, Monte Mor"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
+                className={inputCls}
               />
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Bloco 2: Contato & Notificações WhatsApp */}
-        <div className="bg-white rounded-3xl p-6 sm:p-7 shadow-sm border border-slate-200/80 space-y-4">
-          <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
-            <Phone className="w-4 h-4 text-emerald-600" />
-            2. Contato & Notificações WhatsApp
-          </h3>
+        {/* Seção 2: Contato & WhatsApp */}
+        <section className="py-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-slate-900">Contato & WhatsApp</h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Canais usados nos botões de atendimento ao cliente e envio de propostas.
+            </p>
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">WhatsApp Comercial (com DDD e 55)</label>
+              <label htmlFor="cfg-wa" className={labelCls}>
+                WhatsApp comercial (55 + DDD) <span className="text-rose-500">*</span>
+              </label>
               <input
+                id="cfg-wa"
                 type="text"
                 value={formData.whatsapp}
                 onChange={(e) => handleChange('whatsapp', e.target.value)}
                 placeholder="5519971011131"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium font-mono"
+                className={`${inputCls} font-mono`}
                 required
               />
-              <span className="text-[10px] text-slate-400 mt-1 block">Número utilizado para os botões diretos de atendimento ao cliente.</span>
+              <span className="text-[11px] text-slate-400 mt-1 block">
+                Somente números, usado nos links diretos do WhatsApp.
+              </span>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">Telefone Formatado (Exibição)</label>
+              <label htmlFor="cfg-phone" className={labelCls}>
+                Telefone formatado (exibição)
+              </label>
               <input
+                id="cfg-phone"
                 type="text"
                 value={formData.phone}
                 onChange={(e) => handleChange('phone', e.target.value)}
                 placeholder="(19) 97101-1131"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                className={inputCls}
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">E-mail de Contato</label>
+              <label htmlFor="cfg-email" className={labelCls}>
+                E-mail de contato
+              </label>
               <input
+                id="cfg-email"
                 type="email"
                 value={formData.email}
                 onChange={(e) => handleChange('email', e.target.value)}
                 placeholder="contato@empresa.com.br"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                className={inputCls}
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">Website Oficial</label>
+              <label htmlFor="cfg-site" className={labelCls}>
+                Website oficial
+              </label>
               <input
+                id="cfg-site"
                 type="text"
                 value={formData.website}
                 onChange={(e) => handleChange('website', e.target.value)}
                 placeholder="https://suaempresa.com.br"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                className={inputCls}
               />
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Bloco 3: Cobrança & Chave PIX (Exibido nas Propostas) */}
-        <div className="bg-white rounded-3xl p-6 sm:p-7 shadow-sm border border-slate-200/80 space-y-4">
-          <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
-            <CreditCard className="w-4 h-4 text-emerald-600" />
-            3. Cobrança & Dados PIX (Propostas Comerciais)
-          </h3>
+        {/* Seção 3: Cobrança PIX & Garantia */}
+        <section className="py-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-slate-900">PIX & Termo de Garantia</h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Chave PIX exibida no bloco de pagamento das propostas e cláusula impressa nos laudos.
+            </p>
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">Chave PIX Oficial</label>
+              <label htmlFor="cfg-pix" className={labelCls}>
+                Chave PIX oficial
+              </label>
               <input
+                id="cfg-pix"
                 type="text"
                 value={formData.pix_key}
                 onChange={(e) => handleChange('pix_key', e.target.value)}
-                placeholder="Chave CNPJ, Celular, E-mail ou Aleatória"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium font-mono"
+                placeholder="CNPJ, celular, e-mail ou chave aleatória"
+                className={`${inputCls} font-mono`}
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">Nome do Titular / Favorecido</label>
+              <label htmlFor="cfg-receiver" className={labelCls}>
+                Titular / Favorecido
+              </label>
               <input
+                id="cfg-receiver"
                 type="text"
                 value={formData.pix_receiver}
                 onChange={(e) => handleChange('pix_receiver', e.target.value)}
                 placeholder="Ex: William Andrade Mata"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                className={inputCls}
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">Banco / Instituição</label>
+              <label htmlFor="cfg-bank" className={labelCls}>
+                Banco / Instituição
+              </label>
               <input
+                id="cfg-bank"
                 type="text"
                 value={formData.pix_bank}
                 onChange={(e) => handleChange('pix_bank', e.target.value)}
                 placeholder="Ex: Nubank / Itaú"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                className={inputCls}
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 uppercase mb-1">Prazo Padrão de Garantia Técnica (Dias)</label>
+              <label htmlFor="cfg-warranty-days" className={labelCls}>
+                Garantia padrão (dias)
+              </label>
               <input
+                id="cfg-warranty-days"
                 type="number"
                 value={formData.warranty_days}
                 onChange={(e) => handleChange('warranty_days', Number(e.target.value))}
                 min={30}
                 max={730}
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold"
+                className={inputCls}
               />
-              <span className="text-[10px] text-slate-400 mt-1 block">Padrão legal e fabricante: 90 dias.</span>
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block font-bold text-slate-700 uppercase mb-1">Texto Contratual do Termo de Garantia</label>
+              <label htmlFor="cfg-warranty-terms" className={labelCls}>
+                Texto do Termo de Garantia
+              </label>
               <textarea
+                id="cfg-warranty-terms"
                 value={formData.warranty_terms}
                 onChange={(e) => handleChange('warranty_terms', e.target.value)}
                 rows={3}
-                className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium leading-relaxed"
+                className="w-full p-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 leading-relaxed"
               />
             </div>
           </div>
-        </div>
-
-        {/* Botão de Salvar */}
-        <div className="flex justify-end gap-3 pt-2">
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="py-3 px-6 rounded-2xl bg-[#0B2545] hover:bg-[#102F59] text-white font-bold text-sm shadow-lg shadow-slate-900/20 transition flex items-center gap-2 cursor-pointer"
-          >
-            {isSaving ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Salvando Alterações...
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4 text-sky-400" /> Salvar Configurações da Empresa
-              </>
-            )}
-          </button>
-        </div>
-      </form>
-    </div>
+        </section>
+      </div>
+    </form>
   );
 }

@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
-import { createAdminSupabase } from '@/lib/supabase/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { buildSlots, capacityForDatePeriod, periodsForDate, SLOT_CAPACITY, toScheduledIso, todayIso, PeriodId, periodInfo, formatDateLong } from '@/lib/agenda';
 import { ensureWorkOrderForQuote, getBookedCounts } from '@/lib/agenda-server';
 import { getAgendaConfig } from '@/lib/agenda-config-server';
+import { isAdminOrCommercial } from '@/lib/security';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -73,6 +74,14 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const token = url.searchParams.get('token');
     const workOrderId = url.searchParams.get('workOrderId');
+
+    if (!token && workOrderId) {
+      const authCtx = await getAuthenticatedUserContext();
+      if (!authCtx) {
+        return NextResponse.json({ error: 'Não autenticado.' }, { status: 401, headers: CORS_HEADERS });
+      }
+    }
+
     const supabase = createAdminSupabase();
 
     const { quote, workOrder } = await loadContext(supabase, token, workOrderId);
@@ -80,9 +89,10 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Orçamento não encontrado.' }, { status: 404, headers: CORS_HEADERS });
     }
 
+    const resolvedTenantId = workOrder?.tenant_id || quote?.tenant_id || null;
     const [counts, agendaCfg] = await Promise.all([
-      getBookedCounts(supabase, workOrder?.id),
-      getAgendaConfig(supabase),
+      getBookedCounts(supabase, workOrder?.id, resolvedTenantId),
+      getAgendaConfig(supabase, resolvedTenantId),
     ]);
     return NextResponse.json(
       {
@@ -104,16 +114,26 @@ export async function POST(request: Request) {
     if (!date || !period) {
       return NextResponse.json({ error: 'Escolha o dia e o período.' }, { status: 400, headers: CORS_HEADERS });
     }
-    if (date <= todayIso() && source === 'cliente') {
+
+    const authCtx = await getAuthenticatedUserContext();
+    const isStaff = Boolean(authCtx && isAdminOrCommercial(authCtx.role));
+    // Nunca confiar em source='equipe' sem sessão autenticada da equipe comercial/admin
+    const effectiveSource: 'cliente' | 'equipe' = source === 'equipe' && isStaff ? 'equipe' : 'cliente';
+
+    if (!token && workOrderId && !isStaff) {
+      return NextResponse.json({ error: 'Token de agendamento obrigatório.' }, { status: 403, headers: CORS_HEADERS });
+    }
+
+    if (date <= todayIso() && effectiveSource === 'cliente') {
       return NextResponse.json({ error: 'Escolha uma data a partir de amanhã.' }, { status: 400, headers: CORS_HEADERS });
     }
     const supabase = createAdminSupabase();
     const agendaCfg = await getAgendaConfig(supabase);
-    if (source === 'cliente' && !periodsForDate(date, agendaCfg).includes(period as PeriodId)) {
+    if (effectiveSource === 'cliente' && !periodsForDate(date, agendaCfg).includes(period as PeriodId)) {
       return NextResponse.json({ error: 'Não atendemos neste dia/período.' }, { status: 400, headers: CORS_HEADERS });
     }
 
-    let { quote, workOrder } = await loadContext(supabase, token, workOrderId);
+    let { quote, workOrder } = await loadContext(supabase, token, isStaff ? workOrderId : null);
     if (!quote && !workOrder) {
       return NextResponse.json({ error: 'Orçamento não encontrado.' }, { status: 404, headers: CORS_HEADERS });
     }
@@ -130,14 +150,15 @@ export async function POST(request: Request) {
       workOrder = await ensureWorkOrderForQuote(
         supabase,
         quote,
-        `Orçamento ${quote.quote_number} aprovado (${source === 'cliente' ? 'cliente pela página de agendamento' : 'equipe comercial'}).`
+        `Orçamento ${quote.quote_number} aprovado (${effectiveSource === 'cliente' ? 'cliente pela página de agendamento' : 'equipe comercial'}).`
       );
     }
 
-    // Verifica capacidade do período
-    const counts = await getBookedCounts(supabase, workOrder?.id);
+    const resolvedTenantId = workOrder?.tenant_id || quote?.tenant_id || authCtx?.tenantId || null;
+    // Verifica capacidade do período (isolado por tenant)
+    const counts = await getBookedCounts(supabase, workOrder?.id, resolvedTenantId);
     const maxCap = capacityForDatePeriod(date, period as PeriodId, agendaCfg);
-    if (source === 'cliente' && (counts[`${date}|${period}`] || 0) >= maxCap) {
+    if (effectiveSource === 'cliente' && (counts[`${date}|${period}`] || 0) >= maxCap) {
       return NextResponse.json(
         { error: 'Este horário acabou de ser preenchido. Escolha outro, por favor.' },
         { status: 409, headers: CORS_HEADERS }
@@ -145,7 +166,7 @@ export async function POST(request: Request) {
     }
 
     const info = periodInfo(period);
-    const scheduleNote = `Agendado por ${source === 'cliente' ? 'cliente' : 'equipe'}: ${formatDateLong(date)} - ${info.label} (${info.hours}).`;
+    const scheduleNote = `Agendado por ${effectiveSource === 'cliente' ? 'cliente' : 'equipe'}: ${formatDateLong(date)} - ${info.label} (${info.hours}).`;
     const update: any = {
       scheduled_for: toScheduledIso(date, period as PeriodId),
       updated_at: new Date().toISOString(),

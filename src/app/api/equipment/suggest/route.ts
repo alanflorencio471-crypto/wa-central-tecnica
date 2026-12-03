@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { sanitizePostgrestValue } from '@/lib/security';
 
 export const maxDuration = 30;
 
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const query = (searchParams.get('q') || '').trim();
+    const query = sanitizePostgrestValue(searchParams.get('q') || '');
 
     if (!query || query.length < 2) {
       return NextResponse.json({ suggestions: [] });

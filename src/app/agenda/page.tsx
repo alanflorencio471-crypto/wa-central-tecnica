@@ -44,8 +44,8 @@ export default async function AgendaPage() {
   );
   const metaRoleByUser = new Map<string, string>(
     (authUsersRes?.data?.users || [])
-      .filter((u: any) => u.user_metadata?.role)
-      .map((u: any) => [u.id, String(u.user_metadata.role)])
+      .filter((u: any) => u.app_metadata?.role)
+      .map((u: any) => [u.id, String(u.app_metadata.role)])
   );
 
   const roleByUser = new Map<string, string>(

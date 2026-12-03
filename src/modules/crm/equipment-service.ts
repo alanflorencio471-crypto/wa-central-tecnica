@@ -3,6 +3,7 @@
 // =============================================================================
 
 import { SupabaseClient } from '@supabase/supabase-js';
+import { sanitizePostgrestValue } from '@/lib/security';
 
 export interface RegisterEquipmentInput {
   customerId: string;
@@ -42,13 +43,22 @@ export class EquipmentService {
    */
   static async getByQrCodeOrSerial(
     supabase: SupabaseClient,
-    identifier: string
+    identifier: string,
+    tenantId?: string
   ) {
-    const { data, error } = await supabase
+    const safeIdentifier = sanitizePostgrestValue(identifier);
+    if (!safeIdentifier) return null;
+
+    let query = supabase
       .from('customer_equipments')
       .select('*, customers(name, phone, address, city)')
-      .or(`qr_code.eq.${identifier},serial_number.eq.${identifier}`)
-      .maybeSingle();
+      .or(`qr_code.eq.${safeIdentifier},serial_number.eq.${safeIdentifier}`);
+
+    if (tenantId) {
+      query = query.eq('tenant_id', tenantId);
+    }
+
+    const { data, error } = await query.maybeSingle();
 
     if (error) throw error;
     return data;

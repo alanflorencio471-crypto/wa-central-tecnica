@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminSupabase } from '@/lib/supabase/server';
+import { sanitizePostgrestValue } from '@/lib/security';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -19,18 +20,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Informe seu WhatsApp ou número da OS.' }, { status: 400, headers: CORS_HEADERS });
     }
 
-    const clean = String(query).trim();
-    const cleanPhone = clean.replace(/\D/g, '');
+    const clean = sanitizePostgrestValue(String(query));
+    const cleanPhone = String(query).replace(/\D/g, '');
     const supabase = createAdminSupabase();
 
+    if (!clean && cleanPhone.length < 8) {
+      return NextResponse.json({ error: 'Informe seu WhatsApp ou número da OS.' }, { status: 400, headers: CORS_HEADERS });
+    }
+
     // 1. Tenta buscar por número de OS ou token
-    let { data: wo } = await supabase
-      .from('work_orders')
-      .select('id, order_number, share_token, customer_name, status')
-      .or(`order_number.ilike.%${clean}%,share_token.eq.${clean}`)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    let wo: any = null;
+    if (clean) {
+      const { data } = await supabase
+        .from('work_orders')
+        .select('id, order_number, share_token, customer_name, status')
+        .or(`order_number.ilike.%${clean}%,share_token.eq.${clean}`)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      wo = data;
+    }
 
     // 2. Se não achou e tem dígitos, busca por telefone do cliente
     if (!wo && cleanPhone.length >= 8) {

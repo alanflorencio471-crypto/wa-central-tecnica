@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createAdminSupabase } from '@/lib/supabase/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { DEFAULT_ORGANIZATION, getOrganizationSettings } from '@/lib/organization';
 
 export async function GET(request: Request) {
@@ -15,6 +15,14 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const authCtx = await getAuthenticatedUserContext();
+    if (!authCtx) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+    if (authCtx.role !== 'admin') {
+      return NextResponse.json({ error: 'Apenas administradores podem alterar os dados da empresa.' }, { status: 403 });
+    }
+
     const body = await request.json();
     const slug = body.slug || 'wa-climatizacao';
 

@@ -41,7 +41,7 @@ export default function FavoritosPage() {
       ]);
 
       if (prof?.full_name) setUserName(prof.full_name);
-      const metaRole = user.user_metadata?.role;
+      const metaRole = user.app_metadata?.role;
       setRole((metaRole === 'commercial' ? 'commercial' : r?.role || 'technician') as UserRole);
       setFavorites(favs || []);
       setLoading(false);

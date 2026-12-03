@@ -200,6 +200,7 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
   }, [filtered]);
 
   const activeCount = filtered.length - byStage.recusado.length;
+  const urgentCount = byStage.lead.length + byStage.aprovado_sem_agenda.length;
   const openValue = [...byStage.orcamento, ...byStage.aprovado_sem_agenda, ...byStage.agendado, ...byStage.em_campo].reduce(
     (s, it) => s + it.total,
     0
@@ -208,7 +209,40 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
 
   return (
     <div className="space-y-4">
-      {/* Barra compacta de busca, KPIs e controles */}
+      {/* KPIs executivos com vida e atenção */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => setStageFilter(stageFilter === 'lead' ? 'all' : 'lead')}
+          className={`text-left rounded-xl p-3.5 border transition ${
+            urgentCount > 0
+              ? 'bg-amber-50/70 border-amber-300 border-l-4 border-l-amber-500 hover:border-amber-400'
+              : 'bg-white border-slate-200'
+          }`}
+        >
+          <span className="text-[11px] font-medium text-slate-600 block">Ação urgente (Leads + Sem data)</span>
+          <span className={`text-xl font-bold mt-0.5 block tabular-nums ${urgentCount > 0 ? 'text-amber-800' : 'text-slate-900'}`}>
+            {urgentCount}
+          </span>
+        </button>
+
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-sky-500">
+          <span className="text-[11px] font-medium text-slate-600 block">Em aberto no funil</span>
+          <span className="text-xl font-bold text-slate-900 mt-0.5 block tabular-nums">{brl(openValue)}</span>
+        </div>
+
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-emerald-500">
+          <span className="text-[11px] font-medium text-slate-600 block">Concluídos</span>
+          <span className="text-xl font-bold text-emerald-700 mt-0.5 block tabular-nums">{brl(doneValue)}</span>
+        </div>
+
+        <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-slate-900">
+          <span className="text-[11px] font-medium text-slate-600 block">Pedidos ativos</span>
+          <span className="text-xl font-bold text-slate-900 mt-0.5 block tabular-nums">{activeCount}</span>
+        </div>
+      </div>
+
+      {/* Barra compacta de busca e controles */}
       <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
           <div className="relative flex-1 min-w-0 xl:max-w-sm">
@@ -223,15 +257,6 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-600">
-              Ativos: <strong className="text-slate-900">{activeCount}</strong>
-            </span>
-            <span className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-600">
-              Aberto: <strong className="text-slate-900">{brl(openValue)}</strong>
-            </span>
-            <span className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-600">
-              Concluídos: <strong className="text-emerald-700">{brl(doneValue)}</strong>
-            </span>
 
             <button
               type="button"
@@ -409,10 +434,17 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
             if (list.length === 0) return null;
             const colTotal = list.reduce((s, it) => s + it.total, 0);
             const isCollapsed = Boolean(collapsedStages[col.id]);
+            const isUrgentCol = col.id === 'lead' || col.id === 'aprovado_sem_agenda';
             return (
               <div
                 key={col.id}
-                className="bg-white rounded-xl border border-slate-200 overflow-hidden"
+                className={`bg-white rounded-xl border overflow-hidden ${
+                  isUrgentCol
+                    ? 'border-amber-300 border-l-4 border-l-amber-500'
+                    : col.id === 'concluido'
+                    ? 'border-slate-200 border-l-4 border-l-emerald-500'
+                    : 'border-slate-200 border-l-4 border-l-sky-500'
+                }`}
               >
                 <button
                   type="button"
@@ -494,7 +526,11 @@ export default function PortfolioBoard({ items }: { items: PortfolioItem[] }) {
                           </span>
                           <Link
                             href={col.actionHref(it)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium whitespace-nowrap transition"
+                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-white font-semibold whitespace-nowrap transition ${
+                              col.id === 'lead' || col.id === 'aprovado_sem_agenda'
+                                ? 'bg-amber-600 hover:bg-amber-700'
+                                : 'bg-slate-900 hover:bg-slate-800'
+                            }`}
                           >
                             {col.actionLabel}
                           </Link>
