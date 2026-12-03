@@ -122,7 +122,7 @@ export default function OrcamentosManager({
   const [originFilter, setOriginFilter] = useState<string>('todas');
   const [serviceFilter, setServiceFilter] = useState<string>('todos');
   const [datePreset, setDatePreset] = useState<'all' | 'today' | '7d' | 'month'>('all');
-  const [showFilters, setShowFilters] = useState<boolean>(true);
+  const [showFilters, setShowFilters] = useState<boolean>(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({
     recusados: true,
   });

@@ -78,14 +78,11 @@ export default async function AgendaPage() {
 
   return (
     <AppShell userName={profile.full_name} role={role}>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Calendar className="w-7 h-7 text-sky-600" />
-            Agenda & Escala de Atendimentos
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Visualize os pedidos aprovados aguardando data, agende dia e período e atribua o técnico responsável.
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Agenda & Escala</h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Defina datas, aloque técnicos e configure sua disponibilidade de atendimento.
           </p>
         </div>
 

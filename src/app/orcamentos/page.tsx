@@ -49,65 +49,40 @@ export default async function OrcamentosPage() {
 
   return (
     <AppShell userName={profile.full_name} role={role}>
-      <div className="space-y-6">
-        {/* Cabeçalho da Página */}
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <FileText className="w-7 h-7 text-sky-600" />
-            Gestão de Orçamentos
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Acompanhe as propostas comerciais geradas, status de aprovação, clientes diretos do WhatsApp e converta em Ordens de Serviço.
-          </p>
-        </div>
-
-        {/* Métricas Comerciais */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Total Orçamentos</span>
-              <span className="text-2xl font-black text-slate-900 mt-1 block">{allQuotes.length}</span>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600">
-              <FileText className="w-6 h-6" />
-            </div>
+      <div className="space-y-4">
+        {/* Cabeçalho + Resumo Compacto em 1 Linha */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Orçamentos</h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Precifique leads, envie propostas e acompanhe aprovações.
+            </p>
           </div>
 
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold text-amber-600 uppercase tracking-wider block">Pendentes</span>
-              <span className="text-2xl font-black text-amber-700 mt-1 block">{pendentes.length}</span>
-              <span className="text-[11px] text-slate-400 block mt-0.5">
-                {totalPendente.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+              <span className="text-slate-500">Total: </span>
+              <strong className="text-slate-900">{allQuotes.length}</strong>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+              <span className="text-amber-700">Pendentes: </span>
+              <strong className="text-slate-900">{pendentes.length}</strong>
+              <span className="text-slate-400 ml-1">
+                ({totalPendente.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
               </span>
             </div>
-            <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-              <Clock className="w-6 h-6" />
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider block">Aprovados</span>
-              <span className="text-2xl font-black text-emerald-700 mt-1 block">{aprovados.length}</span>
-              <span className="text-[11px] text-emerald-600 block mt-0.5">
-                {totalAprovado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+            <div className="bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+              <span className="text-emerald-700">Aprovados: </span>
+              <strong className="text-slate-900">{aprovados.length}</strong>
+              <span className="text-emerald-700 ml-1">
+                ({totalAprovado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
               </span>
             </div>
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold text-sky-600 uppercase tracking-wider block">Taxa de Conversão</span>
-              <span className="text-2xl font-black text-sky-800 mt-1 block">
+            <div className="bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+              <span className="text-slate-500">Conversão: </span>
+              <strong className="text-slate-900">
                 {allQuotes.length > 0 ? Math.round((aprovados.length / allQuotes.length) * 100) : 0}%
-              </span>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600">
-              <DollarSign className="w-6 h-6" />
+              </strong>
             </div>
           </div>
         </div>

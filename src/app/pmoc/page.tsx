@@ -1,4 +1,7 @@
 import { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { AppShell } from '@/components/layout/AppShell';
 import { getPmocContracts } from '@/lib/pmoc';
 import { PmocManager } from './PmocManager';
 
@@ -10,11 +13,14 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function PmocPage() {
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx) redirect('/login');
+
   const contracts = await getPmocContracts();
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <AppShell userName={ctx.profile.full_name} role={ctx.role}>
       <PmocManager initialContracts={contracts} />
-    </div>
+    </AppShell>
   );
 }

@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { getPricingTable } from '@/lib/pricing-server';
 import { AppShell } from '@/components/layout/AppShell';
-import { DollarSign } from 'lucide-react';
 import PricingManager from './PricingManager';
 
 export const metadata = {
@@ -21,14 +20,13 @@ export default async function PrecosPage() {
 
   return (
     <AppShell userName={ctx.profile.full_name} role={ctx.role}>
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <DollarSign className="w-7 h-7 text-sky-600" />
-            Tabela de Preços (Mão de Obra & Materiais)
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+            Tabela de Preços
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Ajuste os valores base de mercado da empresa. Tudo que você salvar aqui passa a valer na hora na Gestão de Orçamentos.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Valores base de mão de obra, materiais, elétrica e extras aplicados automaticamente nos orçamentos.
           </p>
         </div>
 

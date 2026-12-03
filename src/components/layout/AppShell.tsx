@@ -1,30 +1,25 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import {
   Snowflake,
-  LayoutDashboard,
-  Bot,
-  AirVent,
+  Home,
+  Briefcase,
+  CalendarClock,
   BookOpen,
-  AlertTriangle,
-  Wrench,
-  Camera,
-  Star,
-  Shield,
+  Settings,
   LogOut,
+  KeyRound,
+  Menu,
+  X,
   FileText,
   ClipboardList,
-  Building2,
-  ShieldCheck,
-  Package,
-  Video,
+  Camera,
+  Bot,
   Calendar,
-  LayoutGrid,
-  DollarSign,
-  KeyRound,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
@@ -35,67 +30,147 @@ interface AppShellProps {
   role: UserRole;
 }
 
+interface SubTab {
+  href: string;
+  label: string;
+  roles: UserRole[];
+}
+
+interface AreaGroup {
+  id: string;
+  label: string;
+  href: string;
+  icon: any;
+  roles: UserRole[];
+  tabs: SubTab[];
+}
+
+const AREAS: AreaGroup[] = [
+  {
+    id: 'hoje',
+    label: 'Hoje',
+    href: '/dashboard',
+    icon: Home,
+    roles: ['admin', 'commercial', 'technician', 'client'],
+    tabs: [],
+  },
+  {
+    id: 'comercial',
+    label: 'Comercial',
+    href: '/orcamentos',
+    icon: Briefcase,
+    roles: ['admin', 'commercial'],
+    tabs: [
+      { href: '/orcamentos', label: 'Orçamentos', roles: ['admin', 'commercial'] },
+      { href: '/portfolio', label: 'Visão Funil', roles: ['admin', 'commercial'] },
+      { href: '/precos', label: 'Tabela de Preços', roles: ['admin', 'commercial'] },
+      { href: '/apresentacao', label: 'Apresentação', roles: ['admin', 'commercial', 'client'] },
+    ],
+  },
+  {
+    id: 'operacao',
+    label: 'Operação',
+    href: '/agenda',
+    icon: CalendarClock,
+    roles: ['admin', 'commercial', 'technician'],
+    tabs: [
+      { href: '/agenda', label: 'Agenda & Escala', roles: ['admin', 'commercial', 'technician'] },
+      { href: '/ordens-servico', label: 'Ordens de Serviço', roles: ['admin', 'technician'] },
+      { href: '/estoque', label: 'Minha Van / Estoque', roles: ['technician'] },
+    ],
+  },
+  {
+    id: 'base-tecnica',
+    label: 'Base Técnica',
+    href: '/assistente',
+    icon: BookOpen,
+    roles: ['admin', 'commercial', 'technician'],
+    tabs: [
+      { href: '/assistente', label: 'IA Técnica', roles: ['admin', 'technician'] },
+      { href: '/scanner', label: 'Ler Etiqueta', roles: ['admin', 'technician'] },
+      { href: '/equipamentos', label: 'Equipamentos', roles: ['admin', 'commercial', 'technician'] },
+      { href: '/manuais', label: 'Manuais', roles: ['admin', 'commercial', 'technician'] },
+      { href: '/erros', label: 'Códigos de Erro', roles: ['admin', 'commercial', 'technician'] },
+      { href: '/procedimentos', label: 'Procedimentos', roles: ['admin', 'technician'] },
+      { href: '/favoritos', label: 'Favoritos', roles: ['admin', 'technician'] },
+    ],
+  },
+  {
+    id: 'gestao',
+    label: 'Gestão',
+    href: '/configuracoes',
+    icon: Settings,
+    roles: ['admin'],
+    tabs: [
+      { href: '/configuracoes', label: 'Minha Empresa', roles: ['admin'] },
+      { href: '/admin', label: 'Equipe & Cadastros', roles: ['admin'] },
+      { href: '/estoque', label: 'Estoque', roles: ['admin'] },
+      { href: '/pmoc', label: 'Contratos PMOC', roles: ['admin'] },
+    ],
+  },
+];
+
+const TECH_BANNER_ROUTES = [
+  '/assistente',
+  '/scanner',
+  '/equipamentos',
+  '/manuais',
+  '/erros',
+  '/procedimentos',
+  '/favoritos',
+];
+
 export function AppShell({ children, userName, role }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const navItems = [
-    { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
-    { href: '/portfolio', label: 'Portfólio de Pedidos', icon: LayoutGrid },
-    { href: '/orcamentos', label: 'Gestão de Orçamentos', icon: FileText },
-    { href: '/precos', label: 'Tabela de Preços', icon: DollarSign },
-    { href: '/agenda', label: 'Agenda & Escala', icon: Calendar },
-    { href: '/ordens-servico', label: 'Ordens de Serviço', icon: ClipboardList },
-    { href: '/estoque', label: 'Estoque & Insumos', icon: Package },
-    { href: '/apresentacao', label: 'Vídeo Institucional', icon: Video },
-    { href: '/pmoc', label: 'Contratos PMOC', icon: ShieldCheck },
-    { href: '/assistente', label: 'IA Técnica', icon: Bot },
-    { href: '/scanner', label: 'Ler Etiqueta', icon: Camera },
-    { href: '/equipamentos', label: 'Equipamentos', icon: AirVent },
-    { href: '/manuais', label: 'Manuais', icon: BookOpen },
-    { href: '/erros', label: 'Códigos Erro', icon: AlertTriangle },
-    { href: '/procedimentos', label: 'Procedimentos', icon: Wrench },
-    { href: '/favoritos', label: 'Favoritos', icon: Star },
-    { href: '/configuracoes', label: 'Minha Empresa', icon: Building2 },
-  ];
-
-  const allowedNavItems = navItems.filter((item) => {
-    if (role === 'admin') return true;
-    if (role === 'commercial') {
-      return ['/dashboard', '/portfolio', '/orcamentos', '/precos', '/agenda', '/apresentacao', '/equipamentos', '/manuais', '/erros'].includes(item.href);
-    }
-    if (role === 'technician') {
-      return ['/dashboard', '/agenda', '/ordens-servico', '/estoque', '/assistente', '/scanner', '/equipamentos', '/manuais', '/erros', '/procedimentos', '/favoritos'].includes(item.href);
-    }
-    if (role === 'client') {
-      return ['/dashboard', '/acompanhar', '/apresentacao'].includes(item.href);
-    }
-    return true;
+  const visibleAreas = AREAS.filter((area) => area.roles.includes(role)).map((area) => {
+    const allowedTabs = area.tabs.filter((t) => t.roles.includes(role));
+    const defaultHref =
+      area.id === 'base-tecnica' && role === 'commercial'
+        ? '/equipamentos'
+        : allowedTabs[0]?.href || area.href;
+    return { ...area, href: defaultHref, tabs: allowedTabs };
   });
 
-  const mobileBottomItems = role === 'technician'
-    ? [
-        { href: '/agenda', label: 'Agenda', icon: Calendar },
-        { href: '/ordens-servico', label: 'Minhas OSs', icon: ClipboardList },
-        { href: '/estoque', label: 'Minha Van', icon: Package },
-        { href: '/scanner', label: 'Scanner QR', icon: Camera },
-        { href: '/assistente', label: 'IA Técnica', icon: Bot },
-      ]
-    : role === 'commercial'
-    ? [
-        { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
-        { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
-        { href: '/agenda', label: 'Agenda', icon: Calendar },
-        { href: '/apresentacao', label: 'Vídeo', icon: Video },
-        { href: '/equipamentos', label: 'Aparelhos', icon: AirVent },
-      ]
-    : [
-        { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
-        { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
-        { href: '/agenda', label: 'Agenda', icon: Calendar },
-        { href: '/ordens-servico', label: 'OSs', icon: ClipboardList },
-        { href: '/estoque', label: 'Estoque', icon: Package },
-      ];
+  const activeArea = visibleAreas.find((area) => {
+    if (pathname === area.href || pathname.startsWith(`${area.href}/`)) return true;
+    return area.tabs.some((t) => pathname === t.href || pathname.startsWith(`${t.href}/`));
+  });
+
+  const activeSubTabs = activeArea && activeArea.tabs.length > 1 ? activeArea.tabs : [];
+
+  const mobileBottomItems =
+    role === 'technician'
+      ? [
+          { href: '/agenda', label: 'Agenda', icon: Calendar },
+          { href: '/ordens-servico', label: 'Minhas OS', icon: ClipboardList },
+          { href: '/scanner', label: 'Scanner', icon: Camera },
+          { href: '/assistente', label: 'IA', icon: Bot },
+        ]
+      : role === 'commercial'
+      ? [
+          { href: '/dashboard', label: 'Hoje', icon: Home },
+          { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
+          { href: '/agenda', label: 'Agenda', icon: Calendar },
+          { href: '/equipamentos', label: 'Técnico', icon: BookOpen },
+        ]
+      : [
+          { href: '/dashboard', label: 'Hoje', icon: Home },
+          { href: '/orcamentos', label: 'Comercial', icon: Briefcase },
+          { href: '/agenda', label: 'Agenda', icon: Calendar },
+          { href: '/ordens-servico', label: 'OS', icon: ClipboardList },
+        ];
+
+  const roleLabel =
+    role === 'admin'
+      ? 'Administrador'
+      : role === 'commercial'
+      ? 'Orçamentista'
+      : role === 'client'
+      ? 'Cliente'
+      : 'Técnico';
 
   async function handleLogout() {
     const supabase = createClient();
@@ -105,120 +180,94 @@ export function AppShell({ children, userName, role }: AppShellProps) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-slate-100">
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#091E3A] text-white border-r border-slate-800">
-        <div className="px-5 py-5 border-b border-white/10 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
-            <Snowflake className="w-6 h-6 text-sky-400" />
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-slate-900">
+      {/* SIDEBAR DESKTOP MINIMALISTA (5 ÁREAS) */}
+      <aside className="hidden lg:flex lg:w-56 lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/90 z-30">
+        <div className="px-4 h-14 border-b border-slate-100 flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[#0B2545] flex items-center justify-center shrink-0">
+            <Snowflake className="w-4 h-4 text-sky-400" />
           </div>
-          <div>
-            <span className="font-extrabold text-sm tracking-tight block">W.A. ERP & CENTRAL TÉCNICA</span>
-            <span className="text-[11px] text-sky-300 block">Gestão Integrada & Climatização</span>
+          <div className="min-w-0">
+            <span className="font-bold text-xs tracking-tight text-slate-900 block truncate">
+              W.A. Climatização
+            </span>
+            <span className="text-[10px] text-slate-400 block truncate">Central Operacional</span>
           </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {allowedNavItems.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto">
+          {visibleAreas.map((area) => {
+            const Icon = area.icon;
+            const isActive = activeArea?.id === area.id;
             return (
               <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
-                  active
-                    ? 'bg-sky-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                key={area.id}
+                href={area.href}
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition ${
+                  isActive
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
+                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-sky-400' : 'text-slate-400'}`} />
+                <span className="truncate">{area.label}</span>
               </Link>
             );
           })}
-
-          {role === 'admin' && (
-            <div className="pt-4 mt-4 border-t border-white/10">
-              <p className="px-3.5 text-[10px] font-bold uppercase tracking-wider text-sky-400 mb-1.5">
-                Administração
-              </p>
-              <Link
-                href="/admin"
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
-                  pathname.startsWith('/admin')
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <Shield className="w-4 h-4 shrink-0" />
-                <span>Painel Admin</span>
-              </Link>
-            </div>
-          )}
         </nav>
 
-        <div className="p-4 border-t border-white/10 bg-[#061529]">
-          <div className="flex items-center justify-between gap-2">
+        <div className="p-3 border-t border-slate-100">
+          <div className="flex items-center justify-between gap-2 px-1">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-white truncate">{userName}</p>
-              <p className="text-[11px] text-sky-300 capitalize">
-                {role === 'admin'
-                  ? 'Administrador'
-                  : role === 'commercial'
-                  ? 'Orçamentista'
-                  : role === 'client'
-                  ? 'Cliente'
-                  : 'Técnico de Campo'}
-              </p>
+              <p className="text-xs font-semibold text-slate-800 truncate">{userName}</p>
+              <p className="text-[11px] text-slate-400 truncate">{roleLabel}</p>
             </div>
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-0.5 shrink-0">
               <Link
                 href="/redefinir-senha"
                 title="Trocar Minha Senha"
-                className="p-2 rounded-lg text-slate-300 hover:bg-sky-500/20 hover:text-sky-300 transition"
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
               >
-                <KeyRound className="w-4 h-4" />
+                <KeyRound className="w-3.5 h-3.5" />
               </Link>
               <button
                 onClick={handleLogout}
                 title="Sair"
-                className="p-2 rounded-lg text-slate-300 hover:bg-red-500/20 hover:text-red-300 transition"
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
         </div>
       </aside>
 
-      <header className="lg:hidden sticky top-0 z-40 bg-[#091E3A] text-white px-4 py-3 flex items-center justify-between shadow-md">
-        <Link href="/dashboard" className="flex items-center gap-2.5">
-          <Snowflake className="w-6 h-6 text-sky-400" />
-          <div>
-            <span className="font-bold text-sm block leading-tight">WA CENTRAL TÉCNICA</span>
-            <span className="text-[10px] text-sky-300 block">{userName}</span>
+      {/* HEADER MOBILE LIMPO */}
+      <header className="lg:hidden sticky top-0 z-40 bg-white border-b border-slate-200 px-4 h-14 flex items-center justify-between">
+        <Link href="/dashboard" className="flex items-center gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[#0B2545] flex items-center justify-center shrink-0">
+            <Snowflake className="w-4 h-4 text-sky-400" />
+          </div>
+          <div className="min-w-0">
+            <span className="font-bold text-xs text-slate-900 block leading-tight truncate">
+              W.A. Climatização
+            </span>
+            <span className="text-[10px] text-slate-400 block truncate">
+              {activeArea?.label || 'Central'} • {roleLabel}
+            </span>
           </div>
         </Link>
-        <div className="flex items-center gap-2">
-          {role === 'admin' && (
-            <Link
-              href="/admin"
-              className="px-2.5 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-semibold flex items-center gap-1"
-            >
-              <Shield className="w-3.5 h-3.5" /> Admin
-            </Link>
-          )}
+        <div className="flex items-center gap-1">
           <Link
             href="/redefinir-senha"
-            className="p-2 rounded-lg bg-white/10 text-slate-200"
+            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
             aria-label="Trocar Senha"
-            title="Trocar Senha"
           >
             <KeyRound className="w-4 h-4" />
           </Link>
           <button
             onClick={handleLogout}
-            className="p-2 rounded-lg bg-white/10 text-slate-200"
+            className="p-2 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600"
             aria-label="Sair"
           >
             <LogOut className="w-4 h-4" />
@@ -226,16 +275,40 @@ export function AppShell({ children, userName, role }: AppShellProps) {
         </div>
       </header>
 
-      <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden lg:pl-64 pb-20 lg:pb-8">
+      {/* ÁREA PRINCIPAL */}
+      <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden lg:pl-56 pb-20 lg:pb-8">
+        {/* BARRA DE SUB-ABAS CONTEXTUAIS (ESTILO LINEAR / STRIPE) */}
+        {activeSubTabs.length > 0 && (
+          <div className="bg-white border-b border-slate-200 sticky top-14 lg:top-0 z-20">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto">
+              {activeSubTabs.map((tab) => {
+                const isTabActive = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    className={`px-3 py-3 text-xs font-semibold whitespace-nowrap border-b-2 transition ${
+                      isTabActive
+                        ? 'border-slate-900 text-slate-900'
+                        : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
+                    }`}
+                  >
+                    {tab.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="max-w-7xl w-full mx-auto p-4 sm:p-6">
-          {['/assistente', '/scanner', '/equipamentos', '/manuais', '/erros', '/procedimentos', '/favoritos'].some((p) =>
-            pathname.startsWith(p)
-          ) && <ActiveEquipmentBanner />}
+          {TECH_BANNER_ROUTES.some((p) => pathname.startsWith(p)) && <ActiveEquipmentBanner />}
           {children}
         </div>
       </main>
 
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 grid grid-cols-5 py-1.5 shadow-lg">
+      {/* BARRA INFERIOR MOBILE (4 ATALHOS + GAVETA MENU COMPLETA) */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 grid grid-cols-5 py-1.5">
         {mobileBottomItems.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -244,15 +317,95 @@ export function AppShell({ children, userName, role }: AppShellProps) {
               key={item.href}
               href={item.href}
               className={`flex flex-col items-center justify-center py-1 text-[10px] font-semibold ${
-                active ? 'text-sky-600' : 'text-slate-500'
+                active ? 'text-slate-900' : 'text-slate-400'
               }`}
             >
-              <Icon className={`w-5 h-5 mb-0.5 ${active ? 'text-sky-600' : 'text-slate-500'}`} />
+              <Icon className={`w-5 h-5 mb-0.5 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
               <span>{item.label}</span>
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className={`flex flex-col items-center justify-center py-1 text-[10px] font-semibold ${
+            mobileMenuOpen ? 'text-slate-900' : 'text-slate-400'
+          }`}
+        >
+          <Menu className="w-5 h-5 mb-0.5" />
+          <span>Menu</span>
+        </button>
       </nav>
+
+      {/* DRAWER MOBILE COMPLETO (ACESSO A TODAS AS ÁREAS E SUB-ABAS NO CELULAR) */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex justify-end">
+          <div className="w-72 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col">
+            <div className="px-4 h-14 border-b border-slate-200 flex items-center justify-between">
+              <span className="font-bold text-sm text-slate-900">Navegação</span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-4">
+              {visibleAreas.map((area) => {
+                const Icon = area.icon;
+                return (
+                  <div key={area.id} className="space-y-1">
+                    <Link
+                      href={area.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-slate-800"
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{area.label}</span>
+                    </Link>
+                    {area.tabs.length > 0 ? (
+                      <div className="space-y-0.5 pl-2">
+                        {area.tabs.map((tab) => {
+                          const isTabActive = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+                          return (
+                            <Link
+                              key={tab.href}
+                              href={tab.href}
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={`block px-3 py-2 rounded-lg text-sm font-medium transition ${
+                                isTabActive
+                                  ? 'bg-slate-900 text-white'
+                                  : 'text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              {tab.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="pl-2">
+                        <Link
+                          href={area.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={`block px-3 py-2 rounded-lg text-sm font-medium transition ${
+                            pathname === area.href
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          Resumo do Dia
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

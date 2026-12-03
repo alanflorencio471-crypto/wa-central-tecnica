@@ -1,17 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { AppShell } from '@/components/layout/AppShell';
-import { 
-  ClipboardList, 
-  Clock, 
-  Wrench, 
-  CheckCircle2, 
-  MapPin, 
-  AirVent,
-  Search,
-  ExternalLink,
-  MessageSquare
-} from 'lucide-react';
 import OrdensServicoManager from './OrdensServicoManager';
 
 export const metadata = {
@@ -47,50 +36,27 @@ export default async function OrdensServicoPage() {
 
   return (
     <AppShell userName={profile.full_name} role={role}>
-      <div className="space-y-6">
-        {/* Cabeçalho */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="space-y-5">
+        {/* Cabeçalho + Resumo compacto */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <ClipboardList className="w-7 h-7 text-sky-600" />
-              Ordens de Serviço (Campo)
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+              Ordens de Serviço
             </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Atendimentos técnicos em campo, vinculados a orçamentos aprovados e acompanhados em tempo real.
+            <p className="text-xs text-slate-500 mt-0.5">
+              Atendimentos técnicos em campo vinculados aos orçamentos aprovados.
             </p>
           </div>
-        </div>
-
-        {/* Métricas */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold text-amber-600 uppercase tracking-wider block">Pendentes</span>
-              <span className="text-2xl font-black text-amber-700 mt-1 block">{pendentes.length}</span>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-              <Clock className="w-6 h-6" />
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold text-sky-600 uppercase tracking-wider block">Em Andamento</span>
-              <span className="text-2xl font-black text-sky-800 mt-1 block">{emAndamento.length}</span>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600">
-              <Wrench className="w-6 h-6" />
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider block">Concluídas</span>
-              <span className="text-2xl font-black text-emerald-700 mt-1 block">{concluidas.length}</span>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-medium">
+              Pendentes: <strong>{pendentes.length}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 border border-sky-200 font-medium">
+              Em andamento: <strong>{emAndamento.length}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+              Concluídas: <strong>{concluidas.length}</strong>
+            </span>
           </div>
         </div>
 

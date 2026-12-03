@@ -1,20 +1,26 @@
 import { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { AppShell } from '@/components/layout/AppShell';
 import { getOrganizationSettings } from '@/lib/organization';
 import { ConfiguracoesManager } from './ConfiguracoesManager';
 
 export const metadata: Metadata = {
-  title: 'Configurações da Empresa (SaaS) | WA Central Técnica',
+  title: 'Configurações da Empresa | WA Central Técnica',
   description: 'Gerenciamento de dados da empresa prestadora, chave PIX, prazos de garantia e suporte.',
 };
 
 export const dynamic = 'force-dynamic';
 
 export default async function ConfiguracoesPage() {
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx) redirect('/login');
+
   const settings = await getOrganizationSettings();
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <AppShell userName={ctx.profile.full_name} role={ctx.role}>
       <ConfiguracoesManager initialSettings={settings} />
-    </div>
+    </AppShell>
   );
 }

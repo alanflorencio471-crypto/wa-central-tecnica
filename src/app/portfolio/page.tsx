@@ -118,14 +118,11 @@ export default async function PortfolioPage() {
 
   return (
     <AppShell userName={ctx.profile.full_name} role={ctx.role}>
-      <div className="space-y-5">
+      <div className="space-y-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <LayoutGrid className="w-7 h-7 text-sky-600" />
-            Portfólio de Pedidos (Visão Geral)
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Acompanhe visualmente em qual etapa está cada cliente: do lead no site até a conclusão em campo.
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Visão Funil</h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Acompanhe cada cliente do lead até o laudo concluído em 1 clique.
           </p>
         </div>
 
