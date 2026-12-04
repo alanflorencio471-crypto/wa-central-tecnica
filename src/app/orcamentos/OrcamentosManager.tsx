@@ -42,6 +42,12 @@ import { ModalShell } from '@/components/ui/ModalShell';
 import { InlineAlert } from '@/components/ui/InlineAlert';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge, StatusTone } from '@/components/ui/StatusBadge';
+import {
+  QUOTE_REJECTION_CATEGORIES,
+  buildQuoteRejectionTag,
+  extractQuoteRejection,
+  stripQuoteRejectionTag,
+} from '@/lib/quote-rejection';
 
 type ReplyCode = '1' | '2' | '4' | 'nr' | 'nr_sent' | 'wait_equip' | 'wait_obra' | 'wait_approval' | '5';
 
@@ -179,6 +185,10 @@ export default function OrcamentosManager({
   const [editModel, setEditModel] = useState('');
   const [editBtus, setEditBtus] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [rejectionCategory, setRejectionCategory] = useState<string>(QUOTE_REJECTION_CATEGORIES[0]);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [showRejectionPrompt, setShowRejectionPrompt] = useState(false);
+  const [rejectionError, setRejectionError] = useState<string | null>(null);
 
   const [selectedExtra, setSelectedExtra] = useState('cleaning');
   const [showInstallConfig, setShowInstallConfig] = useState(false);
@@ -326,10 +336,12 @@ export default function OrcamentosManager({
 
     let obsText = '';
     if (q.notes) {
-      const cleaned = q.notes
-        .replace(/\|?\s*\[WA:(?:[1-5]|NR_SENT|NR|WAIT_EQUIP|WAIT_OBRA|WAIT_APPROVAL)\][^|]*/g, '')
-        .replace(/\|?\s*❓[^|]*/g, '')
-        .trim();
+      const cleaned = stripQuoteRejectionTag(
+        q.notes
+          .replace(/\|?\s*\[WA:(?:[1-5]|NR_SENT|NR|WAIT_EQUIP|WAIT_OBRA|WAIT_APPROVAL)\][^|]*/g, '')
+          .replace(/\|?\s*❓[^|]*/g, '')
+          .trim()
+      );
       try {
         const parsed = JSON.parse(cleaned);
         obsText = parsed?.obs_comercial || '';
@@ -340,6 +352,12 @@ export default function OrcamentosManager({
       }
     }
     setEditNotes(obsText);
+
+    const existingRejection = extractQuoteRejection(q.notes);
+    setRejectionCategory(existingRejection?.category || QUOTE_REJECTION_CATEGORIES[0]);
+    setRejectionReason(existingRejection?.reason || '');
+    setShowRejectionPrompt(false);
+    setRejectionError(null);
 
     const rawBtu = Number(String(q.equipment_btus || '').replace(/\D/g, '')) || 0;
     const tier: '9k_12k' | '18k_24k' = rawBtu >= 18000 ? '18k_24k' : '9k_12k';
@@ -492,9 +510,20 @@ export default function OrcamentosManager({
 
   async function handleSaveRefinement() {
     if (!refiningQuote) return;
+
+    // Regra obrigatória: todo orçamento recusado precisa de justificativa documentada
+    if (refineStatus === 'Recusado' && rejectionReason.trim().length < 5) {
+      setRejectionError(
+        'Justificativa obrigatória: informe o motivo da recusa (mínimo 5 caracteres) antes de salvar.'
+      );
+      setShowRejectionPrompt(true);
+      return;
+    }
+
     setIsSaving(true);
     setSaveSuccessMessage(null);
     setUiError(null);
+    setRejectionError(null);
 
     try {
       const cleanBtus = editBtus.replace(/\D/g, '');
@@ -502,9 +531,11 @@ export default function OrcamentosManager({
       if (refiningQuote.notes) {
         const waTagMatch = refiningQuote.notes.match(/(\|\s*\[WA:(?:[1-5]|NR_SENT|NR|WAIT_EQUIP|WAIT_OBRA|WAIT_APPROVAL)\][^|]*)$/);
         const waTagSuffix = waTagMatch ? ` ${waTagMatch[1].trim()}` : '';
-        const cleanedNotes = refiningQuote.notes
-          .replace(/\|?\s*\[WA:(?:[1-5]|NR_SENT|NR|WAIT_EQUIP|WAIT_OBRA|WAIT_APPROVAL)\][^|]*/g, '')
-          .trim();
+        const cleanedNotes = stripQuoteRejectionTag(
+          refiningQuote.notes
+            .replace(/\|?\s*\[WA:(?:[1-5]|NR_SENT|NR|WAIT_EQUIP|WAIT_OBRA|WAIT_APPROVAL)\][^|]*/g, '')
+            .trim()
+        );
         try {
           const parsed = JSON.parse(cleanedNotes);
           if (parsed && typeof parsed === 'object') {
@@ -515,9 +546,19 @@ export default function OrcamentosManager({
               }) + waTagSuffix;
           }
         } catch {
-          if (!finalNotes) finalNotes = refiningQuote.notes;
+          if (!finalNotes) finalNotes = cleanedNotes;
           else if (waTagSuffix) finalNotes = `${finalNotes}${waTagSuffix}`;
         }
+      }
+
+      finalNotes = stripQuoteRejectionTag(finalNotes);
+      if (refineStatus === 'Recusado') {
+        const stamp = `${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })}`;
+        const tag = buildQuoteRejectionTag(rejectionCategory, rejectionReason.trim(), stamp);
+        finalNotes = finalNotes ? `${finalNotes} | ${tag}` : tag;
       }
 
       const payload = {
@@ -571,6 +612,7 @@ export default function OrcamentosManager({
                 total: subtotal,
                 total_pix: totalPix,
                 status: refineStatus,
+                notes: finalNotes,
                 items: refineItems,
                 share_token: updatedQuote?.share_token || q.share_token,
               }
@@ -590,10 +632,12 @@ export default function OrcamentosManager({
               total: subtotal,
               total_pix: totalPix,
               status: refineStatus,
+              notes: finalNotes,
               share_token: updatedQuote?.share_token || prev.share_token,
             }
           : null
       );
+      setShowRejectionPrompt(false);
       setSaveSuccessMessage('Proposta salva com sucesso!');
     } catch (err: any) {
       setUiError(err.message || 'Erro ao salvar orçamento.');
@@ -602,17 +646,45 @@ export default function OrcamentosManager({
     }
   }
 
-  async function handleSyncWhatsAppReply(quoteId: string, replyCode: ReplyCode) {
+  async function handleSyncWhatsAppReply(
+    quoteId: string,
+    replyCode: ReplyCode,
+    rejectionPayload?: { category: string; reason: string }
+  ) {
+    if (replyCode === '5') {
+      const reason = rejectionPayload?.reason?.trim() || '';
+      if (reason.length < 5) {
+        setShowRejectionPrompt(true);
+        setRejectionError(
+          rejectionPayload
+            ? 'Justificativa obrigatória: informe o motivo da recusa (mínimo 5 caracteres).'
+            : null
+        );
+        return;
+      }
+    }
+
     setLoadingAction(quoteId);
     setUiError(null);
+    setRejectionError(null);
     try {
       const res = await fetch('/manual/api/public/quotes/whatsapp-reply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quoteId, message: replyCode }),
+        body: JSON.stringify({
+          quoteId,
+          message: replyCode,
+          ...(replyCode === '5' && rejectionPayload
+            ? {
+                rejectionCategory: rejectionPayload.category,
+                rejectionReason: rejectionPayload.reason.trim(),
+              }
+            : {}),
+        }),
       });
       const json = await res.json();
       if (res.ok && json.success) {
+        setShowRejectionPrompt(false);
         const target = quotes.find((q) => q.id === quoteId);
         const updatedQuote = target
           ? { ...target, status: json.newStatus, notes: json.quote?.notes || target.notes }
@@ -992,6 +1064,15 @@ export default function OrcamentosManager({
                       <span className="font-mono">{q.quote_number}</span> · {q.customer_city || 'Indaiatuba'} · {origin.label}
                       {created ? ` · ${created}` : ''}
                     </p>
+                    {q.status === 'Recusado' && (() => {
+                      const rej = extractQuoteRejection(q.notes);
+                      if (!rej) return null;
+                      return (
+                        <p className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded px-2 py-0.5 mt-1 truncate">
+                          <strong>{rej.category}:</strong> {rej.reason}
+                        </p>
+                      );
+                    })()}
                   </div>
 
                   {/* Col 2: Serviço & Equipamento */}
@@ -1068,7 +1149,17 @@ export default function OrcamentosManager({
           refiningQuote ? (
             <select
               value={refineStatus}
-              onChange={(e) => setRefineStatus(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setRefineStatus(next);
+                if (next === 'Recusado') {
+                  setShowRejectionPrompt(true);
+                  setRejectionError(null);
+                } else {
+                  setShowRejectionPrompt(false);
+                  setRejectionError(null);
+                }
+              }}
               aria-label="Status do orçamento"
               className="h-8 px-2 text-xs rounded-lg border border-slate-200 bg-white font-medium text-slate-800"
             >
@@ -1159,6 +1250,119 @@ export default function OrcamentosManager({
                 </button>
               ))}
             </div>
+
+            {/* BLOCO OBRIGATÓRIO DE JUSTIFICATIVA DE RECUSA */}
+            {(refineStatus === 'Recusado' || showRejectionPrompt) && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 space-y-3 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-rose-900">
+                      Justificativa Obrigatória da Recusa
+                    </p>
+                    <p className="text-[11px] text-rose-700 mt-0.5">
+                      Todo orçamento recusado precisa ser documentado para histórico comercial e técnico.
+                    </p>
+                  </div>
+                  {showRejectionPrompt && refineStatus !== 'Recusado' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowRejectionPrompt(false);
+                        setRejectionError(null);
+                      }}
+                      className="text-rose-500 hover:text-rose-700 p-1"
+                      title="Cancelar recusa"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold text-rose-900 block">
+                    Categoria do motivo
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUOTE_REJECTION_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          setRejectionCategory(cat);
+                          if (rejectionError) setRejectionError(null);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition ${
+                          rejectionCategory === cat
+                            ? 'bg-rose-700 text-white border-rose-700'
+                            : 'bg-white text-rose-900 border-rose-200 hover:bg-rose-100'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="quote-rejection-reason"
+                    className="text-[11px] font-semibold text-rose-900 block"
+                  >
+                    Detalhe o motivo da recusa (obrigatório)
+                  </label>
+                  <textarea
+                    id="quote-rejection-reason"
+                    rows={3}
+                    value={rejectionReason}
+                    onChange={(e) => {
+                      setRejectionReason(e.target.value);
+                      if (rejectionError) setRejectionError(null);
+                    }}
+                    placeholder="Ex.: Recusado pela Segurança do Trabalho (falta de integração NR-35 / documentação SST)..."
+                    className="w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none"
+                  />
+                </div>
+
+                {rejectionError && (
+                  <p className="text-[11px] font-semibold text-rose-700 bg-white border border-rose-300 rounded-lg px-2.5 py-1.5">
+                    {rejectionError}
+                  </p>
+                )}
+
+                {showRejectionPrompt && (
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    {refineStatus !== 'Recusado' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowRejectionPrompt(false);
+                          setRejectionError(null);
+                        }}
+                        className="h-8 px-3 rounded-lg border border-rose-200 bg-white text-rose-800 font-medium hover:bg-rose-50"
+                      >
+                        Cancelar
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={loadingAction === refiningQuote.id}
+                      onClick={() =>
+                        handleSyncWhatsAppReply(refiningQuote.id, '5', {
+                          category: rejectionCategory,
+                          reason: rejectionReason,
+                        })
+                      }
+                      className="h-8 px-3.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {loadingAction === refiningQuote.id && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      )}
+                      Confirmar Recusa Documentada
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* ABA 1: ITENS & PREÇO */}
             {drawerTab === 'itens' && (

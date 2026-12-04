@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { ensureWorkOrderForQuote } from '@/lib/agenda-server';
 import { isAdminOrCommercial } from '@/lib/security';
+import { buildQuoteRejectionTag, stripQuoteRejectionTag } from '@/lib/quote-rejection';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -29,6 +30,8 @@ export async function POST(request: Request) {
       phone,
       message,
       scheduledDate,
+      rejectionCategory,
+      rejectionReason,
     } = await request.json();
 
     const supabase = createAdminSupabase();
@@ -108,22 +111,42 @@ export async function POST(request: Request) {
       newStatus = quote.status === 'Aprovado' ? 'Aprovado' : 'Pendente';
       actionLabel = '[WA:4] Agendar visita técnica';
     } else if (rawMsg === '5' || rawMsg.startsWith('5 ') || rawMsg.includes('RECUS') || rawMsg.includes('DEPOIS') || rawMsg.includes('CANCEL')) {
+      const cleanReason = typeof rejectionReason === 'string' ? rejectionReason.trim() : '';
+      if (cleanReason.length < 5) {
+        return NextResponse.json(
+          { error: 'Justificativa obrigatória: informe o motivo da recusa do orçamento.' },
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
       responseCode = '5';
       newStatus = 'Recusado';
       actionLabel = '[WA:5] Adiado / Recusado';
     }
 
     // Remove marcadores [WA:X] antigos das notas para sempre prevalecer a última resposta do cliente
-    const cleanedPrev = (quote.notes || '')
-      .replace(/\|?\s*\[WA:(?:[1-5]|NR_SENT|NR|WAIT_EQUIP|WAIT_OBRA|WAIT_APPROVAL)\][^|]*/g, '')
-      .replace(/\|?\s*❓[^|]*/g, '')
-      .trim();
+    const cleanedPrev = stripQuoteRejectionTag(
+      (quote.notes || '')
+        .replace(/\|?\s*\[WA:(?:[1-5]|NR_SENT|NR|WAIT_EQUIP|WAIT_OBRA|WAIT_APPROVAL)\][^|]*/g, '')
+        .replace(/\|?\s*❓[^|]*/g, '')
+        .trim()
+    );
 
     const stamp = `${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR', {
       hour: '2-digit',
       minute: '2-digit',
     })}`;
-    const updateNotes = cleanedPrev ? `${cleanedPrev} | ${actionLabel} (${stamp})` : `${actionLabel} (${stamp})`;
+    const rejectionTag =
+      newStatus === 'Recusado'
+        ? buildQuoteRejectionTag(
+            typeof rejectionCategory === 'string' && rejectionCategory.trim()
+              ? rejectionCategory.trim()
+              : 'Outro motivo',
+            String(rejectionReason || '').trim(),
+            stamp
+          )
+        : '';
+    const parts = [cleanedPrev, rejectionTag, `${actionLabel} (${stamp})`].filter(Boolean);
+    const updateNotes = parts.join(' | ');
 
     const { data: updatedQuote, error: errUpdate } = await supabase
       .from('quotes')
