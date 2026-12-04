@@ -24,6 +24,7 @@ export interface OrganizationSettings {
   warranty_terms: string;
   responsible_name?: string;
   technical_registry?: string;
+  segment?: string;
 }
 
 export const DEFAULT_ORGANIZATION: OrganizationSettings = {

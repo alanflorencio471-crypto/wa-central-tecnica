@@ -25,6 +25,7 @@ import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
 import { useTenant } from '@/components/tenant/TenantProvider';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
+import { getSegmentConfig } from '@/lib/segments';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -148,8 +149,18 @@ export function AppShell({ children, userName, role }: AppShellProps) {
   const menuRole: UserRole =
     effectiveRole === 'owner' || effectiveRole === 'manager' ? 'admin' : effectiveRole;
 
-  const visibleAreas = AREAS.filter((area) => area.roles.includes(menuRole)).map((area) => {
-    const allowedTabs = area.tabs.filter((t) => t.roles.includes(menuRole));
+  const segmentCfg = getSegmentConfig(tenant?.segment);
+
+  const visibleAreas = AREAS.filter((area) => {
+    if (!area.roles.includes(menuRole)) return false;
+    if (area.id === 'base-tecnica' && !segmentCfg.showHvacKnowledgeBase) return false;
+    return true;
+  }).map((area) => {
+    const allowedTabs = area.tabs.filter((t) => {
+      if (!t.roles.includes(menuRole)) return false;
+      if (t.href === '/pmoc' && !segmentCfg.showPmoc) return false;
+      return true;
+    });
     const defaultHref =
       area.id === 'base-tecnica' && menuRole === 'commercial'
         ? '/equipamentos'

@@ -14,7 +14,9 @@ import {
   X,
   Globe,
   Trash2,
+  CreditCard,
 } from 'lucide-react';
+import { TENANT_SEGMENT_LIST } from '@/lib/segments';
 
 interface DomainRow {
   id: string;
@@ -42,6 +44,7 @@ interface TenantRow {
   whatsapp?: string | null;
   primary_color?: string;
   status: 'trialing' | 'active' | 'past_due' | 'suspended' | 'canceled';
+  segment?: string | null;
   plan_id?: string | null;
   active_users: number;
   plans?: PlanRow | null;
@@ -128,6 +131,47 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
     await fetch(`/manual/api/super-admin/domains?id=${encodeURIComponent(domainId)}`, {
       method: 'DELETE',
     });
+    loadData();
+  }
+
+  async function handleSegmentChange(tenantId: string, segment: string) {
+    const res = await fetch('/manual/api/super-admin/tenants', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'change_segment', tenantId, segment }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data?.error || 'Não foi possível atualizar o segmento.');
+      return;
+    }
+    loadData();
+  }
+
+  async function handleGenerateBilling(tenantId: string, companyName: string) {
+    if (
+      !window.confirm(
+        `Gerar assinatura mensal recorrente (PIX/Boleto/Cartão via Asaas) para ${companyName}?`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch('/manual/api/super-admin/billing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tenantId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data?.error || 'Erro ao gerar cobrança.');
+      return;
+    }
+    if (data.paymentUrl) {
+      navigator.clipboard?.writeText(data.paymentUrl).catch(() => {});
+      alert(`Assinatura criada! Link de pagamento copiado:\n${data.paymentUrl}`);
+    } else {
+      alert('Assinatura criada no Asaas com sucesso!');
+    }
     loadData();
   }
 
@@ -320,15 +364,27 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 space-y-1.5">
                         <select
                           value={t.plan_id || ''}
                           onChange={(e) => handlePlanChange(t.id, e.target.value)}
-                          className="text-xs border border-slate-200 rounded-md px-2 py-1 bg-white text-slate-700"
+                          className="text-xs border border-slate-200 rounded-md px-2 py-1 bg-white text-slate-700 block w-full"
                         >
                           {plans.map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.name} (R$ {(p.price_monthly_cents / 100).toFixed(0)}/mês)
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={t.segment || 'climatizacao'}
+                          onChange={(e) => handleSegmentChange(t.id, e.target.value)}
+                          title="Segmento de atuação (ativa/desativa módulos como PMOC e Base Técnica HVAC)"
+                          className="text-[11px] border border-slate-200 rounded-md px-2 py-1 bg-slate-50 text-slate-600 block w-full"
+                        >
+                          {TENANT_SEGMENT_LIST.map((seg) => (
+                            <option key={seg.id} value={seg.id}>
+                              Segmento: {seg.shortLabel}
                             </option>
                           ))}
                         </select>
@@ -351,21 +407,31 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {t.status === 'suspended' ? (
+                        <div className="inline-flex items-center gap-1.5">
                           <button
-                            onClick={() => handleStatusChange(t.id, 'active')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-semibold"
+                            type="button"
+                            onClick={() => handleGenerateBilling(t.id, t.company_name)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 text-[11px] font-semibold"
+                            title="Gerar link de assinatura recorrente via Asaas (PIX/Boleto/Cartão)"
                           >
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Reativar
+                            <CreditCard className="w-3.5 h-3.5" /> Cobrar
                           </button>
-                        ) : (
-                          <button
-                            onClick={() => handleStatusChange(t.id, 'suspended')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-semibold"
-                          >
-                            <PauseCircle className="w-3.5 h-3.5" /> Suspender
-                          </button>
-                        )}
+                          {t.status === 'suspended' ? (
+                            <button
+                              onClick={() => handleStatusChange(t.id, 'active')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-semibold"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Reativar
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleStatusChange(t.id, 'suspended')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-semibold"
+                            >
+                              <PauseCircle className="w-3.5 h-3.5" /> Suspender
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
