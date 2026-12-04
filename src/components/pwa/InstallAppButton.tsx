@@ -90,7 +90,7 @@ export function InstallAppButton({ variant = 'sidebar' }: Props) {
       {installedNow ? (
         <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-          App instalado na tela inicial!
+          Instalação enviada! Procure o ícone &ldquo;Central ERP&rdquo; na tela inicial ou gaveta de apps.
         </div>
       ) : variant === 'login' ? (
         <button

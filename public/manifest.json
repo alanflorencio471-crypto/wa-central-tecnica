@@ -1,4 +1,5 @@
 {
+  "id": "/manual/",
   "name": "Central Técnica & ERP",
   "short_name": "Central ERP",
   "description": "Plataforma integrada de gestão empresarial, orçamentos, contratos, agenda e ordens de serviço em campo.",
@@ -14,18 +15,19 @@
       "src": "/manual/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/manual/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/manual/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "/manual/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
