@@ -74,3 +74,31 @@ export function effectiveEntryStatus(entry: Pick<FinancialEntry, 'status' | 'due
   if (entry.due_date && entry.due_date < today) return 'atrasado';
   return 'pendente';
 }
+
+const PAID_TAG_REGEX = /\|?\s*\[PAGO:([0-9]+(?:\.[0-9]+)?)\]/;
+
+/**
+ * Retorna quanto já foi pago/recebido neste lançamento (suporta pagamento parcial na mesma linha).
+ */
+export function getEntryPaidAmount(entry: Pick<FinancialEntry, 'amount' | 'status' | 'notes'>): number {
+  const total = Number(entry.amount) || 0;
+  if (entry.status === 'pago') return total;
+  if (entry.status === 'cancelado') return 0;
+  const m = (entry.notes || '').match(PAID_TAG_REGEX);
+  if (!m) return 0;
+  const parsed = Number(m[1]);
+  if (isNaN(parsed) || parsed <= 0) return 0;
+  return Math.min(total, parsed);
+}
+
+export function setPaidAmountInNotes(notes: string | null | undefined, paidAmount: number): string {
+  const cleaned = (notes || '').replace(/\|?\s*\[PAGO:[0-9]+(?:\.[0-9]+)?\]/g, '').replace(/\s*\|\s*$/, '').trim();
+  if (paidAmount <= 0) return cleaned;
+  const tag = `[PAGO:${paidAmount.toFixed(2)}]`;
+  return cleaned ? `${cleaned} | ${tag}` : tag;
+}
+
+export function stripPaidAmountTag(notes?: string | null): string {
+  if (!notes) return '';
+  return notes.replace(/\|?\s*\[PAGO:[0-9]+(?:\.[0-9]+)?\]/g, '').replace(/\s*\|\s*$/, '').trim();
+}

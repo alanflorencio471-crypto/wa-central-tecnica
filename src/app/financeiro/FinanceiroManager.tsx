@@ -23,6 +23,8 @@ import {
   RECEITA_CATEGORIES,
   currentFinancialMonth,
   effectiveEntryStatus,
+  getEntryPaidAmount,
+  stripPaidAmountTag,
   type FinancialEntry,
   type FinancialEntryType,
   type RecurringSourcePreview,
@@ -107,11 +109,12 @@ export function FinanceiroManager() {
     const revenueEntries = entries.filter(
       (e) => e.entry_type === 'receita' && e.status !== 'cancelado'
     );
-    const paidRevenues = revenueEntries.filter((e) => e.status === 'pago');
-    const pendingRevenues = revenueEntries.filter((e) => e.status !== 'pago');
 
-    const grossPaid = paidRevenues.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const grossPending = pendingRevenues.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const grossPaid = revenueEntries.reduce((s, e) => s + getEntryPaidAmount(e), 0);
+    const grossPending = revenueEntries.reduce(
+      (s, e) => s + Math.max(0, (Number(e.amount) || 0) - getEntryPaidAmount(e)),
+      0
+    );
     const commissionEarned = grossPaid * pct;
     const commissionForecast = grossPending * pct;
 
@@ -167,12 +170,18 @@ export function FinanceiroManager() {
     for (const e of monthEntries) {
       const st = effectiveEntryStatus(e);
       const val = Number(e.amount) || 0;
+      const paidVal = getEntryPaidAmount(e);
+      const remVal = Math.max(0, val - paidVal);
       if (e.entry_type === 'receita') {
-        if (st === 'pago') recebido += val;
-        else if (st !== 'cancelado') aReceber += val;
+        if (st !== 'cancelado') {
+          recebido += paidVal;
+          aReceber += remVal;
+        }
       } else {
-        if (st === 'pago') despesasPagas += val;
-        else if (st !== 'cancelado') despesasPendentes += val;
+        if (st !== 'cancelado') {
+          despesasPagas += paidVal;
+          despesasPendentes += remVal;
+        }
       }
       if (st === 'atrasado') atrasados += 1;
     }
@@ -290,6 +299,37 @@ export function FinanceiroManager() {
         body: JSON.stringify({ id: entry.id, status: nextStatus }),
       });
       await loadData(month);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handlePartialPayment(entry: FinancialEntry) {
+    const total = Number(entry.amount) || 0;
+    const alreadyPaid = getEntryPaidAmount(entry);
+    const remaining = Math.max(0, total - alreadyPaid);
+    const suggested = (remaining / 2).toFixed(2);
+    const raw = window.prompt(
+      `Registrar pagamento parcial de "${entry.description}"\nTotal: ${brl(total)} | Já pago: ${brl(alreadyPaid)} | Falta: ${brl(remaining)}\n\nInforme o valor recebido agora (R$):`,
+      suggested
+    );
+    if (raw === null) return;
+    const val = Number(raw.replace(/\./g, '').replace(',', '.'));
+    if (isNaN(val) || val <= 0) {
+      setError('Informe um valor parcial válido maior que zero.');
+      return;
+    }
+    setBusyId(entry.id);
+    setError(null);
+    try {
+      const res = await fetch('/manual/api/financial', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: entry.id, addPartialAmount: val }),
+      });
+      const data = await res.json();
+      if (!res.ok) setError(data?.error || 'Erro ao registrar pagamento parcial.');
+      else await loadData(month);
     } finally {
       setBusyId(null);
     }
@@ -555,6 +595,9 @@ export function FinanceiroManager() {
             {filteredEntries.map((entry) => {
               const st = effectiveEntryStatus(entry);
               const isIncome = entry.entry_type === 'receita';
+              const total = Number(entry.amount) || 0;
+              const paidAmt = getEntryPaidAmount(entry);
+              const isPartial = st !== 'pago' && paidAmt > 0 && paidAmt < total;
               return (
                 <div
                   key={entry.id}
@@ -577,29 +620,54 @@ export function FinanceiroManager() {
                     <p className="text-[11px] text-slate-500 mt-0.5 pl-4">
                       {entry.counterparty ? `${entry.counterparty} · ` : ''}
                       Venc.: {formatDateBr(entry.due_date)} · {entry.payment_method || 'PIX'}
+                      {isPartial ? (
+                        <span className="text-sky-700 font-semibold">
+                          {' '}· Pago {brl(paidAmt)} / Falta {brl(total - paidAmt)}
+                        </span>
+                      ) : null}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
                     <span
                       className={`font-bold tabular-nums text-sm ${
                         isIncome ? 'text-emerald-700' : 'text-rose-700'
                       }`}
                     >
-                      {isIncome ? '+' : '-'} {brl(Number(entry.amount))}
+                      {isIncome ? '+' : '-'} {brl(total)}
                     </span>
 
                     <span
                       className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                         st === 'pago'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : isPartial
+                          ? 'bg-sky-50 text-sky-700 border-sky-200'
                           : st === 'atrasado'
                           ? 'bg-rose-50 text-rose-700 border-rose-200'
                           : 'bg-amber-50 text-amber-800 border-amber-200'
                       }`}
                     >
-                      {st === 'pago' ? 'Pago' : st === 'atrasado' ? 'Atrasado' : 'Pendente'}
+                      {st === 'pago'
+                        ? 'Pago'
+                        : isPartial
+                        ? `Parcial (${Math.round((paidAmt / total) * 100)}%)`
+                        : st === 'atrasado'
+                        ? 'Atrasado'
+                        : 'Pendente'}
                     </span>
+
+                    {st !== 'pago' && (
+                      <button
+                        type="button"
+                        disabled={busyId === entry.id}
+                        onClick={() => handlePartialPayment(entry)}
+                        className="h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 transition"
+                        title="Registrar sinal ou pagamento parcial neste mesmo lançamento"
+                      >
+                        + Parcial
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -784,8 +852,12 @@ export function FinanceiroManager() {
               <div className="divide-y divide-slate-100">
                 {partnerMetrics.revenueEntries.map((rev) => {
                   const gross = Number(rev.amount) || 0;
-                  const share = gross * ((Number(commissionPct) || 0) / 100);
+                  const paidAmt = getEntryPaidAmount(rev);
+                  const pctRatio = (Number(commissionPct) || 0) / 100;
+                  const shareTotal = gross * pctRatio;
+                  const sharePaid = paidAmt * pctRatio;
                   const isPaid = rev.status === 'pago';
+                  const isPartial = !isPaid && paidAmt > 0 && paidAmt < gross;
                   return (
                     <div
                       key={rev.id}
@@ -796,6 +868,7 @@ export function FinanceiroManager() {
                         <p className="text-[11px] text-slate-500">
                           {rev.counterparty ? `${rev.counterparty} · ` : ''}
                           Data: {formatDateBr(rev.due_date)}
+                          {isPartial ? ` · Recebido ${brl(paidAmt)} de ${brl(gross)}` : ''}
                         </p>
                       </div>
                       <div className="flex items-center gap-4 tabular-nums">
@@ -808,17 +881,23 @@ export function FinanceiroManager() {
                             Participação ({commissionPct}%)
                           </span>
                           <strong className={isPaid ? 'text-emerald-700' : 'text-sky-700'}>
-                            {brl(share)}
+                            {isPartial ? `${brl(sharePaid)} / ${brl(shareTotal)}` : brl(shareTotal)}
                           </strong>
                         </div>
                         <span
                           className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                             isPaid
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : isPartial
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
                               : 'bg-sky-50 text-sky-700 border-sky-200'
                           }`}
                         >
-                          {isPaid ? 'Cliente Pagou (Liberado)' : 'Previsto (Aguardando Cliente)'}
+                          {isPaid
+                            ? 'Cliente Pagou (Liberado)'
+                            : isPartial
+                            ? `Parcial (${Math.round((paidAmt / gross) * 100)}% liberado)`
+                            : 'Previsto (Aguardando Cliente)'}
                         </span>
                       </div>
                     </div>

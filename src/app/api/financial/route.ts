@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { isAdminRole } from '@/lib/security';
-import { currentFinancialMonth, type RecurringSourcePreview } from '@/lib/financial';
+import {
+  currentFinancialMonth,
+  getEntryPaidAmount,
+  setPaidAmountInNotes,
+  type RecurringSourcePreview,
+} from '@/lib/financial';
 
 export const dynamic = 'force-dynamic';
 
@@ -198,13 +203,49 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'ID do lançamento obrigatório.' }, { status: 400 });
     }
 
-    const nextStatus = body.status === 'pago' ? 'pago' : 'pendente';
     const admin = createAdminSupabase();
+    const { data: existing, error: fetchErr } = await admin
+      .from('financial_entries')
+      .select('*')
+      .eq('id', id)
+      .eq('tenant_id', authCtx.tenantId)
+      .single();
+
+    if (fetchErr || !existing) {
+      return NextResponse.json({ error: 'Lançamento não encontrado.' }, { status: 404 });
+    }
+
+    const total = Number(existing.amount) || 0;
+    let nextStatus: 'pago' | 'pendente' = body.status === 'pago' ? 'pago' : 'pendente';
+    let nextNotes = existing.notes || '';
+
+    // Suporte a pagamento parcial cumulativo na mesma linha
+    if (body.addPartialAmount !== undefined) {
+      const addVal = Number(body.addPartialAmount);
+      if (isNaN(addVal) || addVal <= 0) {
+        return NextResponse.json({ error: 'Informe um valor parcial válido.' }, { status: 400 });
+      }
+      const prevPaid = getEntryPaidAmount(existing);
+      const newPaid = Math.min(total, Number((prevPaid + addVal).toFixed(2)));
+      if (newPaid >= total - 0.009) {
+        nextStatus = 'pago';
+        nextNotes = setPaidAmountInNotes(existing.notes, 0); // 100% quitado
+      } else {
+        nextStatus = 'pendente';
+        nextNotes = setPaidAmountInNotes(existing.notes, newPaid);
+      }
+    } else if (nextStatus === 'pago') {
+      nextNotes = setPaidAmountInNotes(existing.notes, 0);
+    } else if (nextStatus === 'pendente') {
+      nextNotes = setPaidAmountInNotes(existing.notes, 0);
+    }
+
     const { data, error } = await admin
       .from('financial_entries')
       .update({
         status: nextStatus,
         paid_at: nextStatus === 'pago' ? new Date().toISOString() : null,
+        notes: nextNotes || null,
         payment_method: body.payment_method || undefined,
         updated_at: new Date().toISOString(),
       })
