@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { AuthShell } from '@/components/ui/AuthShell';
 import { InlineAlert } from '@/components/ui/InlineAlert';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { Lock, Mail, Eye, EyeOff, ArrowRight, Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
@@ -139,6 +140,9 @@ export default function LoginPage() {
           )}
         </button>
       </form>
+      <div className="mt-4 pt-4 border-t border-slate-100">
+        <InstallAppButton variant="login" />
+      </div>
     </AuthShell>
   );
 }

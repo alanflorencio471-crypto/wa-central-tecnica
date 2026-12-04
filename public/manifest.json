@@ -1,0 +1,31 @@
+{
+  "name": "Central Técnica & ERP",
+  "short_name": "Central ERP",
+  "description": "Plataforma integrada de gestão empresarial, orçamentos, contratos, agenda e ordens de serviço em campo.",
+  "start_url": "/manual/dashboard",
+  "scope": "/manual/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B2545",
+  "theme_color": "#0B2545",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/manual/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/manual/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/manual/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

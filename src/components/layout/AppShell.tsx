@@ -24,6 +24,7 @@ import {
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
 import { useTenant } from '@/components/tenant/TenantProvider';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -290,10 +291,11 @@ export function AppShell({ children, userName, role }: AppShellProps) {
           )}
         </nav>
 
-        <div className="p-3 border-t border-slate-100">
+        <div className="p-3 border-t border-slate-100 space-y-2.5">
+          <InstallAppButton variant="sidebar" />
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-slate-800 truncate">{userName}</p>
+              <p className="text-xs font-semibold text-slate-800 truncate">{effectiveUserName}</p>
               <p className="text-[11px] text-slate-400 truncate">{roleLabel}</p>
             </div>
             <div className="flex items-center gap-0.5 shrink-0">
@@ -324,7 +326,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
           </div>
           <div className="min-w-0">
             <span className="font-bold text-xs text-slate-900 block leading-tight truncate">
-              W.A. Climatização
+              {tenant.company_name}
             </span>
             <span className="text-[10px] text-slate-400 block truncate">
               {activeArea?.label || 'Central'} • {roleLabel}
@@ -481,6 +483,9 @@ export function AppShell({ children, userName, role }: AppShellProps) {
                   </div>
                 );
               })}
+              <div className="pt-3 border-t border-slate-100">
+                <InstallAppButton variant="sidebar" />
+              </div>
             </div>
           </div>
         </div>
