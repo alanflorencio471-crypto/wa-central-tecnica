@@ -61,3 +61,9 @@ CREATE POLICY "clause_library_tenant_write" ON public.contract_clause_library
   FOR ALL TO authenticated
   USING (tenant_id = public.current_tenant_id() AND public.current_tenant_role() IN ('owner', 'admin'))
   WITH CHECK (tenant_id = public.current_tenant_id() AND public.current_tenant_role() IN ('owner', 'admin'));
+
+-- Garante todos os status do ciclo contratual v2 (rascunho -> em_revisao -> aprovado_assinatura -> assinado -> ativo)
+ALTER TABLE public.service_contracts DROP CONSTRAINT IF EXISTS service_contracts_status_check;
+ALTER TABLE public.service_contracts
+  ADD CONSTRAINT service_contracts_status_check
+  CHECK (status IN ('rascunho', 'em_revisao', 'aprovado_assinatura', 'assinado', 'enviado', 'ativo', 'pausado', 'encerrado'));

@@ -45,7 +45,7 @@ BEGIN
     COALESCE(v_org.cnpj, '54.075.847/0001-64'),
     COALESCE(v_org.phone, '(19) 97101-1131'),
     COALESCE(v_org.whatsapp, '5519971011131'),
-    COALESCE(v_org.email, 'contato@waarcondicionado.com.br'),
+    COALESCE(v_org.email, 'william.a.climatizacao@gmail.com'),
     COALESCE(v_org.website, 'https://waarcondicionado.com.br'),
     COALESCE(v_org.city, 'Indaiatuba'),
     COALESCE(v_org.state, 'SP'),
@@ -234,7 +234,7 @@ BEGIN
     -- Determina o papel real preservando comercial e admin
     IF v_rec.db_role = 'admin' THEN
       v_role := CASE
-        WHEN lower(coalesce(v_rec.email, '')) LIKE 'william@%' THEN 'owner'
+        WHEN lower(coalesce(v_rec.email, '')) IN ('admin@waarcondicionado.com.br', 'william@waarcondicionado.com.br') THEN 'owner'
         ELSE 'admin'
       END;
     ELSIF coalesce(v_rec.raw_app_meta_data->>'role', v_rec.raw_user_meta_data->>'role') = 'commercial' THEN

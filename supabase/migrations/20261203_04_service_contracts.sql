@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS public.service_contracts (
   contract_type TEXT NOT NULL DEFAULT 'subcontratacao_cag'
     CHECK (contract_type IN ('subcontratacao_cag', 'manutencao_corporativa', 'outro')),
   status TEXT NOT NULL DEFAULT 'rascunho'
-    CHECK (status IN ('rascunho', 'enviado', 'ativo', 'pausado', 'encerrado')),
+    CHECK (status IN ('rascunho', 'em_revisao', 'aprovado_assinatura', 'assinado', 'enviado', 'ativo', 'pausado', 'encerrado')),
 
   -- Empresa Contratante (Parceira que subcontrata)
   partner_name TEXT NOT NULL,
@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS public.service_contracts (
 
 CREATE INDEX IF NOT EXISTS idx_service_contracts_tenant ON public.service_contracts(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_service_contracts_token ON public.service_contracts(share_token);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_service_contracts_tenant_number ON public.service_contracts(tenant_id, contract_number);
 
 ALTER TABLE public.service_contracts ENABLE ROW LEVEL SECURITY;
 
