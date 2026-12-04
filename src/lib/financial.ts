@@ -42,6 +42,8 @@ export const RECEITA_CATEGORIES = [
 ] as const;
 
 export const DESPESA_CATEGORIES = [
+  'Tráfego Pago / Google & Meta Ads (Reembolso)',
+  'Repasse de Participação / Comissão',
   'Peças e Insumos (Gás, Cobre, Filtros)',
   'Combustível e Deslocamento',
   'Ferramentas e Equipamentos',

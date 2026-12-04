@@ -14,6 +14,8 @@ import {
   Loader2,
   X,
   RotateCcw,
+  Percent,
+  Megaphone,
 } from 'lucide-react';
 import {
   DESPESA_CATEGORIES,
@@ -38,7 +40,10 @@ function formatDateBr(iso?: string | null): string {
 }
 
 export function FinanceiroManager() {
+  const [activeTab, setActiveTab] = useState<'fluxo' | 'participacao'>('fluxo');
   const [month, setMonth] = useState(currentFinancialMonth());
+  const [showAllMonths, setShowAllMonths] = useState(false);
+  const [commissionPct, setCommissionPct] = useState<number>(15);
   const [loading, setLoading] = useState(true);
   const [migrated, setMigrated] = useState(true);
   const [entries, setEntries] = useState<FinancialEntry[]>([]);
@@ -89,11 +94,68 @@ export function FinanceiroManager() {
   }, [month]);
 
   const monthEntries = useMemo(() => {
+    if (showAllMonths) return entries;
     return entries.filter((e) => {
       const ref = e.reference_month || e.due_date?.slice(0, 7);
       return ref === month;
     });
-  }, [entries, month]);
+  }, [entries, month, showAllMonths]);
+
+  // Métricas consolidadas (sempre no acumulado total para nunca perder comissões de meses anteriores!)
+  const partnerMetrics = useMemo(() => {
+    const pct = Math.max(0, Math.min(100, Number(commissionPct) || 0)) / 100;
+    const revenueEntries = entries.filter(
+      (e) => e.entry_type === 'receita' && e.status !== 'cancelado'
+    );
+    const paidRevenues = revenueEntries.filter((e) => e.status === 'pago');
+    const pendingRevenues = revenueEntries.filter((e) => e.status !== 'pago');
+
+    const grossPaid = paidRevenues.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const grossPending = pendingRevenues.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const commissionEarned = grossPaid * pct;
+    const commissionForecast = grossPending * pct;
+
+    const commissionPayouts = entries.filter(
+      (e) =>
+        e.entry_type === 'despesa' &&
+        e.category === 'Repasse de Participação / Comissão' &&
+        e.status === 'pago'
+    );
+    const commissionPaidOut = commissionPayouts.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const commissionDueNow = Math.max(0, commissionEarned - commissionPaidOut);
+
+    const adsEntries = entries.filter(
+      (e) =>
+        e.entry_type === 'despesa' &&
+        (e.category === 'Tráfego Pago / Google & Meta Ads (Reembolso)' ||
+          e.category === 'Marketing / Software')
+    );
+    const adsReimbursed = adsEntries
+      .filter((e) => e.status === 'pago')
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const adsPending = adsEntries
+      .filter((e) => e.status !== 'pago' && e.status !== 'cancelado')
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const adsTotal = adsReimbursed + adsPending;
+    const totalGross = grossPaid + grossPending;
+    const roas = adsTotal > 0 ? totalGross / adsTotal : 0;
+
+    return {
+      revenueEntries,
+      grossPaid,
+      grossPending,
+      commissionEarned,
+      commissionForecast,
+      commissionPaidOut,
+      commissionDueNow,
+      adsEntries,
+      adsReimbursed,
+      adsPending,
+      adsTotal,
+      roas,
+      totalToSettleNow: commissionDueNow + adsPending,
+    };
+  }, [entries, commissionPct]);
 
   const kpis = useMemo(() => {
     let recebido = 0;
@@ -260,19 +322,60 @@ export function FinanceiroManager() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700"
-          />
+          <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5 bg-white text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setActiveTab('fluxo')}
+              className={`px-3 py-1.5 rounded-md transition ${
+                activeTab === 'fluxo' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Fluxo de Caixa
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('participacao')}
+              className={`px-3 py-1.5 rounded-md transition inline-flex items-center gap-1.5 ${
+                activeTab === 'participacao'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Percent className="w-3.5 h-3.5" />
+              Participação ({commissionPct}%) & Ads
+            </button>
+          </div>
+
+          {activeTab === 'fluxo' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowAllMonths((v) => !v)}
+                className={`h-9 px-3 rounded-lg border text-xs font-semibold transition ${
+                  showAllMonths
+                    ? 'bg-sky-600 border-sky-600 text-white'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {showAllMonths ? 'Todos os meses' : 'Filtrar mês'}
+              </button>
+              {!showAllMonths && (
+                <input
+                  type="month"
+                  value={month}
+                  onChange={(e) => setMonth(e.target.value)}
+                  className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+                />
+              )}
+            </>
+          )}
           <button
             type="button"
             disabled={!migrated}
             onClick={() => {
               setForm((prev) => ({
                 ...prev,
-                due_date: `${month}-${String(new Date().getDate()).padStart(2, '0')}`,
+                due_date: new Date().toISOString().slice(0, 10),
               }));
               setModalOpen(true);
             }}
@@ -304,8 +407,10 @@ export function FinanceiroManager() {
         </div>
       )}
 
-      {/* 4 Cards Executivos */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {activeTab === 'fluxo' ? (
+        <>
+          {/* 4 Cards Executivos */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>Recebido no mês</span>
@@ -534,6 +639,256 @@ export function FinanceiroManager() {
           </div>
         )}
       </div>
+        </>
+      ) : (
+        <div className="space-y-5">
+          {/* Barra de configuração de % e ações rápidas */}
+          <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-700">Participação sobre valor bruto:</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  value={commissionPct}
+                  onChange={(e) => setCommissionPct(Number(e.target.value) || 0)}
+                  className="w-20 h-8 px-2.5 rounded-lg border border-slate-300 font-bold text-slate-900 text-center"
+                />
+                <span className="font-semibold text-slate-500">%</span>
+              </div>
+              <span className="text-[11px] text-slate-500">
+                Calculado sobre receitas brutas (sem descontar mídia/Google Ads).
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!migrated}
+                onClick={() => {
+                  setForm({
+                    entry_type: 'despesa',
+                    category: 'Tráfego Pago / Google & Meta Ads (Reembolso)',
+                    description: 'Report Tráfego Pago — Google Ads / Meta Ads',
+                    counterparty: 'Alan Florêncio Souza (Cartão)',
+                    amount: '',
+                    due_date: new Date().toISOString().slice(0, 10),
+                    payment_method: 'PIX',
+                    status: 'pendente',
+                    notes: 'Reembolso de campanha paga no cartão (custeada 100% pela empresa).',
+                  });
+                  setModalOpen(true);
+                }}
+                className="h-8 px-3 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <Megaphone className="w-3.5 h-3.5" /> + Lançar Report Ads (Reembolso)
+              </button>
+
+              <button
+                type="button"
+                disabled={!migrated || partnerMetrics.commissionDueNow <= 0}
+                onClick={() => {
+                  setForm({
+                    entry_type: 'despesa',
+                    category: 'Repasse de Participação / Comissão',
+                    description: `Repasse Participação ${commissionPct}% — Serviços Recebidos`,
+                    counterparty: 'Alan Florêncio Souza',
+                    amount: partnerMetrics.commissionDueNow.toFixed(2),
+                    due_date: new Date().toISOString().slice(0, 10),
+                    payment_method: 'PIX',
+                    status: 'pago',
+                    notes: `Acerto de participação ${commissionPct}% sobre valor bruto recebido.`,
+                  });
+                  setModalOpen(true);
+                }}
+                className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" /> Registrar Repasse ({brl(partnerMetrics.commissionDueNow)})
+              </button>
+            </div>
+          </div>
+
+          {/* 4 Cards do Extrato Consolidado do Sócio + ROI */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="bg-white rounded-xl border border-emerald-200 p-4">
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                <span>Participação Realizada ({commissionPct}%)</span>
+                <Percent className="w-4 h-4 text-emerald-600" />
+              </div>
+              <p className="text-xl font-bold text-emerald-700 mt-1.5 tabular-nums">
+                {brl(partnerMetrics.commissionDueNow)}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Gerado: {brl(partnerMetrics.commissionEarned)} · Já repassado: {brl(partnerMetrics.commissionPaidOut)}
+              </p>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                <span>Participação Prevista ({commissionPct}%)</span>
+                <Clock className="w-4 h-4 text-sky-600" />
+              </div>
+              <p className="text-xl font-bold text-slate-900 mt-1.5 tabular-nums">
+                {brl(partnerMetrics.commissionForecast)}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Sobre {brl(partnerMetrics.grossPending)} a receber dos clientes
+              </p>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                <span>Reembolso Tráfego Pago</span>
+                <Megaphone className="w-4 h-4 text-amber-600" />
+              </div>
+              <p className="text-xl font-bold text-amber-700 mt-1.5 tabular-nums">
+                {brl(partnerMetrics.adsPending)}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Já reembolsado: {brl(partnerMetrics.adsReimbursed)} · ROAS: {partnerMetrics.roas.toFixed(1)}x
+              </p>
+            </div>
+
+            <div className="bg-[#0B2545] text-white rounded-xl p-4">
+              <div className="flex items-center justify-between text-xs text-sky-200">
+                <span>Total a Acertar Hoje</span>
+                <Wallet className="w-4 h-4 text-sky-300" />
+              </div>
+              <p className="text-xl font-bold mt-1.5 tabular-nums">
+                {brl(partnerMetrics.totalToSettleNow)}
+              </p>
+              <p className="text-[11px] text-sky-200/80 mt-0.5">
+                Comissão realizada + Reembolso Ads pendente
+              </p>
+            </div>
+          </div>
+
+          {/* Tabela 1: Trabalhos Fechados & Participação 15% */}
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Trabalhos Fechados — Cálculo de {commissionPct}% sobre Valor Bruto
+              </h2>
+              <span className="text-[11px] text-slate-500">
+                Bruto pago: <strong>{brl(partnerMetrics.grossPaid)}</strong> · A receber:{' '}
+                <strong>{brl(partnerMetrics.grossPending)}</strong>
+              </span>
+            </div>
+            {partnerMetrics.revenueEntries.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-400">
+                Nenhuma receita lançada ainda.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {partnerMetrics.revenueEntries.map((rev) => {
+                  const gross = Number(rev.amount) || 0;
+                  const share = gross * ((Number(commissionPct) || 0) / 100);
+                  const isPaid = rev.status === 'pago';
+                  return (
+                    <div
+                      key={rev.id}
+                      className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-slate-900 truncate">{rev.description}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {rev.counterparty ? `${rev.counterparty} · ` : ''}
+                          Data: {formatDateBr(rev.due_date)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-4 tabular-nums">
+                        <div className="text-right">
+                          <span className="block text-[10px] text-slate-400">Valor Bruto</span>
+                          <strong className="text-slate-800">{brl(gross)}</strong>
+                        </div>
+                        <div className="text-right">
+                          <span className="block text-[10px] text-slate-400">
+                            Participação ({commissionPct}%)
+                          </span>
+                          <strong className={isPaid ? 'text-emerald-700' : 'text-sky-700'}>
+                            {brl(share)}
+                          </strong>
+                        </div>
+                        <span
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                            isPaid
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-sky-50 text-sky-700 border-sky-200'
+                          }`}
+                        >
+                          {isPaid ? 'Cliente Pagou (Liberado)' : 'Previsto (Aguardando Cliente)'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Tabela 2: Tráfego Pago (Google & Meta Ads) & Reembolsos */}
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Relatórios de Tráfego Pago (Google & Meta Ads) — Reembolsos
+              </h2>
+              <span className="text-[11px] text-slate-500">
+                Total investido: <strong>{brl(partnerMetrics.adsTotal)}</strong> · Retorno (ROAS):{' '}
+                <strong className="text-emerald-700">{partnerMetrics.roas.toFixed(1)}x</strong>
+              </span>
+            </div>
+            {partnerMetrics.adsEntries.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-400">
+                Nenhum relatório de tráfego pago lançado ainda.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {partnerMetrics.adsEntries.map((ad) => {
+                  const isPaid = ad.status === 'pago';
+                  return (
+                    <div
+                      key={ad.id}
+                      className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-slate-900">{ad.description}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {formatDateBr(ad.due_date)}
+                          {ad.notes ? ` · ${ad.notes}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <strong className="text-sm text-slate-900 tabular-nums">
+                          {brl(Number(ad.amount))}
+                        </strong>
+                        <span
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                            isPaid
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {isPaid ? 'Reembolsado' : 'A Reembolsar'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyId === ad.id}
+                          onClick={() => handleTogglePaid(ad)}
+                          className="h-7 px-2.5 rounded-lg text-[11px] font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
+                        >
+                          {isPaid ? 'Reabrir' : 'Marcar Reembolsado'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Modal Novo Lançamento */}
       {modalOpen && (
