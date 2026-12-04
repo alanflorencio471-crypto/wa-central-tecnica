@@ -79,6 +79,11 @@ export default async function RootLayout({
       }
     >
       <body className={`${inter.className} antialiased min-h-screen bg-slate-100 text-slate-900`}>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__deferredInstallPrompt=e;});`,
+          }}
+        />
         <TenantProvider
           tenant={tenant}
           memberships={memberships}

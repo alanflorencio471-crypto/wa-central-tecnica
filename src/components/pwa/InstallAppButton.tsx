@@ -35,15 +35,22 @@ export function InstallAppButton({ variant = 'sidebar' }: Props) {
       (window.navigator as any).standalone === true;
     setIsStandalone(standalone);
 
-    // 3. Detecta iPhone / iPad (iOS)
+    // 3. Detecta iPhone / iPad (iOS) e navegadores internos (WhatsApp/Instagram)
     const ua = window.navigator.userAgent || '';
     const iosDevice =
       /iPad|iPhone|iPod/.test(ua) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     setIsIos(iosDevice);
 
+    // 4. Aproveita evento beforeinstallprompt caso o Chrome tenha disparado antes do React hidratar
+    const earlyPrompt = (window as any).__deferredInstallPrompt as BeforeInstallPromptEvent | undefined;
+    if (earlyPrompt) {
+      setDeferredPrompt(earlyPrompt);
+    }
+
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
+      (window as any).__deferredInstallPrompt = e;
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
