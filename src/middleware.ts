@@ -2,9 +2,16 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function middleware(request: NextRequest) {
+  const requestHeaders = new Headers(request.headers);
+  const incomingHost =
+    request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
+  if (incomingHost) {
+    requestHeaders.set('x-tenant-host', incomingHost);
+  }
+
   let response = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: requestHeaders,
     },
   });
 

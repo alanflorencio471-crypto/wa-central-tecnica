@@ -12,7 +12,16 @@ import {
   Sparkles,
   Loader2,
   X,
+  Globe,
+  Trash2,
 } from 'lucide-react';
+
+interface DomainRow {
+  id: string;
+  tenant_id: string;
+  domain: string;
+  is_primary: boolean;
+}
 
 interface PlanRow {
   id: string;
@@ -53,6 +62,7 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
   const [error, setError] = useState<string | null>(null);
   const [tenants, setTenants] = useState<TenantRow[]>([]);
   const [plans, setPlans] = useState<PlanRow[]>([]);
+  const [domains, setDomains] = useState<DomainRow[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -72,8 +82,12 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/manual/api/super-admin/tenants', { cache: 'no-store' });
+      const [res, domRes] = await Promise.all([
+        fetch('/manual/api/super-admin/tenants', { cache: 'no-store' }),
+        fetch('/manual/api/super-admin/domains', { cache: 'no-store' }),
+      ]);
       const data = await res.json();
+      const domData = domRes.ok ? await domRes.json() : { domains: [] };
       if (!res.ok) {
         setError(data?.error || 'Sem acesso ao painel Super-Admin.');
         setMigrated(false);
@@ -81,6 +95,7 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
         setMigrated(Boolean(data.migrated));
         setTenants(data.tenants || []);
         setPlans(data.plans || []);
+        setDomains(domData.domains || []);
         if (data.error) setError(data.error);
       }
     } catch (e: any) {
@@ -88,6 +103,32 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleAddDomain(tenantId: string, companyName: string) {
+    const input = window.prompt(
+      `Informe o domínio ou subdomínio para ${companyName} (ex.: wa.suamarca.com.br ou erp.cliente.com.br):`
+    );
+    if (!input || !input.trim()) return;
+    const res = await fetch('/manual/api/super-admin/domains', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tenant_id: tenantId, domain: input.trim(), is_primary: true }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data?.error || 'Não foi possível vincular o domínio.');
+      return;
+    }
+    loadData();
+  }
+
+  async function handleDeleteDomain(domainId: string) {
+    if (!window.confirm('Remover este domínio vinculado?')) return;
+    await fetch(`/manual/api/super-admin/domains?id=${encodeURIComponent(domainId)}`, {
+      method: 'DELETE',
+    });
+    loadData();
   }
 
   useEffect(() => {
@@ -248,6 +289,34 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
                             <p className="text-[11px] text-slate-400">
                               {t.slug} {t.city ? `· ${t.city}` : ''}
                             </p>
+                            <div className="flex flex-wrap items-center gap-1 mt-1">
+                              {domains
+                                .filter((d) => d.tenant_id === t.id)
+                                .map((d) => (
+                                  <span
+                                    key={d.id}
+                                    className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 font-mono"
+                                  >
+                                    <Globe className="w-2.5 h-2.5" />
+                                    {d.domain}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteDomain(d.id)}
+                                      className="text-sky-500 hover:text-rose-600"
+                                      title="Remover domínio"
+                                    >
+                                      <Trash2 className="w-2.5 h-2.5" />
+                                    </button>
+                                  </span>
+                                ))}
+                              <button
+                                type="button"
+                                onClick={() => handleAddDomain(t.id, t.company_name)}
+                                className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded border border-dashed border-slate-300 text-slate-500 hover:text-slate-800 hover:border-slate-400"
+                              >
+                                <Globe className="w-2.5 h-2.5" /> + Domínio
+                              </button>
+                            </div>
                           </div>
                         </div>
                       </td>

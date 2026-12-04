@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
+import { headers } from 'next/headers';
 import './globals.css';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { DEFAULT_ORGANIZATION, getOrganizationSettings } from '@/lib/organization';
+import { resolveTenantByHost } from '@/lib/tenant-domain';
 import { TenantProvider } from '@/components/tenant/TenantProvider';
 
 const inter = Inter({ subsets: ['latin'] });
@@ -41,7 +43,10 @@ export default async function RootLayout({
       isPlatformAdmin = authCtx.isPlatformAdmin || false;
       tenant = await getOrganizationSettings(authCtx.tenantId);
     } else {
-      tenant = await getOrganizationSettings('wa-climatizacao');
+      const hdrs = headers();
+      const host = hdrs.get('x-tenant-host') || hdrs.get('x-forwarded-host') || hdrs.get('host');
+      const hostTenant = await resolveTenantByHost(host);
+      tenant = await getOrganizationSettings(hostTenant?.tenantId || 'wa-climatizacao');
     }
   } catch {
     tenant = DEFAULT_ORGANIZATION;

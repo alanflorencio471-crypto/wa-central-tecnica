@@ -15,7 +15,9 @@ export const SLOT_CAPACITY = 2;
 /** Quantos dias à frente o cliente pode escolher. */
 export const BOOKING_DAYS_AHEAD = 10;
 
-export const PUBLIC_BASE_URL = 'https://waarcondicionado.com.br/manual';
+export const PUBLIC_BASE_URL = (
+  process.env.NEXT_PUBLIC_APP_URL || 'https://waarcondicionado.com.br/manual'
+).replace(/\/$/, '');
 
 const TZ = 'America/Sao_Paulo';
 
