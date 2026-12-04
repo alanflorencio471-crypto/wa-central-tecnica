@@ -63,6 +63,18 @@ const nextConfig = {
         destination: '/manual/apresentacao',
         permanent: false,
       },
+      {
+        source: '/contratos',
+        basePath: false,
+        destination: '/manual/contratos',
+        permanent: false,
+      },
+      {
+        source: '/contratos/documento',
+        basePath: false,
+        destination: '/manual/contratos/documento',
+        permanent: false,
+      },
     ];
   },
   images: {

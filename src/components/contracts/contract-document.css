@@ -1,0 +1,220 @@
+/* ============================================================================
+   MOTOR VISUAL DE CONTRATOS CORPORATIVOS — DIAGRAMAÇÃO A4 & PAGINAÇÃO
+   ============================================================================ */
+
+.contract-doc-canvas {
+  background: #e2e8f0;
+  min-height: 100vh;
+  padding: 28px 16px 64px;
+}
+
+.contract-doc-sheet {
+  background: #ffffff;
+  color: #1e293b;
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto;
+  padding: 20mm 20mm 22mm 20mm;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.6;
+}
+
+.contract-clause {
+  margin-bottom: 13pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.contract-clause-title {
+  font-size: 10pt;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin-bottom: 4pt;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.contract-clause-body {
+  font-size: 10.5pt;
+  line-height: 1.62;
+  color: #1e293b;
+  text-align: justify;
+  orphans: 3;
+  widows: 3;
+}
+
+.contract-section-heading {
+  font-size: 9.5pt;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding-bottom: 5pt;
+  margin-bottom: 12pt;
+  border-bottom: 1px solid #cbd5e1;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.contract-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+  line-height: 1.45;
+}
+
+.contract-summary-table th,
+.contract-summary-table td {
+  padding: 4.5pt 7pt;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.contract-summary-table th {
+  width: 27%;
+  font-weight: 600;
+  color: #475569;
+  background: #f8fafc;
+}
+
+.contract-annex-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.75pt;
+  line-height: 1.38;
+}
+
+.contract-annex-table thead {
+  display: table-header-group;
+}
+
+.contract-annex-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.contract-annex-table th {
+  padding: 5.5pt 6pt;
+  text-align: left;
+  font-size: 7.75pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #0f172a;
+  background: #f8fafc;
+  border-top: 1.5px solid #0f172a;
+  border-bottom: 1.5px solid #0f172a;
+}
+
+.contract-annex-table td {
+  padding: 4.2pt 6pt;
+  border-bottom: 1px solid #e2e8f0;
+  color: #1e293b;
+  vertical-align: middle;
+}
+
+.contract-signatures-block {
+  margin-top: 24pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.contract-annex-section {
+  margin-top: 28pt;
+  padding-top: 18pt;
+  border-top: 1.5px solid #0f172a;
+  break-before: page;
+  page-break-before: always;
+}
+
+/* Regras oficiais de impressão A4 (remove URLs localhost e padroniza margens) */
+@page {
+  size: A4 portrait;
+  margin: 22mm 18mm 20mm 18mm;
+
+  @top-left {
+    content: var(--doc-company-name, "");
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    font-size: 8pt;
+    color: #64748b;
+    border-bottom: 0.5pt solid #e2e8f0;
+    padding-bottom: 4pt;
+    margin-bottom: 6pt;
+  }
+
+  @top-right {
+    content: var(--doc-contract-ref, "");
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    font-size: 8pt;
+    color: #64748b;
+    border-bottom: 0.5pt solid #e2e8f0;
+    padding-bottom: 4pt;
+    margin-bottom: 6pt;
+  }
+
+  @bottom-left {
+    content: var(--doc-footer-left, "");
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    font-size: 8pt;
+    color: #64748b;
+    border-top: 0.5pt solid #e2e8f0;
+    padding-top: 4pt;
+  }
+
+  @bottom-right {
+    content: "Página " counter(page) " de " counter(pages);
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    font-size: 8pt;
+    font-weight: 600;
+    color: #475569;
+    border-top: 0.5pt solid #e2e8f0;
+    padding-top: 4pt;
+  }
+}
+
+/* Primeira página sem cabeçalho repetido (já possui cabeçalho institucional próprio) */
+@page :first {
+  margin-top: 16mm;
+  @top-left {
+    content: none;
+    border: none;
+  }
+  @top-right {
+    content: none;
+    border: none;
+  }
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .contract-doc-canvas {
+    background: #ffffff !important;
+    padding: 0 !important;
+    min-height: auto !important;
+  }
+
+  .contract-doc-sheet {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .contract-annex-section {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    border-top: none !important;
+  }
+}

@@ -77,6 +77,7 @@ const AREAS: AreaGroup[] = [
     tabs: [
       { href: '/agenda', label: 'Agenda & Escala', roles: ['admin', 'commercial', 'technician'] },
       { href: '/ordens-servico', label: 'Ordens de Serviço', roles: ['admin', 'technician'] },
+      { href: '/contratos', label: 'Contratos Corporativos', roles: ['admin', 'commercial', 'technician'] },
       { href: '/estoque', label: 'Minha Van / Estoque', roles: ['technician'] },
     ],
   },
@@ -107,6 +108,7 @@ const AREAS: AreaGroup[] = [
       { href: '/configuracoes', label: 'Minha Empresa', roles: ['admin'] },
       { href: '/admin', label: 'Equipe & Cadastros', roles: ['admin'] },
       { href: '/estoque', label: 'Estoque', roles: ['admin'] },
+      { href: '/contratos', label: 'Contratos Corporativos', roles: ['admin'] },
       { href: '/pmoc', label: 'Contratos PMOC', roles: ['admin'] },
     ],
   },

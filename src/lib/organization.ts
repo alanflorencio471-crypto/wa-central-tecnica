@@ -34,7 +34,7 @@ export const DEFAULT_ORGANIZATION: OrganizationSettings = {
   cnpj: '54.075.847/0001-64',
   phone: '(19) 97101-1131',
   whatsapp: '5519971011131',
-  email: 'contato@waarcondicionado.com.br',
+  email: 'william.a.climatizacao@gmail.com',
   website: 'https://waarcondicionado.com.br',
   city: 'Indaiatuba',
   state: 'SP',

@@ -24,6 +24,67 @@ export function trackingUrl(workOrderToken?: string | null) {
   return `${PUBLIC_BASE_URL}/acompanhar?token=${workOrderToken || ''}`;
 }
 
+export function extractBrazilianWhatsApp(raw?: string | null): string {
+  if (!raw) return '';
+  // Prioriza celular brasileiro (DDD 2 dígitos + 9 + 8 dígitos) mesmo quando há vários telefones no texto
+  const mobileMatch = raw.match(/(?:\+?55\s*)?\(?(\d{2})\)?\s*(9\d{4})[-.\s]?(\d{4})/);
+  if (mobileMatch) {
+    return `55${mobileMatch[1]}${mobileMatch[2]}${mobileMatch[3]}`;
+  }
+  const parts = raw.split(/[\/|,;]+/);
+  for (const part of parts) {
+    const digits = part.replace(/\D/g, '');
+    if (digits.length >= 10 && digits.length <= 13) {
+      return digits.startsWith('55') ? digits : `55${digits}`;
+    }
+  }
+  return '';
+}
+
+export function contractDocumentUrl(contractToken?: string | null, baseUrl?: string) {
+  const base = (baseUrl || PUBLIC_BASE_URL).replace(/\/$/, '');
+  return `${base}/contratos/documento?token=${contractToken || ''}`;
+}
+
+/** Envio de Contrato Corporativo via WhatsApp (com link direto do documento). */
+export function msgContract(p: {
+  contactName?: string;
+  partnerName: string;
+  contractNumber: string;
+  title: string;
+  endClientName?: string;
+  monthlyAmount: number;
+  contractToken: string;
+  companyName?: string;
+  baseUrl?: string;
+}) {
+  const brand = p.companyName || 'W.A. Climatização';
+  const greeting = p.contactName ? firstName(p.contactName) : firstName(p.partnerName);
+  const amountLine =
+    p.monthlyAmount > 0 ? `*Valor:* ${brl(p.monthlyAmount)} / ciclo` : '';
+  const clientLine =
+    p.endClientName && p.endClientName !== p.partnerName
+      ? `*Local / Cliente Final:* ${p.endClientName}`
+      : '';
+
+  return [
+    `Olá, ${greeting}! Aqui é da ${brand}.`,
+    '',
+    `Segue o contrato *${p.contractNumber}* para sua conferência:`,
+    `*${p.title}*`,
+    clientLine,
+    amountLine,
+    '',
+    'Você pode visualizar e salvar em PDF pelo link abaixo:',
+    contractDocumentUrl(p.contractToken, p.baseUrl),
+    'Senha de acesso: informe os *3 primeiros números do CNPJ* da contratante.',
+    '',
+    'Fico à disposição para qualquer ajuste antes da assinatura!',
+  ]
+    .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+    .join('\n');
+}
+
 /** 1) ERP -> cliente: envio do orçamento refinado. */
 export function msgProposal(p: {
   customerName: string;

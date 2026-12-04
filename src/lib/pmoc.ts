@@ -145,6 +145,7 @@ export async function getPmocContracts(): Promise<PmocContract[]> {
     const { data, error } = await supabase
       .from('pmoc_contracts')
       .select('*')
+      .not('contract_number', 'ilike', 'CONT-%')
       .order('created_at', { ascending: false });
 
     if (!error && data && data.length > 0) {

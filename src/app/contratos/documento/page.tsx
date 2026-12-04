@@ -1,0 +1,108 @@
+import { cookies } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
+import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { getOrganizationSettings } from '@/lib/organization';
+import { getServiceContractByIdOrToken } from '@/lib/service-contracts';
+import { auditServiceContract } from '@/lib/contracts-validator';
+import {
+  extractContractPinFromDocument,
+  getContractAccessCookieName,
+  verifyContractAccessCookie,
+} from '@/lib/contract-access';
+import {
+  ContractDocumentTemplate,
+  type DocumentRenderMode,
+} from '@/components/contracts/ContractDocumentTemplate';
+import { DocumentToolbar } from './DocumentToolbar';
+import { ContractAccessGate } from './ContractAccessGate';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ContratoDocumentoPage({
+  searchParams,
+}: {
+  searchParams: { id?: string; token?: string; mode?: string };
+}) {
+  const { id, token } = searchParams;
+  if (!token) {
+    const ctx = await getAuthenticatedUserContext();
+    if (!ctx) redirect('/login');
+  }
+
+  const contract = await getServiceContractByIdOrToken({ id, token });
+  if (!contract) notFound();
+
+  const org = await getOrganizationSettings(contract.tenant_id || 'wa-climatizacao');
+
+  // Regra de acesso externo: link público (?token=...) exige validação dos 3 primeiros dígitos do CNPJ
+  if (token) {
+    const expectedPin = extractContractPinFromDocument(contract.partner_cnpj);
+    const cookieStore = cookies();
+    const cookieName = getContractAccessCookieName(contract.share_token);
+    const cookieValue = cookieStore.get(cookieName)?.value;
+
+    const isAuthorized =
+      Boolean(expectedPin) &&
+      verifyContractAccessCookie({
+        cookieValue,
+        contractId: contract.id,
+        shareToken: contract.share_token,
+        expectedPin: expectedPin!,
+      });
+
+    if (!isAuthorized) {
+      return (
+        <ContractAccessGate
+          token={contract.share_token}
+          contractNumber={contract.contract_number}
+          partnerName={contract.partner_name}
+          companyName={org.company_name}
+          companyEmail={org.email}
+          companyPhone={org.phone}
+          hasRegisteredDocument={Boolean(expectedPin)}
+        />
+      );
+    }
+  }
+
+  const audit = auditServiceContract(contract);
+
+  // Regra de proteção:
+  // - No link público (?token=), se não houver pendências críticas, já exibe limpo em Modo Oficial;
+  //   se houver pendências, exibe como "Minuta Contratual para Conferência" (nunca "Revisão Interna").
+  // - Na visão interna (?id=), respeita ?mode=oficial (desde que aprovado na auditoria).
+  const isPublicView = Boolean(token);
+  const requestedOfficial = isPublicView
+    ? searchParams.mode !== 'revisao'
+    : searchParams.mode === 'oficial';
+  const effectiveMode: DocumentRenderMode =
+    requestedOfficial && audit.canReleaseForSignature ? 'oficial' : 'revisao';
+
+  return (
+    <div className="contract-doc-canvas">
+      <DocumentToolbar
+        contractId={contract.id}
+        contractNumber={contract.contract_number}
+        contractTitle={contract.title}
+        partnerName={contract.partner_name}
+        partnerContact={contract.partner_contact}
+        partnerPhone={contract.partner_phone}
+        endClientName={contract.end_client_name}
+        monthlyAmount={Number(contract.monthly_amount) || 0}
+        shareToken={contract.share_token}
+        companyName={org.company_name}
+        isPublicView={isPublicView}
+        mode={effectiveMode}
+        canIssueOfficial={audit.canReleaseForSignature}
+        unresolvedCriticals={audit.unresolvedCriticals}
+        score={audit.score}
+      />
+      <ContractDocumentTemplate
+        contract={contract}
+        org={org}
+        mode={effectiveMode}
+        isPublicView={isPublicView}
+      />
+    </div>
+  );
+}
