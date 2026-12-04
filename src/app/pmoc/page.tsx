@@ -16,7 +16,7 @@ export default async function PmocPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
 
-  const contracts = await getPmocContracts();
+  const contracts = await getPmocContracts(ctx.tenantId);
 
   return (
     <AppShell userName={ctx.profile.full_name} role={ctx.role}>

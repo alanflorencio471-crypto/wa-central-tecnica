@@ -10,7 +10,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
     }
 
-    const contracts = await getPmocContracts();
+    const contracts = await getPmocContracts(authCtx.tenantId);
     return NextResponse.json({ success: true, contracts });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

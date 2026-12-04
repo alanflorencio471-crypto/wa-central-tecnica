@@ -137,25 +137,30 @@ export const SAMPLE_PMOC_CONTRACTS: PmocContract[] = [
 ];
 
 /**
- * Busca todos os contratos PMOC no Supabase com fallback seguro para os dados de demonstração
+ * Busca todos os contratos PMOC do tenant no Supabase (sem dados fictícios de demonstração).
  */
-export async function getPmocContracts(): Promise<PmocContract[]> {
+export async function getPmocContracts(tenantId?: string | null): Promise<PmocContract[]> {
   try {
     const supabase = createAdminSupabase();
-    const { data, error } = await supabase
+    let query = supabase
       .from('pmoc_contracts')
       .select('*')
       .not('contract_number', 'ilike', 'CONT-%')
       .order('created_at', { ascending: false });
 
-    if (!error && data && data.length > 0) {
-      return data;
+    if (tenantId) {
+      query = query.eq('tenant_id', tenantId);
     }
-  } catch (err) {
-    // Fallback silencioso
+
+    const { data, error } = await query;
+    if (!error && Array.isArray(data)) {
+      return data as PmocContract[];
+    }
+  } catch {
+    // Retorna lista vazia segura
   }
 
-  return SAMPLE_PMOC_CONTRACTS;
+  return [];
 }
 
 /**
@@ -176,12 +181,9 @@ export async function getPmocContractByTokenOrId(identifier: string): Promise<Pm
     if (!error && data) {
       return data;
     }
-  } catch (err) {
-    // Fallback silencioso
+  } catch {
+    // Retorna null seguro
   }
 
-  const sample = SAMPLE_PMOC_CONTRACTS.find(
-    (c) => c.share_token === identifier || c.id === identifier || c.contract_number === identifier
-  );
-  return sample || null;
+  return null;
 }
