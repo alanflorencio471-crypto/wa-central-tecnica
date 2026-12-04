@@ -35,12 +35,16 @@ export default async function RootLayout({
   let tenant = DEFAULT_ORGANIZATION;
   let memberships: any[] = [];
   let isPlatformAdmin = false;
+  let userRole: any = null;
+  let userName: string | null = null;
 
   try {
     const authCtx = await getAuthenticatedUserContext();
     if (authCtx) {
       memberships = authCtx.memberships || [];
       isPlatformAdmin = authCtx.isPlatformAdmin || false;
+      userRole = authCtx.role || null;
+      userName = authCtx.profile?.full_name || null;
       tenant = await getOrganizationSettings(authCtx.tenantId);
     } else {
       const hdrs = headers();
@@ -67,6 +71,8 @@ export default async function RootLayout({
           tenant={tenant}
           memberships={memberships}
           isPlatformAdmin={isPlatformAdmin}
+          userRole={userRole}
+          userName={userName}
         >
           {children}
         </TenantProvider>

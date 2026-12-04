@@ -3,11 +3,14 @@
 import React, { createContext, useContext, useEffect } from 'react';
 import type { OrganizationSettings } from '@/lib/organization';
 import type { TenantMembershipSummary } from '@/lib/supabase/server';
+import type { UserRole } from '@/modules/iam/types';
 
 interface TenantContextValue {
   tenant: OrganizationSettings;
   memberships: TenantMembershipSummary[];
   isPlatformAdmin: boolean;
+  userRole: UserRole | null;
+  userName: string | null;
   switchTenant: (tenantId: string) => Promise<void>;
 }
 
@@ -17,11 +20,15 @@ export function TenantProvider({
   tenant,
   memberships = [],
   isPlatformAdmin = false,
+  userRole = null,
+  userName = null,
   children,
 }: {
   tenant: OrganizationSettings;
   memberships?: TenantMembershipSummary[];
   isPlatformAdmin?: boolean;
+  userRole?: UserRole | null;
+  userName?: string | null;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -47,6 +54,8 @@ export function TenantProvider({
         tenant,
         memberships,
         isPlatformAdmin,
+        userRole,
+        userName,
         switchTenant,
       }}
     >
@@ -82,6 +91,8 @@ export function useTenant(): TenantContextValue {
       },
       memberships: [],
       isPlatformAdmin: false,
+      userRole: null,
+      userName: null,
       switchTenant: async () => {},
     };
   }

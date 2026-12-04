@@ -208,7 +208,7 @@ function AssistenteContent() {
             </div>
             <div>
               <h1 className="text-sm sm:text-base font-bold text-slate-900">
-                IA Técnica W.A. — Diagnóstico em Campo
+                IA Técnica — Diagnóstico em Campo
               </h1>
               <p className="text-[11px] text-slate-500">
                 Confirma o modelo antes de passar especificações críticas.

@@ -129,10 +129,22 @@ export function AppShell({ children, userName, role }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { tenant, memberships, isPlatformAdmin, switchTenant } = useTenant();
+  const {
+    tenant,
+    memberships,
+    isPlatformAdmin,
+    switchTenant,
+    userRole: ctxRole,
+    userName: ctxUserName,
+  } = useTenant();
+
+  // Fonte de verdade do servidor (TenantProvider) evita que páginas client-side percam abas do menu
+  const effectiveRole: UserRole = ctxRole || role;
+  const effectiveUserName = userName || ctxUserName || 'Usuário';
 
   // Normaliza owner/manager para o conjunto de menus de admin
-  const menuRole: UserRole = role === 'owner' || role === 'manager' ? 'admin' : role;
+  const menuRole: UserRole =
+    effectiveRole === 'owner' || effectiveRole === 'manager' ? 'admin' : effectiveRole;
 
   const visibleAreas = AREAS.filter((area) => area.roles.includes(menuRole)).map((area) => {
     const allowedTabs = area.tabs.filter((t) => t.roles.includes(menuRole));
@@ -151,21 +163,21 @@ export function AppShell({ children, userName, role }: AppShellProps) {
   const activeSubTabs = activeArea && activeArea.tabs.length > 1 ? activeArea.tabs : [];
 
   const mobileBottomItems =
-    role === 'technician'
+    effectiveRole === 'technician'
       ? [
           { href: '/agenda', label: 'Agenda', icon: Calendar },
           { href: '/ordens-servico', label: 'Minhas OS', icon: ClipboardList },
           { href: '/scanner', label: 'Scanner', icon: Camera },
           { href: '/assistente', label: 'IA', icon: Bot },
         ]
-      : role === 'commercial'
+      : effectiveRole === 'commercial'
       ? [
           { href: '/dashboard', label: 'Hoje', icon: Home },
           { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
           { href: '/agenda', label: 'Agenda', icon: Calendar },
           { href: '/equipamentos', label: 'Técnico', icon: BookOpen },
         ]
-      : role === 'client'
+      : effectiveRole === 'client'
       ? [
           { href: '/dashboard', label: 'Início', icon: Home },
           { href: '/apresentacao', label: 'Sobre', icon: BookOpen },
@@ -178,15 +190,15 @@ export function AppShell({ children, userName, role }: AppShellProps) {
         ];
 
   const roleLabel =
-    role === 'owner'
+    effectiveRole === 'owner'
       ? 'Proprietário'
-      : role === 'admin'
+      : effectiveRole === 'admin'
       ? 'Administrador'
-      : role === 'manager'
+      : effectiveRole === 'manager'
       ? 'Gestor'
-      : role === 'commercial'
+      : effectiveRole === 'commercial'
       ? 'Orçamentista'
-      : role === 'client'
+      : effectiveRole === 'client'
       ? 'Cliente'
       : 'Técnico';
 
