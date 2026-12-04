@@ -105,6 +105,7 @@ const AREAS: AreaGroup[] = [
     icon: Settings,
     roles: ['admin'],
     tabs: [
+      { href: '/financeiro', label: 'Financeiro', roles: ['admin'] },
       { href: '/configuracoes', label: 'Minha Empresa', roles: ['admin'] },
       { href: '/admin', label: 'Equipe & Cadastros', roles: ['admin'] },
       { href: '/estoque', label: 'Estoque', roles: ['admin'] },

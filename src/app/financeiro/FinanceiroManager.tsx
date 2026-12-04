@@ -1,0 +1,718 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowDownCircle,
+  ArrowUpCircle,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  Plus,
+  Trash2,
+  Wallet,
+  FileSpreadsheet,
+  Loader2,
+  X,
+  RotateCcw,
+} from 'lucide-react';
+import {
+  DESPESA_CATEGORIES,
+  PAYMENT_METHODS,
+  RECEITA_CATEGORIES,
+  currentFinancialMonth,
+  effectiveEntryStatus,
+  type FinancialEntry,
+  type FinancialEntryType,
+  type RecurringSourcePreview,
+} from '@/lib/financial';
+
+function brl(v: number): string {
+  return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function formatDateBr(iso?: string | null): string {
+  if (!iso) return '—';
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  if (!y || !m || !d) return iso;
+  return `${d}/${m}/${y}`;
+}
+
+export function FinanceiroManager() {
+  const [month, setMonth] = useState(currentFinancialMonth());
+  const [loading, setLoading] = useState(true);
+  const [migrated, setMigrated] = useState(true);
+  const [entries, setEntries] = useState<FinancialEntry[]>([]);
+  const [sources, setSources] = useState<RecurringSourcePreview[]>([]);
+  const [filter, setFilter] = useState<'todos' | 'receita' | 'despesa' | 'atrasado' | 'pago'>('todos');
+  const [error, setError] = useState<string | null>(null);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [form, setForm] = useState({
+    entry_type: 'receita' as FinancialEntryType,
+    category: RECEITA_CATEGORIES[0] as string,
+    description: '',
+    counterparty: '',
+    amount: '',
+    due_date: new Date().toISOString().slice(0, 10),
+    payment_method: 'PIX',
+    status: 'pendente' as 'pendente' | 'pago',
+    notes: '',
+  });
+
+  async function loadData(targetMonth = month) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/manual/api/financial?month=${encodeURIComponent(targetMonth)}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error || 'Erro ao carregar dados financeiros.');
+      } else {
+        setMigrated(Boolean(data.migrated));
+        setEntries(data.entries || []);
+        setSources(data.sources || []);
+      }
+    } catch {
+      setError('Erro de conexão ao carregar o módulo financeiro.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadData(month);
+  }, [month]);
+
+  const monthEntries = useMemo(() => {
+    return entries.filter((e) => {
+      const ref = e.reference_month || e.due_date?.slice(0, 7);
+      return ref === month;
+    });
+  }, [entries, month]);
+
+  const kpis = useMemo(() => {
+    let recebido = 0;
+    let aReceber = 0;
+    let despesasPagas = 0;
+    let despesasPendentes = 0;
+    let atrasados = 0;
+
+    for (const e of monthEntries) {
+      const st = effectiveEntryStatus(e);
+      const val = Number(e.amount) || 0;
+      if (e.entry_type === 'receita') {
+        if (st === 'pago') recebido += val;
+        else if (st !== 'cancelado') aReceber += val;
+      } else {
+        if (st === 'pago') despesasPagas += val;
+        else if (st !== 'cancelado') despesasPendentes += val;
+      }
+      if (st === 'atrasado') atrasados += 1;
+    }
+
+    const unbilledContractsTotal = sources
+      .filter((s) => !s.alreadyBilled && s.source_type !== 'work_order')
+      .reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+
+    return {
+      recebido,
+      aReceber,
+      despesasTotal: despesasPagas + despesasPendentes,
+      despesasPagas,
+      saldoReal: recebido - despesasPagas,
+      saldoPrevisto: recebido + aReceber + unbilledContractsTotal - (despesasPagas + despesasPendentes),
+      atrasados,
+      unbilledContractsTotal,
+    };
+  }, [monthEntries, sources]);
+
+  const filteredEntries = useMemo(() => {
+    return monthEntries.filter((e) => {
+      const st = effectiveEntryStatus(e);
+      if (filter === 'receita') return e.entry_type === 'receita';
+      if (filter === 'despesa') return e.entry_type === 'despesa';
+      if (filter === 'atrasado') return st === 'atrasado';
+      if (filter === 'pago') return st === 'pago';
+      return true;
+    });
+  }, [monthEntries, filter]);
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch('/manual/api/financial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...form,
+          amount: Number(String(form.amount).replace(',', '.')),
+          reference_month: form.due_date.slice(0, 7),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error || 'Não foi possível salvar o lançamento.');
+      } else {
+        setModalOpen(false);
+        setForm({
+          entry_type: 'receita',
+          category: RECEITA_CATEGORIES[0],
+          description: '',
+          counterparty: '',
+          amount: '',
+          due_date: `${month}-10`,
+          payment_method: 'PIX',
+          status: 'pendente',
+          notes: '',
+        });
+        await loadData(month);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleBillSource(src: RecurringSourcePreview) {
+    setBusyId(src.source_id);
+    setError(null);
+    try {
+      const dueDate = `${month}-10`;
+      const category =
+        src.source_type === 'service_contract'
+          ? 'Contrato Corporativo'
+          : src.source_type === 'pmoc_contract'
+          ? 'Contrato PMOC'
+          : 'Serviços Técnicos / OS';
+      const res = await fetch('/manual/api/financial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entry_type: 'receita',
+          category,
+          description: `${src.code} — ${src.title}`,
+          counterparty: src.counterparty,
+          amount: src.amount,
+          due_date: dueDate,
+          payment_method: 'PIX',
+          status: 'pendente',
+          source_type: src.source_type,
+          source_id: src.source_id,
+          reference_month: month,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error || 'Erro ao faturar item.');
+      } else {
+        await loadData(month);
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleTogglePaid(entry: FinancialEntry) {
+    setBusyId(entry.id);
+    try {
+      const nextStatus = entry.status === 'pago' ? 'pendente' : 'pago';
+      await fetch('/manual/api/financial', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: entry.id, status: nextStatus }),
+      });
+      await loadData(month);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    if (!window.confirm('Excluir este lançamento financeiro?')) return;
+    setBusyId(id);
+    try {
+      await fetch(`/manual/api/financial?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await loadData(month);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const unbilledSources = sources.filter((s) => !s.alreadyBilled);
+
+  return (
+    <div className="space-y-5">
+      {/* Cabeçalho */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+            Financeiro · Fluxo de Caixa
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Contas a receber, despesas operacionais e faturamento mensal de contratos e OS.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+          />
+          <button
+            type="button"
+            disabled={!migrated}
+            onClick={() => {
+              setForm((prev) => ({
+                ...prev,
+                due_date: `${month}-${String(new Date().getDate()).padStart(2, '0')}`,
+              }));
+              setModalOpen(true);
+            }}
+            className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" /> Novo Lançamento
+          </button>
+        </div>
+      </div>
+
+      {!migrated && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <strong className="block">Tabela financeira aguardando ativação no Supabase</strong>
+            <span>
+              Execute a migration <code className="font-mono">20261204_01_financial_entries.sql</code> no SQL Editor do Supabase para habilitar lançamentos manuais e baixas de pagamento. Enquanto isso, seus contratos e OS do mês já aparecem listados abaixo.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-center justify-between">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)}>
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* 4 Cards Executivos */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="bg-white rounded-xl border border-slate-200 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Recebido no mês</span>
+            <ArrowUpCircle className="w-4 h-4 text-emerald-600" />
+          </div>
+          <p className="text-xl font-bold text-emerald-700 mt-1.5 tabular-nums">
+            {brl(kpis.recebido)}
+          </p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Entradas baixadas como pagas</p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>A Receber (Lançado)</span>
+            <Clock className="w-4 h-4 text-sky-600" />
+          </div>
+          <p className="text-xl font-bold text-slate-900 mt-1.5 tabular-nums">
+            {brl(kpis.aReceber)}
+          </p>
+          <p className="text-[11px] text-slate-400 mt-0.5">
+            {kpis.unbilledContractsTotal > 0
+              ? `+ ${brl(kpis.unbilledContractsTotal)} em contratos a faturar`
+              : kpis.atrasados > 0
+              ? `${kpis.atrasados} vencido(s)`
+              : 'Em dia'}
+          </p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Despesas do mês</span>
+            <ArrowDownCircle className="w-4 h-4 text-rose-600" />
+          </div>
+          <p className="text-xl font-bold text-rose-700 mt-1.5 tabular-nums">
+            {brl(kpis.despesasTotal)}
+          </p>
+          <p className="text-[11px] text-slate-400 mt-0.5">
+            Pagas: {brl(kpis.despesasPagas)}
+          </p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Saldo Realizado</span>
+            <Wallet className="w-4 h-4 text-slate-700" />
+          </div>
+          <p
+            className={`text-xl font-bold mt-1.5 tabular-nums ${
+              kpis.saldoReal >= 0 ? 'text-slate-900' : 'text-rose-700'
+            }`}
+          >
+            {brl(kpis.saldoReal)}
+          </p>
+          <p className="text-[11px] text-slate-400 mt-0.5">
+            Previsto no mês: {brl(kpis.saldoPrevisto)}
+          </p>
+        </div>
+      </div>
+
+      {/* Faturamento Rápido de Contratos e OS */}
+      {unbilledSources.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FileSpreadsheet className="w-4 h-4 text-sky-600" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Receitas prontas para lançar em {month} ({unbilledSources.length})
+              </h2>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {unbilledSources.map((src) => (
+              <div
+                key={`${src.source_type}:${src.source_id}`}
+                className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-900 truncate">
+                    {src.code} · {src.counterparty}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {src.title} · <strong className="text-slate-800">{brl(src.amount)}</strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={!migrated || busyId === src.source_id}
+                  onClick={() => handleBillSource(src)}
+                  className="shrink-0 h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                >
+                  {busyId === src.source_id ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5" />
+                  )}
+                  Lançar
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Filtros + Tabela de Lançamentos */}
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1">
+            {([
+              { id: 'todos', label: `Todos (${monthEntries.length})` },
+              { id: 'receita', label: 'Receitas' },
+              { id: 'despesa', label: 'Despesas' },
+              { id: 'atrasado', label: `Atrasados (${kpis.atrasados})` },
+              { id: 'pago', label: 'Pagos' },
+            ] as const).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setFilter(t.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                  filter === t.id
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="p-10 text-center text-xs text-slate-400">
+            <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2" />
+            Carregando lançamentos...
+          </div>
+        ) : filteredEntries.length === 0 ? (
+          <div className="p-10 text-center text-xs text-slate-500">
+            Nenhum lançamento financeiro neste mês com o filtro selecionado.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {filteredEntries.map((entry) => {
+              const st = effectiveEntryStatus(entry);
+              const isIncome = entry.entry_type === 'receita';
+              return (
+                <div
+                  key={entry.id}
+                  className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs hover:bg-slate-50/70"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          isIncome ? 'bg-emerald-500' : 'bg-rose-500'
+                        }`}
+                      />
+                      <span className="font-semibold text-slate-900 truncate">
+                        {entry.description}
+                      </span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                        {entry.category}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 pl-4">
+                      {entry.counterparty ? `${entry.counterparty} · ` : ''}
+                      Venc.: {formatDateBr(entry.due_date)} · {entry.payment_method || 'PIX'}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`font-bold tabular-nums text-sm ${
+                        isIncome ? 'text-emerald-700' : 'text-rose-700'
+                      }`}
+                    >
+                      {isIncome ? '+' : '-'} {brl(Number(entry.amount))}
+                    </span>
+
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                        st === 'pago'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : st === 'atrasado'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}
+                    >
+                      {st === 'pago' ? 'Pago' : st === 'atrasado' ? 'Atrasado' : 'Pendente'}
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={busyId === entry.id}
+                      onClick={() => handleTogglePaid(entry)}
+                      className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border transition ${
+                        st === 'pago'
+                          ? 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                      }`}
+                      title={st === 'pago' ? 'Estornar para pendente' : 'Dar baixa como pago'}
+                    >
+                      {st === 'pago' ? (
+                        <>
+                          <RotateCcw className="w-3 h-3" /> Reabrir
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-3 h-3" /> Pago
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyId === entry.id}
+                      onClick={() => handleDelete(entry.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                      title="Excluir lançamento"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Modal Novo Lançamento */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-900">Novo Lançamento Financeiro</h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreate} className="p-5 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      entry_type: 'receita',
+                      category: RECEITA_CATEGORIES[0],
+                    })
+                  }
+                  className={`py-2 rounded-lg font-semibold border transition ${
+                    form.entry_type === 'receita'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white text-slate-600 border-slate-200'
+                  }`}
+                >
+                  + Receita (Entrada)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      entry_type: 'despesa',
+                      category: DESPESA_CATEGORIES[0],
+                    })
+                  }
+                  className={`py-2 rounded-lg font-semibold border transition ${
+                    form.entry_type === 'despesa'
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-white text-slate-600 border-slate-200'
+                  }`}
+                >
+                  - Despesa (Saída)
+                </button>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Descrição *</label>
+                <input
+                  required
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder={
+                    form.entry_type === 'receita'
+                      ? 'Ex.: Mensalidade Contrato PUC/Engitel'
+                      : 'Ex.: Compra de Gás R-410A / Combustível'
+                  }
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Valor (R$) *</label>
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    value={form.amount}
+                    onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                    placeholder="4000.00"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Vencimento *</label>
+                  <input
+                    required
+                    type="date"
+                    value={form.due_date}
+                    onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Categoria</label>
+                  <select
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-2 bg-white"
+                  >
+                    {(form.entry_type === 'receita'
+                      ? RECEITA_CATEGORIES
+                      : DESPESA_CATEGORIES
+                    ).map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Forma de Pagamento
+                  </label>
+                  <select
+                    value={form.payment_method}
+                    onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-2 bg-white"
+                  >
+                    {PAYMENT_METHODS.map((pm) => (
+                      <option key={pm} value={pm}>
+                        {pm}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    {form.entry_type === 'receita' ? 'Cliente' : 'Fornecedor'}
+                  </label>
+                  <input
+                    value={form.counterparty}
+                    onChange={(e) => setForm({ ...form, counterparty: e.target.value })}
+                    placeholder="Opcional"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Status Inicial</label>
+                  <select
+                    value={form.status}
+                    onChange={(e) =>
+                      setForm({ ...form, status: e.target.value as 'pendente' | 'pago' })
+                    }
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-2 bg-white"
+                  >
+                    <option value="pendente">Pendente (A receber / A pagar)</option>
+                    <option value="pago">Já Pago / Recebido</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="h-9 px-3.5 rounded-lg border border-slate-200 text-slate-600 font-semibold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Salvar Lançamento
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
