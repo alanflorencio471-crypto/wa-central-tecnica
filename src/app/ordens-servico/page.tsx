@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { isStaffRole } from '@/lib/security';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import OrdensServicoManager from './OrdensServicoManager';
@@ -14,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export default async function OrdensServicoPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
-  if (ctx.role !== 'admin' && ctx.role !== 'technician' && ctx.role !== 'commercial') {
+  if (!isStaffRole(ctx.role)) {
     redirect('/dashboard');
   }
 

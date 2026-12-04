@@ -11,7 +11,7 @@ export async function updateDocumentAction(data: {
   relatedModelsText: string | null;
 }) {
   const authCtx = await getAuthenticatedUserContext();
-  if (!authCtx || authCtx.role !== 'admin') {
+  if (!authCtx || (authCtx.role !== 'owner' && authCtx.role !== 'admin')) {
     return { ok: false, error: 'Acesso negado: apenas administradores podem editar manuais.' };
   }
 
@@ -47,7 +47,7 @@ export async function deleteDocumentAction(data: {
   storagePath?: string | null;
 }) {
   const authCtx = await getAuthenticatedUserContext();
-  if (!authCtx || authCtx.role !== 'admin') {
+  if (!authCtx || (authCtx.role !== 'owner' && authCtx.role !== 'admin')) {
     return { ok: false, error: 'Acesso negado: apenas administradores podem excluir manuais.' };
   }
 

@@ -153,7 +153,7 @@ export async function POST(request: Request) {
   if (!ctx) {
     return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
   }
-  if (ctx.role !== 'admin') {
+  if (ctx.role !== 'owner' && ctx.role !== 'admin') {
     return NextResponse.json(
       { error: 'Apenas administradores podem indexar documentos.' },
       { status: 403 }

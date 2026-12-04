@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { getAuthenticatedUserContext, createAdminSupabase } from '@/lib/supabase/server';
+import { isStaffRole } from '@/lib/security';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { InventoryService } from '@/modules/inventory/inventory-service';
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export default async function EstoquePage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
-  if (ctx.role !== 'admin' && ctx.role !== 'technician') redirect('/dashboard');
+  if (!isStaffRole(ctx.role)) redirect('/dashboard');
 
   const { profile, role, tenantId } = ctx;
   const adminSupabase = createAdminSupabase();

@@ -23,7 +23,7 @@ export default async function AdminPage({
 }) {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
-  if (ctx.role !== 'admin') redirect('/dashboard');
+  if (ctx.role !== 'owner' && ctx.role !== 'admin') redirect('/dashboard');
 
   const admin = createAdminSupabase();
 
@@ -86,7 +86,7 @@ export default async function AdminPage({
   async function createTechnicianAction(formData: FormData) {
     'use server';
     const authCtx = await getAuthenticatedUserContext();
-    if (!authCtx || authCtx.role !== 'admin') redirect('/login');
+    if (!authCtx || (authCtx.role !== 'owner' && authCtx.role !== 'admin')) redirect('/login');
 
     const fullName = String(formData.get('full_name') || '').trim();
     const email = String(formData.get('email') || '').trim().toLowerCase();
@@ -146,7 +146,7 @@ export default async function AdminPage({
   async function toggleUserStatusAction(formData: FormData) {
     'use server';
     const authCtx = await getAuthenticatedUserContext();
-    if (!authCtx || authCtx.role !== 'admin') redirect('/login');
+    if (!authCtx || (authCtx.role !== 'owner' && authCtx.role !== 'admin')) redirect('/login');
 
     const targetId = String(formData.get('user_id') || '');
     const nextStatus = String(formData.get('next_status') || 'active') as 'active' | 'blocked';
@@ -163,7 +163,7 @@ export default async function AdminPage({
   async function resetUserPasswordAction(formData: FormData) {
     'use server';
     const authCtx = await getAuthenticatedUserContext();
-    if (!authCtx || authCtx.role !== 'admin') redirect('/login');
+    if (!authCtx || (authCtx.role !== 'owner' && authCtx.role !== 'admin')) redirect('/login');
 
     const targetId = String(formData.get('user_id') || '');
     const newPassword = String(formData.get('new_password') || '').trim();
@@ -187,7 +187,7 @@ export default async function AdminPage({
   async function deleteUserAction(formData: FormData) {
     'use server';
     const authCtx = await getAuthenticatedUserContext();
-    if (!authCtx || authCtx.role !== 'admin') redirect('/login');
+    if (!authCtx || (authCtx.role !== 'owner' && authCtx.role !== 'admin')) redirect('/login');
 
     const targetId = String(formData.get('user_id') || '');
     if (!targetId || targetId === authCtx.user.id) {
@@ -211,7 +211,7 @@ export default async function AdminPage({
   async function createErrorCodeAction(formData: FormData) {
     'use server';
     const authCtx = await getAuthenticatedUserContext();
-    if (!authCtx || authCtx.role !== 'admin') redirect('/login');
+    if (!authCtx || (authCtx.role !== 'owner' && authCtx.role !== 'admin')) redirect('/login');
 
     const manufacturerId = String(formData.get('manufacturer_id') || '');
     const compatibleLine = String(formData.get('compatible_line') || '').trim();
@@ -248,7 +248,7 @@ export default async function AdminPage({
   async function createEquipmentAction(formData: FormData) {
     'use server';
     const authCtx = await getAuthenticatedUserContext();
-    if (!authCtx || authCtx.role !== 'admin') redirect('/login');
+    if (!authCtx || (authCtx.role !== 'owner' && authCtx.role !== 'admin')) redirect('/login');
 
     const manufacturerId = String(formData.get('manufacturer_id') || '');
     const equipmentTypeId = String(formData.get('equipment_type_id') || '');
@@ -284,7 +284,7 @@ export default async function AdminPage({
   async function createProcedureAction(formData: FormData) {
     'use server';
     const authCtx = await getAuthenticatedUserContext();
-    if (!authCtx || authCtx.role !== 'admin') redirect('/login');
+    if (!authCtx || (authCtx.role !== 'owner' && authCtx.role !== 'admin')) redirect('/login');
 
     const manufacturerId = String(formData.get('manufacturer_id') || '').trim() || null;
     const category = String(formData.get('category') || 'Manutenção preventiva').trim();

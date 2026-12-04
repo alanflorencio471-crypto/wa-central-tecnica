@@ -75,16 +75,31 @@ export async function middleware(request: NextRequest) {
   }
 
   if (user && pathname.startsWith('/admin')) {
-    const { data: roleData } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', user.id)
-      .single();
+    const isMaster = user.app_metadata?.is_platform_admin === true;
+    if (!isMaster) {
+      const [{ data: roleData }, { data: memberRows }] = await Promise.all([
+        supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id)
+          .maybeSingle(),
+        supabase
+          .from('tenant_memberships')
+          .select('role')
+          .eq('user_id', user.id)
+          .eq('status', 'active'),
+      ]);
 
-    if (roleData?.role !== 'admin') {
-      const dashUrl = request.nextUrl.clone();
-      dashUrl.pathname = '/dashboard';
-      return NextResponse.redirect(dashUrl);
+      const isTenantAdmin =
+        roleData?.role === 'admin' ||
+        (Array.isArray(memberRows) &&
+          memberRows.some((m: any) => m.role === 'owner' || m.role === 'admin'));
+
+      if (!isTenantAdmin) {
+        const dashUrl = request.nextUrl.clone();
+        dashUrl.pathname = '/dashboard';
+        return NextResponse.redirect(dashUrl);
+      }
     }
   }
 

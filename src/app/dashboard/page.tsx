@@ -34,27 +34,29 @@ export default async function DashboardPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
 
-  const { profile, role } = ctx;
-  const admin = createAdminSupabase();
-  const isManager = role === 'admin' || role === 'commercial';
+  const { profile, role, supabase, tenantId } = ctx;
+  const isManager =
+    role === 'owner' || role === 'admin' || role === 'manager' || role === 'commercial';
   const isClient = role === 'client';
 
   const [{ data: quotes }, { data: workOrders }] = await Promise.all([
     isManager
-      ? admin
+      ? supabase
           .from('quotes')
           .select(
             'id, quote_number, customer_name, customer_city, service_type, equipment_brand, equipment_btus, quantity, total, total_pix, status, notes, created_at'
           )
+          .eq('tenant_id', tenantId)
           .order('created_at', { ascending: false })
           .limit(200)
       : Promise.resolve({ data: [] as any[] }),
     !isClient
-      ? admin
+      ? supabase
           .from('work_orders')
           .select(
             'id, order_number, customer_name, customer_city, customer_address, equipment_brand, equipment_model, status, scheduled_for, technician_id, technician_name, total_service, total_additionals, created_at'
           )
+          .eq('tenant_id', tenantId)
           .neq('status', 'cancelada')
           .order('scheduled_for', { ascending: true, nullsFirst: true })
           .limit(200)
@@ -452,7 +454,7 @@ export default async function DashboardPage() {
               <DollarSign className="w-3.5 h-3.5 text-slate-400" /> Tabela de Preços
             </Link>
           )}
-          {(role === 'admin' || role === 'technician') && (
+          {(role === 'owner' || role === 'admin' || role === 'technician') && (
             <Link
               href="/assistente"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"

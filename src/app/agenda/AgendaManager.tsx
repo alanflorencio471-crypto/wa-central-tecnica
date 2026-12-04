@@ -99,7 +99,8 @@ export default function AgendaManager({
   const [periodFilter, setPeriodFilter] = useState<'all' | PeriodId>('all');
   const [techFilter, setTechFilter] = useState('all');
 
-  const canManage = userRole === 'admin' || userRole === 'commercial';
+  const canManage =
+    userRole === 'owner' || userRole === 'admin' || userRole === 'manager' || userRole === 'commercial';
 
   const cities = useMemo(
     () => Array.from(new Set(orders.map((o) => o.customer_city).filter(Boolean) as string[])).sort(),

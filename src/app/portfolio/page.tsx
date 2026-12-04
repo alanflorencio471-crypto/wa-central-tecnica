@@ -43,10 +43,17 @@ export default async function PortfolioPage() {
   if (!ctx) redirect('/login');
   if (ctx.role === 'technician' || ctx.role === 'client') redirect('/dashboard');
 
-  const admin = createAdminSupabase();
   const [{ data: quotes }, { data: workOrders }] = await Promise.all([
-    admin.from('quotes').select('*').order('created_at', { ascending: false }),
-    admin.from('work_orders').select('*').order('created_at', { ascending: false }),
+    ctx.supabase
+      .from('quotes')
+      .select('*')
+      .eq('tenant_id', ctx.tenantId)
+      .order('created_at', { ascending: false }),
+    ctx.supabase
+      .from('work_orders')
+      .select('*')
+      .eq('tenant_id', ctx.tenantId)
+      .order('created_at', { ascending: false }),
   ]);
 
   const woByQuote = new Map<string, any>();

@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     if (!authCtx) {
       return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
     }
-    if (authCtx.role !== 'admin') {
+    if (authCtx.role !== 'owner' && authCtx.role !== 'admin') {
       return NextResponse.json({ error: 'Apenas administradores podem alterar os dados da empresa.' }, { status: 403 });
     }
 

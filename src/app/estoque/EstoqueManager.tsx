@@ -39,7 +39,7 @@ export default function EstoqueManager({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const isAdmin = userRole === 'admin';
+  const isAdmin = userRole === 'owner' || userRole === 'admin';
 
   const availableCategories = useMemo(() => {
     const present = Array.from(new Set(items.map((i) => i.category).filter(Boolean)));

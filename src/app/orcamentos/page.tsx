@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { isAdminOrCommercial } from '@/lib/security';
 import { getPricingTable } from '@/lib/pricing-server';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic';
 export default async function OrcamentosPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
-  if (ctx.role !== 'admin' && ctx.role !== 'commercial') redirect('/dashboard');
+  if (!isAdminOrCommercial(ctx.role)) redirect('/dashboard');
 
   const { supabase, profile, role } = ctx;
 

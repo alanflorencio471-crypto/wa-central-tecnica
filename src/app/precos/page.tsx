@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { isAdminOrCommercial } from '@/lib/security';
 import { getPricingTable } from '@/lib/pricing-server';
 import { AppShell } from '@/components/layout/AppShell';
 import PricingManager from './PricingManager';
@@ -14,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export default async function PrecosPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
-  if (ctx.role !== 'admin' && ctx.role !== 'commercial') redirect('/dashboard');
+  if (!isAdminOrCommercial(ctx.role)) redirect('/dashboard');
 
   const pricing = await getPricingTable(ctx.supabase);
 

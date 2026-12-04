@@ -16,16 +16,29 @@ export default async function AgendaPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
 
-  const { profile, role } = ctx;
+  const { profile, role, tenantId } = ctx;
   const admin = createAdminSupabase();
 
-  const [{ data: workOrders }, { data: profiles }, { data: userRoles }, authUsersRes, agendaConfig] = await Promise.all([
+  const [
+    { data: workOrders },
+    { data: tenantMembers },
+    { data: profiles },
+    { data: userRoles },
+    authUsersRes,
+    agendaConfig,
+  ] = await Promise.all([
     admin
       .from('work_orders')
       .select('*, quotes(quote_number, share_token)')
+      .eq('tenant_id', tenantId)
       .neq('status', 'cancelada')
       .order('scheduled_for', { ascending: true, nullsFirst: true })
       .order('created_at', { ascending: false }),
+    admin
+      .from('tenant_memberships')
+      .select('user_id, role')
+      .eq('tenant_id', tenantId)
+      .eq('status', 'active'),
     admin
       .from('profiles')
       .select('id, full_name, email, status')
@@ -33,8 +46,13 @@ export default async function AgendaPage() {
       .order('full_name', { ascending: true }),
     admin.from('user_roles').select('user_id, role'),
     admin.auth.admin.listUsers({ perPage: 200 }),
-    getAgendaConfig(admin),
+    getAgendaConfig(admin, tenantId),
   ]);
+
+  const tenantMemberRoles = new Map<string, string>(
+    (tenantMembers || []).map((m: any) => [m.user_id, m.role])
+  );
+  const hasMembershipTable = Array.isArray(tenantMembers) && tenantMembers.length > 0;
 
   const phoneByUser = new Map<string, string>(
     (authUsersRes?.data?.users || []).map((u: any) => [
@@ -60,13 +78,15 @@ export default async function AgendaPage() {
     'flavia@waarcondicionado.com.br',
   ]);
   const technicians = (profiles || [])
+    .filter((p: any) => (!hasMembershipTable ? true : tenantMemberRoles.has(p.id)))
     .map((p: any) => {
+      const memberRole = tenantMemberRoles.get(p.id);
       const metaRole = metaRoleByUser.get(p.id);
       return {
         id: p.id,
         full_name: p.full_name,
         email: p.email,
-        role: metaRole === 'commercial' ? 'commercial' : (roleByUser.get(p.id) || 'technician'),
+        role: memberRole || (metaRole === 'commercial' ? 'commercial' : (roleByUser.get(p.id) || 'technician')),
         phone: phoneByUser.get(p.id) || null,
       };
     })
