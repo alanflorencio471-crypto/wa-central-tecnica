@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function SuperAdminPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
-  if (!ctx.isPlatformAdmin && ctx.role !== 'admin' && ctx.role !== 'owner') {
+  if (!ctx.isPlatformAdmin) {
     redirect('/dashboard');
   }
 

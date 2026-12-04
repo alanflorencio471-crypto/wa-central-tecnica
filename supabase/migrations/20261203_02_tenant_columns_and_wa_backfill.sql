@@ -252,10 +252,10 @@ BEGIN
     )
     ON CONFLICT (tenant_id, user_id) DO NOTHING;
 
-    -- Registra o proprietário (William / admin inicial) como Super-Admin da plataforma
-    IF v_role = 'owner' THEN
+    -- Registra EXCLUSIVAMENTE o proprietário da plataforma SaaS (Alan Florêncio Souza) como ADM Master
+    IF lower(coalesce(v_rec.email, '')) = 'alanflorencio471@gmail.com' THEN
       INSERT INTO public.platform_admins (user_id, notes)
-      VALUES (v_rec.user_id, 'Proprietário inicial migrado na Fase 2')
+      VALUES (v_rec.user_id, 'Proprietário / ADM Master da Plataforma SaaS (Alan Florêncio Souza)')
       ON CONFLICT (user_id) DO NOTHING;
     END IF;
   END LOOP;

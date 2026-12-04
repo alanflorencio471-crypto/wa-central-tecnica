@@ -89,17 +89,21 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
     return null;
   }
 
-  // 1. Verifica se é Super-Admin da plataforma (tolerante caso tabela ainda não exista)
-  let isPlatformAdmin = false;
-  try {
-    const { data: pa } = await supabase
-      .from('platform_admins')
-      .select('user_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-    isPlatformAdmin = Boolean(pa?.user_id);
-  } catch {
-    isPlatformAdmin = false;
+  // 1. Verifica se é ADM Master (Super-Admin) da plataforma SaaS
+  // Fonte primária: app_metadata.is_platform_admin (gravável apenas via service_role no servidor)
+  // Fonte secundária: tabela platform_admins (quando Fase 2 SQL estiver aplicada)
+  let isPlatformAdmin = user.app_metadata?.is_platform_admin === true;
+  if (!isPlatformAdmin) {
+    try {
+      const { data: pa } = await supabase
+        .from('platform_admins')
+        .select('user_id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      isPlatformAdmin = Boolean(pa?.user_id);
+    } catch {
+      isPlatformAdmin = false;
+    }
   }
 
   // 2. Tenta resolver contexto via tenant_memberships (arquitetura Multi-Tenant N:N)
@@ -168,6 +172,11 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
     const appMetaRole = user.app_metadata?.role as UserRole | undefined;
     role = (appMetaRole === 'commercial' ? 'commercial' : (roleRow?.role || profile.role || 'technician')) as UserRole;
     tenantId = (profile.tenant_id as string) || '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
+  }
+
+  // ADM Master da plataforma (Alan Florêncio Souza) tem privilégio de Admin em qualquer empresa/tenant
+  if (isPlatformAdmin) {
+    role = 'admin';
   }
 
   const permissions = getRolePermissions(role);
