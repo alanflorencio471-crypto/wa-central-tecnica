@@ -13,7 +13,8 @@ import {
   ContractDocumentTemplate,
   type DocumentRenderMode,
 } from '@/components/contracts/ContractDocumentTemplate';
-import { DocumentToolbar } from './DocumentToolbar';
+import { ContractExecutiveSummaryTemplate } from '@/components/contracts/ContractExecutiveSummaryTemplate';
+import { DocumentToolbar, type DocumentFormat } from './DocumentToolbar';
 import { ContractAccessGate } from './ContractAccessGate';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,7 @@ export const dynamic = 'force-dynamic';
 export default async function ContratoDocumentoPage({
   searchParams,
 }: {
-  searchParams: { id?: string; token?: string; mode?: string };
+  searchParams: { id?: string; token?: string; mode?: string; format?: string };
 }) {
   const { id, token } = searchParams;
   if (!token) {
@@ -78,6 +79,17 @@ export default async function ContratoDocumentoPage({
   const effectiveMode: DocumentRenderMode =
     requestedOfficial && audit.canReleaseForSignature ? 'oficial' : 'revisao';
 
+  // Formato do documento: 'resumo' (2 págs amigável) ou 'completo' (instrumento jurídico + Anexo I)
+  // No link público sem ?format=, abre por padrão na versão amigável 'resumo' (salvo se já assinado).
+  const effectiveFormat: DocumentFormat =
+    searchParams.format === 'resumo'
+      ? 'resumo'
+      : searchParams.format === 'completo'
+      ? 'completo'
+      : isPublicView && contract.status !== 'assinado'
+      ? 'resumo'
+      : 'completo';
+
   return (
     <div className="contract-doc-canvas">
       <DocumentToolbar
@@ -93,16 +105,26 @@ export default async function ContratoDocumentoPage({
         companyName={org.company_name}
         isPublicView={isPublicView}
         mode={effectiveMode}
+        format={effectiveFormat}
         canIssueOfficial={audit.canReleaseForSignature}
         unresolvedCriticals={audit.unresolvedCriticals}
         score={audit.score}
       />
-      <ContractDocumentTemplate
-        contract={contract}
-        org={org}
-        mode={effectiveMode}
-        isPublicView={isPublicView}
-      />
+      {effectiveFormat === 'resumo' ? (
+        <ContractExecutiveSummaryTemplate
+          contract={contract}
+          org={org}
+          mode={effectiveMode}
+          isPublicView={isPublicView}
+        />
+      ) : (
+        <ContractDocumentTemplate
+          contract={contract}
+          org={org}
+          mode={effectiveMode}
+          isPublicView={isPublicView}
+        />
+      )}
     </div>
   );
 }

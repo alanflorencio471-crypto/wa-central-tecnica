@@ -41,9 +41,14 @@ export function extractBrazilianWhatsApp(raw?: string | null): string {
   return '';
 }
 
-export function contractDocumentUrl(contractToken?: string | null, baseUrl?: string) {
+export function contractDocumentUrl(
+  contractToken?: string | null,
+  baseUrl?: string,
+  format?: 'resumo' | 'completo'
+) {
   const base = (baseUrl || PUBLIC_BASE_URL).replace(/\/$/, '');
-  return `${base}/contratos/documento?token=${contractToken || ''}`;
+  const fmt = format ? `&format=${format}` : '';
+  return `${base}/contratos/documento?token=${contractToken || ''}${fmt}`;
 }
 
 /** Envio de Contrato Corporativo via WhatsApp (com link direto do documento). */
@@ -57,6 +62,7 @@ export function msgContract(p: {
   contractToken: string;
   companyName?: string;
   baseUrl?: string;
+  format?: 'resumo' | 'completo';
 }) {
   const brand = p.companyName || 'W.A. Climatização';
   const greeting = p.contactName ? firstName(p.contactName) : firstName(p.partnerName);
@@ -66,17 +72,21 @@ export function msgContract(p: {
     p.endClientName && p.endClientName !== p.partnerName
       ? `*Local / Cliente Final:* ${p.endClientName}`
       : '';
+  const isSummary = (p.format || 'resumo') === 'resumo';
+  const docIntro = isSummary
+    ? `Segue a proposta contratual resumida *${p.contractNumber}* para sua conferência:`
+    : `Segue o contrato completo *${p.contractNumber}* para sua conferência:`;
 
   return [
     `Olá, ${greeting}! Aqui é da ${brand}.`,
     '',
-    `Segue o contrato *${p.contractNumber}* para sua conferência:`,
+    docIntro,
     `*${p.title}*`,
     clientLine,
     amountLine,
     '',
     'Você pode visualizar e salvar em PDF pelo link abaixo:',
-    contractDocumentUrl(p.contractToken, p.baseUrl),
+    contractDocumentUrl(p.contractToken, p.baseUrl, p.format || 'resumo'),
     'Senha de acesso: informe os *3 primeiros números do CNPJ* da contratante.',
     '',
     'Fico à disposição para qualquer ajuste antes da assinatura!',

@@ -2,9 +2,22 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Printer, ShieldAlert, ShieldCheck, Eye, FileCheck2, MessageSquare, Copy, Check } from 'lucide-react';
+import {
+  Printer,
+  ShieldAlert,
+  ShieldCheck,
+  Eye,
+  FileCheck2,
+  MessageSquare,
+  Copy,
+  Check,
+  FileText,
+  Sparkles,
+} from 'lucide-react';
 import type { DocumentRenderMode } from '@/components/contracts/ContractDocumentTemplate';
 import { contractDocumentUrl, extractBrazilianWhatsApp, msgContract } from '@/lib/whatsapp-messages';
+
+export type DocumentFormat = 'resumo' | 'completo';
 
 interface Props {
   contractId: string;
@@ -19,6 +32,7 @@ interface Props {
   companyName: string;
   isPublicView: boolean;
   mode: DocumentRenderMode;
+  format: DocumentFormat;
   canIssueOfficial: boolean;
   unresolvedCriticals: number;
   score: number;
@@ -37,6 +51,7 @@ export function DocumentToolbar({
   companyName,
   isPublicView,
   mode,
+  format,
   canIssueOfficial,
   unresolvedCriticals,
   score,
@@ -44,23 +59,61 @@ export function DocumentToolbar({
   const router = useRouter();
   const [copied, setCopied] = useState(false);
 
+  function switchFormat(next: DocumentFormat) {
+    if (isPublicView) {
+      router.push(`/contratos/documento?token=${shareToken}&format=${next}`);
+    } else {
+      router.push(`/contratos/documento?id=${contractId}&mode=${mode}&format=${next}`);
+    }
+  }
+
   // Visão limpa para cliente/parceira que recebeu o link por WhatsApp (zero info interna!)
   if (isPublicView) {
     return (
       <div className="print:hidden max-w-[210mm] mx-auto mb-5">
-        <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
+        <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
           <div className="text-xs text-slate-600">
-            <strong className="text-slate-900">{companyName}</strong> · Contrato{' '}
+            <strong className="text-slate-900">{companyName}</strong> ·{' '}
             <span className="font-mono font-semibold">{contractNumber}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Imprimir / Salvar PDF
-          </button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => switchFormat('resumo')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md transition ${
+                  format === 'resumo'
+                    ? 'bg-[#0B2545] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Resumo (2 págs)
+              </button>
+              <button
+                type="button"
+                onClick={() => switchFormat('completo')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md transition ${
+                  format === 'completo'
+                    ? 'bg-[#0B2545] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                Contrato Completo
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Imprimir / Salvar PDF
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -70,8 +123,9 @@ export function DocumentToolbar({
     const suggested =
       extractBrazilianWhatsApp(partnerContact) ||
       extractBrazilianWhatsApp(partnerPhone);
+    const labelDoc = format === 'resumo' ? 'a proposta resumida (2 págs)' : 'o contrato completo';
     const input = window.prompt(
-      'Confirme o número do WhatsApp com DDD para enviar o contrato (ou deixe em branco para escolher no WhatsApp):',
+      `Confirme o número do WhatsApp com DDD para enviar ${labelDoc} (ou deixe em branco para escolher no WhatsApp):`,
       suggested ? suggested.replace(/^55/, '') : ''
     );
     if (input === null) return;
@@ -87,6 +141,7 @@ export function DocumentToolbar({
       monthlyAmount,
       contractToken: shareToken,
       companyName,
+      format,
     });
     const url = waPhone
       ? `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`
@@ -95,7 +150,7 @@ export function DocumentToolbar({
   }
 
   function handleCopyLink() {
-    navigator.clipboard.writeText(contractDocumentUrl(shareToken));
+    navigator.clipboard.writeText(contractDocumentUrl(shareToken, undefined, format));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
@@ -107,13 +162,13 @@ export function DocumentToolbar({
       );
       return;
     }
-    router.push(`/contratos/documento?id=${contractId}&mode=${next}`);
+    router.push(`/contratos/documento?id=${contractId}&mode=${next}&format=${format}`);
   }
 
   return (
     <div className="print:hidden max-w-[210mm] mx-auto mb-5 space-y-2.5">
       <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <a
             href="/manual/contratos"
             className="text-xs font-semibold text-slate-600 hover:text-slate-900"
@@ -121,23 +176,55 @@ export function DocumentToolbar({
             ← Voltar
           </a>
           <span className="text-slate-300">|</span>
+
+          {/* Seletor de Formato: Resumo (2 págs) vs Contrato Completo */}
+          <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => switchFormat('resumo')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md transition ${
+                format === 'resumo'
+                  ? 'bg-[#0B2545] text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="Versão amigável de 2 páginas (ideal para enviar primeiro ao cliente)"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Resumo (2 págs)
+            </button>
+            <button
+              type="button"
+              onClick={() => switchFormat('completo')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md transition ${
+                format === 'completo'
+                  ? 'bg-[#0B2545] text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="Instrumento jurídico completo com todas as cláusulas e Anexo I"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Completo
+            </button>
+          </div>
+
+          {/* Seletor de Modo: Revisão vs Oficial */}
           <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-[11px] font-semibold">
             <button
               type="button"
               onClick={() => switchMode('revisao')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md transition ${
+              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md transition ${
                 mode === 'revisao'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Eye className="w-3.5 h-3.5" />
-              Modo Revisão
+              Revisão
             </button>
             <button
               type="button"
               onClick={() => switchMode('oficial')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md transition ${
+              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md transition ${
                 mode === 'oficial'
                   ? 'bg-emerald-700 text-white'
                   : canIssueOfficial
@@ -151,19 +238,19 @@ export function DocumentToolbar({
               }
             >
               <FileCheck2 className="w-3.5 h-3.5" />
-              Modo Oficial (Assinatura)
+              Oficial
             </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {canIssueOfficial ? (
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <ShieldCheck className="w-3.5 h-3.5" /> Auditoria OK (Score {score})
+              <ShieldCheck className="w-3.5 h-3.5" /> Score {score}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-              <ShieldAlert className="w-3.5 h-3.5" /> {unresolvedCriticals} Crítico(s) · Score {score}
+              <ShieldAlert className="w-3.5 h-3.5" /> {unresolvedCriticals} Crítico(s)
             </span>
           )}
 
@@ -191,7 +278,7 @@ export function DocumentToolbar({
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
           >
             <Printer className="w-3.5 h-3.5" />
-            {mode === 'oficial' ? 'Gerar PDF Oficial' : 'Imprimir Revisão'}
+            {format === 'resumo' ? 'PDF Resumo' : mode === 'oficial' ? 'PDF Oficial' : 'PDF Completo'}
           </button>
         </div>
       </div>

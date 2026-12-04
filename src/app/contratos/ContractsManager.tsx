@@ -349,6 +349,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
     const clean = input.replace(/\D/g, '');
     const waPhone = clean.length >= 10 ? (clean.startsWith('55') ? clean : `55${clean}`) : '';
 
+    const defaultFormat = selected.status === 'assinado' ? 'completo' : 'resumo';
     const text = msgContract({
       contactName: selected.partner_contact,
       partnerName: selected.partner_name,
@@ -358,6 +359,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
       monthlyAmount: Number(selected.monthly_amount) || 0,
       contractToken: selected.share_token,
       companyName: tenant.company_name,
+      format: defaultFormat,
     });
     const url = waPhone
       ? `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`
@@ -517,13 +519,25 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <a
-                    href={`/manual/contratos/documento?id=${selected.id}`}
+                    href={`/manual/contratos/documento?id=${selected.id}&format=resumo`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B2545] text-white text-xs font-semibold hover:bg-[#133563]"
+                    title="Versão executiva amigável de 2 páginas para envio ao cliente"
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    Contrato Formal (PDF)
+                    Proposta Resumida (2 págs)
+                    <ExternalLink className="w-3 h-3 opacity-70" />
+                  </a>
+                  <a
+                    href={`/manual/contratos/documento?id=${selected.id}&format=completo`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50"
+                    title="Instrumento jurídico completo com todas as cláusulas e Anexo I"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Contrato Completo
                     <ExternalLink className="w-3 h-3 opacity-70" />
                   </a>
                   <button
