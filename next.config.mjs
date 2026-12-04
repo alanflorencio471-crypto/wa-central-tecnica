@@ -75,6 +75,12 @@ const nextConfig = {
         destination: '/manual/contratos/documento',
         permanent: false,
       },
+      {
+        source: '/solicitar',
+        basePath: false,
+        destination: '/manual/solicitar',
+        permanent: false,
+      },
     ];
   },
   images: {

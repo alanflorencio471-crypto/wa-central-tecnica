@@ -18,7 +18,8 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { waLinkToCustomer, scheduleLabel } from '@/lib/agenda';
+import { waLinkToCustomer, scheduleLabel, PUBLIC_BASE_URL } from '@/lib/agenda';
+import { useTenant } from '@/components/tenant/TenantProvider';
 import {
   msgProposal,
   msgSchedulingLink,
@@ -148,6 +149,8 @@ export default function OrcamentosManager({
   initialQuotes: QuoteItem[];
   pricing?: PricingTable;
 }) {
+  const { tenant } = useTenant();
+  const [copiedLeadLink, setCopiedLeadLink] = useState(false);
   const [quotes, setQuotes] = useState<QuoteItem[]>(initialQuotes);
   const [search, setSearch] = useState('');
   const [tabFilter, setTabFilter] = useState<
@@ -936,6 +939,29 @@ export default function OrcamentosManager({
 
             <button
               type="button"
+              onClick={() => {
+                const slug = tenant?.slug || 'wa-climatizacao';
+                const url = `${PUBLIC_BASE_URL}/solicitar?empresa=${encodeURIComponent(slug)}`;
+                navigator.clipboard.writeText(url);
+                setCopiedLeadLink(true);
+                setTimeout(() => setCopiedLeadLink(false), 2500);
+              }}
+              title="Copiar link público de solicitação de orçamento para colocar no Instagram, WhatsApp Business ou site"
+              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition whitespace-nowrap"
+            >
+              {copiedLeadLink ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" /> Link copiado!
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" /> Link de Pedidos
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setNewLeadOpen(true)}
               className="h-8 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition whitespace-nowrap"
             >
@@ -1003,13 +1029,38 @@ export default function OrcamentosManager({
           title="Nenhum orçamento encontrado"
           description="Tente limpar os filtros ou cadastre um novo cliente."
           action={
-            <button
-              type="button"
-              onClick={() => setNewLeadOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium"
-            >
-              <Plus className="w-3.5 h-3.5" /> Novo orçamento
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const slug = tenant?.slug || 'wa-climatizacao';
+                  const url = `${PUBLIC_BASE_URL}/solicitar?empresa=${encodeURIComponent(slug)}`;
+                  navigator.clipboard.writeText(url);
+                  setCopiedLeadLink(true);
+                  setTimeout(() => setCopiedLeadLink(false), 2500);
+                }}
+                title="Copiar link público de solicitação de orçamento para colocar no Instagram, WhatsApp Business ou site"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
+              >
+                {copiedLeadLink ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" /> Link copiado!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" /> Link de Pedidos
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setNewLeadOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium"
+              >
+                <Plus className="w-3.5 h-3.5" /> Novo orçamento
+              </button>
+            </div>
           }
         />
       ) : (
