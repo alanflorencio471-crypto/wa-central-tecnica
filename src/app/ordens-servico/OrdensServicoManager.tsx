@@ -110,8 +110,9 @@ export default function OrdensServicoManager({
   const [eventTitle, setEventTitle] = useState('');
   const [eventDesc, setEventDesc] = useState('');
   const [eventAmount, setEventAmount] = useState('0');
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
@@ -154,14 +155,14 @@ export default function OrdensServicoManager({
   }
 
   useEffect(() => {
-    if (!uploadFile) {
-      setPreviewUrl(null);
+    if (uploadFiles.length === 0) {
+      setPreviewUrls([]);
       return;
     }
-    const url = URL.createObjectURL(uploadFile);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [uploadFile]);
+    const urls = uploadFiles.map((f) => URL.createObjectURL(f));
+    setPreviewUrls(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [uploadFiles]);
 
   const cities = useMemo(
     () => Array.from(new Set(orders.map((o) => o.customer_city).filter(Boolean) as string[])).sort(),
@@ -180,9 +181,21 @@ export default function OrdensServicoManager({
   }, [orders]);
 
   function clearSelectedFile() {
-    setUploadFile(null);
+    setUploadFiles([]);
     if (cameraInputRef.current) cameraInputRef.current.value = '';
     if (galleryInputRef.current) galleryInputRef.current.value = '';
+  }
+
+  function handleAddFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const incoming = Array.from(fileList);
+    setUploadFiles((prev) => [...prev, ...incoming]);
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
+    if (galleryInputRef.current) galleryInputRef.current.value = '';
+  }
+
+  function removeSelectedFile(idx: number) {
+    setUploadFiles((prev) => prev.filter((_, i) => i !== idx));
   }
 
   function openExecutionDrawer(wo: WorkOrder) {
@@ -276,63 +289,114 @@ export default function OrdensServicoManager({
     if (!activeWO) return;
 
     const actionType = drawerTab === 'imprevisto' ? 'imprevisto_adicional' : photoStage;
-    const finalTitle =
-      eventTitle.trim() ||
-      (actionType === 'foto_antes'
-        ? 'Foto de início / Antes'
-        : actionType === 'foto_depois'
-        ? 'Foto concluída / Depois'
-        : 'Serviço Adicional');
 
-    if (actionType !== 'imprevisto_adicional' && !uploadFile) {
-      setFeedback({ type: 'error', text: 'Selecione ou tire uma foto antes de enviar.' });
+    if (actionType !== 'imprevisto_adicional' && uploadFiles.length === 0) {
+      setFeedback({ type: 'error', text: 'Selecione ou tire ao menos uma foto antes de enviar.' });
       return;
     }
 
     setIsSubmitting(true);
     setFeedback(null);
     try {
-      const formData = new FormData();
-      formData.append('workOrderId', activeWO.id);
-      formData.append('eventType', actionType);
-      formData.append('title', finalTitle);
-      formData.append('description', eventDesc);
-      formData.append('additionalAmount', drawerTab === 'imprevisto' ? eventAmount : '0');
-      if (uploadFile) {
-        const compressedFile = await compressImage(uploadFile);
-        formData.append('file', compressedFile);
+      if (actionType === 'imprevisto_adicional') {
+        const formData = new FormData();
+        formData.append('workOrderId', activeWO.id);
+        formData.append('eventType', actionType);
+        formData.append('title', eventTitle.trim() || 'Serviço Adicional');
+        formData.append('description', eventDesc);
+        formData.append('additionalAmount', eventAmount);
+        if (uploadFiles[0]) {
+          const compressedFile = await compressImage(uploadFiles[0]);
+          formData.append('file', compressedFile);
+        }
+
+        const res = await fetch('/manual/api/work-orders/upload', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data.event) setEvents((prev) => [...prev, data.event]);
+          clearSelectedFile();
+          setEventTitle('');
+          setEventDesc('');
+          setEventAmount('0');
+          setFeedback({ type: 'success', text: 'Imprevisto / adicional registrado na OS.' });
+        } else {
+          const err = await res.json().catch(() => ({}));
+          setFeedback({ type: 'error', text: err.error || 'Erro ao salvar registro.' });
+        }
+        return;
       }
 
-      const res = await fetch('/manual/api/work-orders/upload', {
-        method: 'POST',
-        body: formData,
-      });
+      // Upload múltiplo sem limite de fotos (comprime e envia uma a uma com progresso)
+      const existingStageCount = events.filter(
+        (ev) => ev.work_order_id === activeWO.id && ev.event_type === actionType
+      ).length;
+      let okCount = 0;
+      let lastError: string | null = null;
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.event) {
-          setEvents((prev) => [...prev, data.event]);
-        }
-        clearSelectedFile();
-        setEventTitle('');
-        setEventDesc('');
-        setEventAmount('0');
+      for (let i = 0; i < uploadFiles.length; i++) {
+        setUploadProgress(`Enviando foto ${i + 1} de ${uploadFiles.length}...`);
+        const seqNum = existingStageCount + i + 1;
+        const finalTitle = eventTitle.trim()
+          ? uploadFiles.length > 1
+            ? `${eventTitle.trim()} (${i + 1}/${uploadFiles.length})`
+            : eventTitle.trim()
+          : actionType === 'foto_antes'
+          ? `Foto Antes #${seqNum}`
+          : `Foto Depois #${seqNum}`;
 
-        if (actionType === 'foto_antes') {
-          setPhotoStage('foto_depois');
-          setFeedback({ type: 'success', text: 'Foto ANTES salva! Agora você já pode enviar a foto DEPOIS.' });
-        } else if (actionType === 'foto_depois') {
-          setFeedback({ type: 'success', text: 'Foto DEPOIS salva no laudo técnico.' });
+        const formData = new FormData();
+        formData.append('workOrderId', activeWO.id);
+        formData.append('eventType', actionType);
+        formData.append('title', finalTitle);
+        formData.append('description', eventDesc);
+        formData.append('additionalAmount', '0');
+
+        const compressedFile = await compressImage(uploadFiles[i]);
+        formData.append('file', compressedFile);
+
+        const res = await fetch('/manual/api/work-orders/upload', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data.event) {
+            setEvents((prev) => [...prev, data.event]);
+          }
+          okCount += 1;
         } else {
-          setFeedback({ type: 'success', text: 'Imprevisto / adicional registrado na OS.' });
+          const err = await res.json().catch(() => ({}));
+          lastError = err.error || `Erro ao salvar foto ${i + 1}.`;
         }
+      }
+
+      clearSelectedFile();
+      setEventTitle('');
+      setEventDesc('');
+      setEventAmount('0');
+
+      if (okCount > 0 && !lastError) {
+        setFeedback({
+          type: 'success',
+          text: `${okCount} foto(s) ${actionType === 'foto_antes' ? 'ANTES' : 'DEPOIS'} salva(s) na OS! Pode enviar quantas mais precisar.`,
+        });
+      } else if (okCount > 0 && lastError) {
+        setFeedback({
+          type: 'error',
+          text: `${okCount} foto(s) salva(s), mas houve erro em uma delas: ${lastError}`,
+        });
       } else {
-        const err = await res.json().catch(() => ({}));
-        setFeedback({ type: 'error', text: err.error || 'Erro ao salvar registro.' });
+        setFeedback({ type: 'error', text: lastError || 'Erro ao salvar fotos.' });
       }
     } catch {
       setFeedback({ type: 'error', text: 'Erro de conexão ao enviar registro.' });
     } finally {
+      setUploadProgress(null);
       setIsSubmitting(false);
     }
   }
@@ -695,7 +759,7 @@ export default function OrdensServicoManager({
                       photoStage === 'foto_antes' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                     }`}
                   >
-                    1. Foto Antes
+                    1. Fotos Antes ({activeWoEvents.filter((e) => e.event_type === 'foto_antes').length})
                   </button>
                   <button
                     type="button"
@@ -704,24 +768,25 @@ export default function OrdensServicoManager({
                       photoStage === 'foto_depois' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                     }`}
                   >
-                    2. Foto Depois
+                    2. Fotos Depois ({activeWoEvents.filter((e) => e.event_type === 'foto_depois').length})
                   </button>
                 </div>
 
-                {/* Inputs ocultos de câmera e galeria */}
+                {/* Inputs ocultos de câmera e galeria (múltiplas fotos sem limite) */}
                 <input
                   ref={cameraInputRef}
                   type="file"
                   accept="image/*"
                   capture="environment"
-                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  onChange={(e) => handleAddFiles(e.target.files)}
                   className="hidden"
                 />
                 <input
                   ref={galleryInputRef}
                   type="file"
                   accept="image/*"
-                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  multiple
+                  onChange={(e) => handleAddFiles(e.target.files)}
                   className="hidden"
                 />
 
@@ -740,21 +805,42 @@ export default function OrdensServicoManager({
                     className="py-3.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-medium flex flex-col items-center gap-1.5 transition"
                   >
                     <ImageIcon className="w-5 h-5 text-emerald-600" />
-                    <span>Escolher da Galeria</span>
+                    <span>Galeria (Várias Fotos)</span>
                   </button>
                 </div>
 
-                {previewUrl && (
-                  <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={previewUrl} alt="Prévia da foto" className="w-full max-h-52 object-contain" />
-                    <button
-                      type="button"
-                      onClick={clearSelectedFile}
-                      className="absolute top-2 right-2 px-2 py-1 rounded-md bg-slate-900/80 text-white text-[11px]"
-                    >
-                      Remover
-                    </button>
+                {previewUrls.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] text-slate-600">
+                      <span className="font-semibold">
+                        {previewUrls.length} {previewUrls.length === 1 ? 'foto selecionada' : 'fotos selecionadas'} (sem limite)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={clearSelectedFile}
+                        className="text-rose-600 hover:underline font-medium"
+                      >
+                        Limpar todas
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {previewUrls.map((url, idx) => (
+                        <div
+                          key={url}
+                          className="relative rounded-lg border border-slate-200 overflow-hidden bg-slate-50 aspect-square"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={url} alt={`Prévia ${idx + 1}`} className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => removeSelectedFile(idx)}
+                            className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px]"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -772,7 +858,7 @@ export default function OrdensServicoManager({
                         type="text"
                         value={eventTitle}
                         onChange={(e) => setEventTitle(e.target.value)}
-                        placeholder="Legenda da foto (opcional)"
+                        placeholder="Legenda da foto (ex: Máquina 01 - Recepção)"
                         className="w-full h-9 px-3 rounded-lg border border-slate-200"
                       />
                       <textarea
@@ -788,11 +874,15 @@ export default function OrdensServicoManager({
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || !uploadFile}
+                  disabled={isSubmitting || uploadFiles.length === 0}
                   className="w-full h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-medium inline-flex items-center justify-center gap-1.5 transition"
                 >
                   {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                  {isSubmitting ? 'Enviando...' : photoStage === 'foto_antes' ? 'Salvar Foto Antes' : 'Salvar Foto Depois'}
+                  {isSubmitting
+                    ? uploadProgress || 'Enviando...'
+                    : `Salvar ${uploadFiles.length > 1 ? `${uploadFiles.length} Fotos` : 'Foto'} ${
+                        photoStage === 'foto_antes' ? 'Antes' : 'Depois'
+                      }`}
                 </button>
 
                 {/* Galeria de fotos já enviadas */}
@@ -874,7 +964,7 @@ export default function OrdensServicoManager({
                     className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1.5"
                   >
                     <Camera className="w-3.5 h-3.5" />
-                    {uploadFile ? `Foto anexada: ${uploadFile.name}` : 'Anexar foto de evidência (opcional)'}
+                    {uploadFiles[0] ? `Foto anexada: ${uploadFiles[0].name}` : 'Anexar foto de evidência (opcional)'}
                   </button>
                 </div>
 

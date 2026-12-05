@@ -127,8 +127,11 @@ export function CampoClient({
     setFeedback(null);
     let okCount = 0;
 
+    const existingStageCount = events.filter((e) => e.event_type === photoStage).length;
+
     for (let i = 0; i < list.length; i++) {
       setUploadProgress(`Enviando foto ${i + 1} de ${list.length}...`);
+      const seqNum = existingStageCount + i + 1;
       try {
         const compressed = await compressImage(list[i]);
         const fd = new FormData();
@@ -137,10 +140,13 @@ export function CampoClient({
         fd.append('eventType', photoStage);
         fd.append(
           'title',
-          caption.trim() ||
-            (photoStage === 'foto_antes'
-              ? `Foto Antes #${i + 1}`
-              : `Foto Depois #${i + 1}`)
+          caption.trim()
+            ? list.length > 1
+              ? `${caption.trim()} (${i + 1}/${list.length})`
+              : caption.trim()
+            : photoStage === 'foto_antes'
+            ? `Foto Antes #${seqNum}`
+            : `Foto Depois #${seqNum}`
         );
         fd.append('description', caption.trim());
         fd.append('file', compressed);
