@@ -3,7 +3,14 @@ import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase
 import { InventoryService } from '@/modules/inventory/inventory-service';
 import { isAdminOrCommercial } from '@/lib/security';
 
-const ALLOWED_WO_STATUSES = ['pendente', 'em_andamento', 'aguardando_aprovacao', 'concluida', 'cancelada'];
+const ALLOWED_WO_STATUSES = [
+  'pendente',
+  'em_deslocamento',
+  'em_andamento',
+  'aguardando_aprovacao',
+  'concluida',
+  'cancelada',
+];
 
 export async function POST(request: Request) {
   try {

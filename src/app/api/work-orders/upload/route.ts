@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     // Verifica existência e permissão sobre a OS
     const { data: existingWo, error: woErr } = await supabase
       .from('work_orders')
-      .select('id, technician_id')
+      .select('id, technician_id, tenant_id')
       .eq('id', workOrderId)
       .single();
 
@@ -90,6 +90,7 @@ export async function POST(request: Request) {
     const { data: newEvent, error: eventErr } = await supabase
       .from('work_order_events')
       .insert({
+        tenant_id: existingWo.tenant_id || authCtx.tenantId,
         work_order_id: workOrderId,
         event_type: eventType,
         title,
