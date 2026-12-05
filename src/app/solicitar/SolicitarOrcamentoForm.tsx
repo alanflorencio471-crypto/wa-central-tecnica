@@ -77,6 +77,18 @@ export function SolicitarOrcamentoForm({
     setSubmitting(true);
 
     try {
+      const sp =
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const tracking = sp
+        ? {
+            utm_source: sp.get('utm_source') || undefined,
+            utm_medium: sp.get('utm_medium') || undefined,
+            utm_campaign: sp.get('utm_campaign') || undefined,
+            gclid: sp.get('gclid') || undefined,
+            fbclid: sp.get('fbclid') || undefined,
+          }
+        : undefined;
+
       const res = await fetch('/manual/api/public/solicitar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -90,6 +102,7 @@ export function SolicitarOrcamentoForm({
           quantidade: Number(quantidade) || 1,
           marca,
           detalhes,
+          tracking,
         }),
       });
       const data = await res.json().catch(() => ({}));

@@ -66,6 +66,7 @@ const AREAS: AreaGroup[] = [
     tabs: [
       { href: '/orcamentos', label: 'Orçamentos', roles: ['admin', 'commercial'] },
       { href: '/portfolio', label: 'Visão Funil', roles: ['admin', 'commercial'] },
+      { href: '/marketing', label: 'Marketing & Campanhas', roles: ['admin', 'commercial'] },
       { href: '/precos', label: 'Tabela de Preços', roles: ['admin', 'commercial'] },
       { href: '/apresentacao', label: 'Apresentação', roles: ['admin', 'commercial', 'client'] },
     ],

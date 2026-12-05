@@ -61,9 +61,17 @@ export async function POST(req: NextRequest) {
     const quoteNumber = `WEB-${rand}`;
     const shareToken = crypto.randomBytes(16).toString('hex');
 
+    const tracking =
+      body?.tracking && typeof body.tracking === 'object' ? body.tracking : undefined;
+
     const notesPayload = {
-      fonte: 'link_publico_solicitar',
+      fonte: tracking?.gclid
+        ? 'google_ads'
+        : tracking?.fbclid
+        ? 'meta_ads'
+        : tracking?.utm_source || 'link_publico_solicitar',
       tipoLocal: localType,
+      tracking,
       cliente: {
         nome: customerName,
         telefone: customerPhone,
