@@ -110,45 +110,138 @@ export async function POST(req: NextRequest) {
 
       const admin = createAdminSupabase();
       const synced: string[] = [];
+      const warnings: string[] = [];
 
-      // Meta Marketing API (pull direto de insights de campanhas)
-      if (status.metaAdsConnected) {
-        const accountId = process.env.META_ADS_AD_ACCOUNT_ID!.replace(/^act_/, '');
-        const token = process.env.META_ADS_ACCESS_TOKEN!;
-        const metaRes = await fetch(
-          `https://graph.facebook.com/v20.0/act_${accountId}/campaigns?fields=id,name,status,insights.date_preset(last_30d){spend,impressions,clicks}&access_token=${encodeURIComponent(token)}`
-        );
-        const metaData = await metaRes.json().catch(() => ({}));
-        if (metaRes.ok && Array.isArray(metaData.data)) {
-          for (const c of metaData.data) {
-            const ins = c.insights?.data?.[0] || {};
+      // 1. Google Ads API (REST v18 + GAQL — últimos 30 dias)
+      if (status.googleAdsConnected) {
+        try {
+          const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              client_id: process.env.GOOGLE_ADS_CLIENT_ID!,
+              client_secret: process.env.GOOGLE_ADS_CLIENT_SECRET!,
+              refresh_token: process.env.GOOGLE_ADS_REFRESH_TOKEN!,
+              grant_type: 'refresh_token',
+            }),
+          });
+          const tokenData = await tokenRes.json().catch(() => ({}));
+          if (!tokenRes.ok || !tokenData.access_token) {
+            throw new Error(tokenData.error_description || 'Falha OAuth2 Google Ads');
+          }
+
+          const customerId = process.env.GOOGLE_ADS_CUSTOMER_ID!.replace(/\D/g, '');
+          const loginCustomerId = (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID || '').replace(/\D/g, '');
+          const headers: Record<string, string> = {
+            Authorization: `Bearer ${tokenData.access_token}`,
+            'developer-token': process.env.GOOGLE_ADS_DEVELOPER_TOKEN!,
+            'Content-Type': 'application/json',
+          };
+          if (loginCustomerId) headers['login-customer-id'] = loginCustomerId;
+
+          const gaql =
+            "SELECT campaign.id, campaign.name, campaign.status, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM campaign WHERE segments.date DURING LAST_30_DAYS AND campaign.status != 'REMOVED'";
+
+          const gRes = await fetch(
+            `https://googleads.googleapis.com/v18/customers/${customerId}/googleAds:searchStream`,
+            {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ query: gaql }),
+            }
+          );
+          const gChunks = await gRes.json().catch(() => []);
+          if (!gRes.ok) {
+            const msg =
+              gChunks?.[0]?.error?.message || gChunks?.error?.message || `Google Ads HTTP ${gRes.status}`;
+            throw new Error(msg);
+          }
+
+          const rows: any[] = [];
+          for (const chunk of Array.isArray(gChunks) ? gChunks : [gChunks]) {
+            if (Array.isArray(chunk?.results)) rows.push(...chunk.results);
+          }
+
+          for (const row of rows) {
+            const c = row.campaign || {};
+            const m = row.metrics || {};
+            const spend = Number(m.costMicros || 0) / 1_000_000;
             await admin
               .from('marketing_campaigns')
               .upsert(
                 {
                   tenant_id: authCtx.tenantId,
-                  channel: 'meta_ads',
-                  name: c.name || 'Campanha Meta Ads',
+                  channel: 'google_ads',
+                  name: c.name || 'Campanha Google Ads',
                   external_campaign_id: String(c.id),
-                  sync_source: 'meta_ads_api',
-                  status: c.status === 'ACTIVE' ? 'ativa' : 'pausada',
-                  spend: Number(ins.spend) || 0,
-                  impressions: Number(ins.impressions) || 0,
-                  clicks: Number(ins.clicks) || 0,
+                  sync_source: 'google_ads_api',
+                  status: c.status === 'ENABLED' ? 'ativa' : 'pausada',
+                  spend: Number(spend.toFixed(2)),
+                  impressions: Number(m.impressions) || 0,
+                  clicks: Number(m.clicks) || 0,
+                  leads_reported: Math.round(Number(m.conversions) || 0),
                   last_synced_at: new Date().toISOString(),
                   updated_at: new Date().toISOString(),
                 },
                 { onConflict: 'tenant_id,channel,external_campaign_id' }
               );
-            synced.push(`Meta: ${c.name}`);
+            synced.push(`Google: ${c.name}`);
           }
+        } catch (gErr: any) {
+          warnings.push(`Google Ads: ${gErr?.message || 'Erro ao sincronizar'}`);
         }
+      }
+
+      // 2. Meta Marketing API (pull direto de insights de campanhas — últimos 30 dias)
+      if (status.metaAdsConnected) {
+        try {
+          const accountId = process.env.META_ADS_AD_ACCOUNT_ID!.replace(/^act_/, '');
+          const token = process.env.META_ADS_ACCESS_TOKEN!;
+          const metaRes = await fetch(
+            `https://graph.facebook.com/v20.0/act_${accountId}/campaigns?fields=id,name,status,insights.date_preset(last_30d){spend,impressions,clicks}&access_token=${encodeURIComponent(token)}`
+          );
+          const metaData = await metaRes.json().catch(() => ({}));
+          if (!metaRes.ok) {
+            throw new Error(metaData?.error?.message || `Meta API HTTP ${metaRes.status}`);
+          }
+          if (Array.isArray(metaData.data)) {
+            for (const c of metaData.data) {
+              const ins = c.insights?.data?.[0] || {};
+              await admin
+                .from('marketing_campaigns')
+                .upsert(
+                  {
+                    tenant_id: authCtx.tenantId,
+                    channel: 'meta_ads',
+                    name: c.name || 'Campanha Meta Ads',
+                    external_campaign_id: String(c.id),
+                    sync_source: 'meta_ads_api',
+                    status: c.status === 'ACTIVE' ? 'ativa' : 'pausada',
+                    spend: Number(ins.spend) || 0,
+                    impressions: Number(ins.impressions) || 0,
+                    clicks: Number(ins.clicks) || 0,
+                    last_synced_at: new Date().toISOString(),
+                    updated_at: new Date().toISOString(),
+                  },
+                  { onConflict: 'tenant_id,channel,external_campaign_id' }
+                );
+              synced.push(`Meta: ${c.name}`);
+            }
+          }
+        } catch (mErr: any) {
+          warnings.push(`Meta Ads: ${mErr?.message || 'Erro ao sincronizar'}`);
+        }
+      }
+
+      if (synced.length === 0 && warnings.length > 0) {
+        return NextResponse.json({ error: warnings.join(' | ') }, { status: 400 });
       }
 
       return NextResponse.json({
         ok: true,
         syncedCount: synced.length,
         synced,
+        warnings,
       });
     }
 
