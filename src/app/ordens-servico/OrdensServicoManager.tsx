@@ -20,12 +20,21 @@ import {
   Calendar,
   MapPin,
   AirVent,
+  Send,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { setActiveEquipment } from '@/lib/active-equipment';
 import { SignaturePadModal } from '@/components/SignaturePadModal';
 import { compressImage } from '@/lib/image-compress';
 import { scheduleLabel, waLinkToCustomer } from '@/lib/agenda';
-import { msgOnTheWay, msgReportReady } from '@/lib/whatsapp-messages';
+import {
+  fieldAccessUrl,
+  msgOnTheWay,
+  msgReportReady,
+  msgTechFieldDispatch,
+  waLinkToTech,
+} from '@/lib/whatsapp-messages';
 import { SlideOverDrawer } from '@/components/ui/SlideOverDrawer';
 import { InlineAlert } from '@/components/ui/InlineAlert';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -48,6 +57,7 @@ interface WorkOrder {
   share_token?: string;
   created_at: string;
   scheduled_for?: string;
+  technician_id?: string | null;
   technician_name?: string;
   technician_notes?: string;
 }
@@ -76,10 +86,12 @@ export default function OrdensServicoManager({
   initialOrders,
   initialEvents = [],
   userRole = 'admin',
+  technicianPhones = {},
 }: {
   initialOrders: WorkOrder[];
   initialEvents?: WorkOrderEvent[];
   userRole?: string;
+  technicianPhones?: Record<string, string>;
 }) {
   const router = useRouter();
   const [orders, setOrders] = useState<WorkOrder[]>(initialOrders);
@@ -104,10 +116,42 @@ export default function OrdensServicoManager({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [signatureModalWO, setSignatureModalWO] = useState<WorkOrder | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const hidePrices = userRole === 'technician';
+
+  function getTechWhatsAppUrl(wo: WorkOrder): string | null {
+    if (!wo.share_token) return null;
+    const phone = wo.technician_id ? technicianPhones[wo.technician_id] : undefined;
+    return waLinkToTech(
+      phone,
+      msgTechFieldDispatch({
+        orderNumber: wo.order_number,
+        customerName: wo.customer_name,
+        customerCity: wo.customer_city,
+        customerAddress: wo.customer_address,
+        scheduledFor: wo.scheduled_for,
+        equipmentBrand: wo.equipment_brand,
+        equipmentModel: wo.equipment_model,
+        technicianName: wo.technician_name,
+        workOrderToken: wo.share_token,
+      })
+    );
+  }
+
+  async function handleCopyFieldLink(wo: WorkOrder) {
+    if (!wo.share_token) return;
+    const url = fieldAccessUrl(wo.share_token);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLinkId(wo.id);
+      setTimeout(() => setCopiedLinkId((prev) => (prev === wo.id ? null : prev)), 2500);
+    } catch {
+      setFeedback({ type: 'error', text: 'Não foi possível copiar o link.' });
+    }
+  }
 
   useEffect(() => {
     if (!uploadFile) {
@@ -438,6 +482,23 @@ export default function OrdensServicoManager({
                     </span>
                   )}
 
+                  {!hidePrices && o.share_token && o.status !== 'concluida' && (() => {
+                    const techUrl = getTechWhatsAppUrl(o);
+                    if (!techUrl) return null;
+                    return (
+                      <a
+                        href={techUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Enviar link de campo (sem login) p/ técnico no WhatsApp"
+                        className="h-8 px-2.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-medium inline-flex items-center gap-1.5 transition whitespace-nowrap"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Link Técnico</span>
+                      </a>
+                    );
+                  })()}
+
                   <button
                     type="button"
                     onClick={() => openExecutionDrawer(o)}
@@ -517,6 +578,40 @@ export default function OrdensServicoManager({
                   <span>{activeWO.status === 'concluida' ? 'Concluída' : 'Concluir & Assinar'}</span>
                 </button>
               </div>
+
+              {/* Envio rápido de link sem login para o técnico (visão gestão/comercial) */}
+              {!hidePrices && activeWO.share_token && activeWO.status !== 'concluida' && (() => {
+                const techUrl = getTechWhatsAppUrl(activeWO);
+                if (!techUrl) return null;
+                return (
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={techUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition"
+                    >
+                      <Send className="w-3.5 h-3.5" /> Enviar Link p/ Técnico (WhatsApp)
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyFieldLink(activeWO)}
+                      title="Copiar link de campo sem login"
+                      className="py-2 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition shrink-0"
+                    >
+                      {copiedLinkId === activeWO.id ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" /> Copiado
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5 text-slate-500" /> Copiar
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })()}
 
               {/* Ação contextual de WhatsApp conforme etapa */}
               {activeWO.status === 'em_deslocamento' && (() => {
@@ -850,6 +945,21 @@ export default function OrdensServicoManager({
                       <ExternalLink className="w-3.5 h-3.5 text-slate-500" /> Portal do Cliente
                     </Link>
                   )}
+
+                  {!hidePrices && activeWO.share_token && (() => {
+                    const techUrl = getTechWhatsAppUrl(activeWO);
+                    if (!techUrl) return null;
+                    return (
+                      <a
+                        href={techUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-9 px-3 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 font-medium inline-flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Send className="w-3.5 h-3.5" /> Enviar Link p/ Técnico
+                      </a>
+                    );
+                  })()}
 
                   {activeWO.customer_phone && (
                     <a

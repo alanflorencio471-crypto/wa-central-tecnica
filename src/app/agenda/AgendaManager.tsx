@@ -29,7 +29,7 @@ import {
   todayIso,
   waLinkToCustomer,
 } from '@/lib/agenda';
-import { msgConfirmation, msgSchedulingLink } from '@/lib/whatsapp-messages';
+import { msgConfirmation, msgSchedulingLink, msgTechFieldDispatch, waLinkToTech } from '@/lib/whatsapp-messages';
 import { ModalShell } from '@/components/ui/ModalShell';
 import { InlineAlert } from '@/components/ui/InlineAlert';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -586,22 +586,21 @@ export default function AgendaManager({
                           const tech = technicians.find((t) => t.id === o.technician_id);
                           const techPhone = (tech?.phone || '').replace(/\D/g, '');
                           const techDispatchUrl =
-                            canManage && o.technician_id
-                              ? (() => {
-                                  const techMsg = [
-                                    `🔧 *Nova OS Escalada — ${o.order_number}*`,
-                                    `👤 Cliente: ${o.customer_name}`,
-                                    `📍 Local: ${o.customer_city || 'Indaiatuba'}${o.customer_address ? ` — ${o.customer_address}` : ''}`,
-                                    slot ? `📅 Agenda: ${formatDateLong(slot.date)} (${period?.label || ''})` : '',
-                                    o.equipment_brand ? `❄️ Equipamento: ${o.equipment_brand}${o.equipment_model ? ` • ${o.equipment_model}` : ''}` : '',
-                                    `📲 Abrir OS: https://wa-central-tecnica.vercel.app/manual/ordens-servico?os=${encodeURIComponent(o.order_number)}`,
-                                  ]
-                                    .filter(Boolean)
-                                    .join('\n');
-                                  return techPhone.length >= 10
-                                    ? `https://wa.me/${techPhone.startsWith('55') ? techPhone : `55${techPhone}`}?text=${encodeURIComponent(techMsg)}`
-                                    : `https://api.whatsapp.com/send?text=${encodeURIComponent(techMsg)}`;
-                                })()
+                            canManage && (o.share_token || o.technician_id)
+                              ? waLinkToTech(
+                                  techPhone,
+                                  msgTechFieldDispatch({
+                                    orderNumber: o.order_number,
+                                    customerName: o.customer_name,
+                                    customerCity: o.customer_city,
+                                    customerAddress: o.customer_address,
+                                    scheduledFor: o.scheduled_for,
+                                    equipmentBrand: o.equipment_brand,
+                                    equipmentModel: o.equipment_model,
+                                    technicianName: o.technician_name || tech?.full_name,
+                                    workOrderToken: o.share_token,
+                                  })
+                                )
                               : null;
 
                           return (
@@ -674,10 +673,11 @@ export default function AgendaManager({
                                     href={techDispatchUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    title="Notificar técnico no WhatsApp"
-                                    className="h-8 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sky-700 inline-flex items-center justify-center transition"
+                                    title="Enviar link de campo (sem login) p/ técnico no WhatsApp"
+                                    className="h-8 px-2.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-medium inline-flex items-center justify-center gap-1 transition whitespace-nowrap"
                                   >
                                     <Send className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline">Link Técnico</span>
                                   </a>
                                 )}
 

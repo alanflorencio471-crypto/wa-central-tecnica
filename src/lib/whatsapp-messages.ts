@@ -24,6 +24,56 @@ export function trackingUrl(workOrderToken?: string | null) {
   return `${PUBLIC_BASE_URL}/acompanhar?token=${workOrderToken || ''}`;
 }
 
+export function fieldAccessUrl(workOrderToken?: string | null, baseUrl?: string) {
+  const base = (baseUrl || PUBLIC_BASE_URL).replace(/\/$/, '');
+  return `${base}/campo?token=${workOrderToken || ''}`;
+}
+
+export function waLinkToTech(phone: string | null | undefined, message: string): string {
+  const digits = extractBrazilianWhatsApp(phone);
+  if (digits) {
+    return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  }
+  return `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+}
+
+/** Envio de link de campo (sem login) da OS para o WhatsApp do técnico. */
+export function msgTechFieldDispatch(p: {
+  orderNumber: string;
+  customerName: string;
+  customerCity?: string | null;
+  customerAddress?: string | null;
+  scheduledFor?: string | null;
+  equipmentBrand?: string | null;
+  equipmentModel?: string | null;
+  technicianName?: string | null;
+  workOrderToken?: string | null;
+  baseUrl?: string;
+}) {
+  const slot = fromScheduledIso(p.scheduledFor);
+  const period = slot ? periodInfo(slot.period) : null;
+  const greeting = p.technicianName ? `Fala, ${firstName(p.technicianName)}!` : 'Fala!';
+  const local = [p.customerAddress, p.customerCity].filter(Boolean).join(' - ') || 'A confirmar';
+  const equip = [p.equipmentBrand, p.equipmentModel].filter(Boolean).join(' / ');
+  const accessLink = p.workOrderToken
+    ? fieldAccessUrl(p.workOrderToken, p.baseUrl)
+    : `${(p.baseUrl || PUBLIC_BASE_URL).replace(/\/$/, '')}/ordens-servico?os=${encodeURIComponent(p.orderNumber)}`;
+
+  return [
+    `${greeting} Segue a OS *${p.orderNumber}* para atendimento:`,
+    '',
+    `*Cliente:* ${p.customerName}`,
+    `*Local:* ${local}`,
+    slot ? `*Agenda:* ${formatDateLong(slot.date)} (${period?.label || ''})` : '',
+    equip ? `*Equipamento:* ${equip}` : '',
+    '',
+    'Abra direto sem login (A Caminho, Em Execução, fotos e assinatura):',
+    accessLink,
+  ]
+    .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+    .join('\n');
+}
+
 export function extractBrazilianWhatsApp(raw?: string | null): string {
   if (!raw) return '';
   // Prioriza celular brasileiro (DDD 2 dígitos + 9 + 8 dígitos) mesmo quando há vários telefones no texto

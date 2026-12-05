@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { isStaffRole } from '@/lib/security';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -19,19 +19,30 @@ export default async function OrdensServicoPage() {
     redirect('/dashboard');
   }
 
-  const { supabase, profile, role } = ctx;
+  const { supabase, profile, role, tenantId } = ctx;
+  const admin = createAdminSupabase();
 
-  const [{ data: workOrders }, { data: workOrderEvents }] = await Promise.all([
+  const [{ data: workOrders }, { data: workOrderEvents }, authUsersRes] = await Promise.all([
     supabase
       .from('work_orders')
       .select('*')
+      .eq('tenant_id', tenantId)
       .order('scheduled_for', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: false }),
     supabase
       .from('work_order_events')
       .select('id, work_order_id, event_type, title, media_urls, created_at')
       .order('created_at', { ascending: true }),
+    admin.auth.admin.listUsers({ perPage: 200 }),
   ]);
+
+  const technicianPhones: Record<string, string> = {};
+  for (const u of authUsersRes?.data?.users || []) {
+    const phone = String(u.user_metadata?.phone || '').replace(/\D/g, '');
+    if (phone.length >= 10) {
+      technicianPhones[u.id] = phone;
+    }
+  }
 
   const allOrders = workOrders || [];
   const allEvents = workOrderEvents || [];
@@ -44,7 +55,12 @@ export default async function OrdensServicoPage() {
           description="Atendimentos em campo, registro fotográfico antes/depois, adicionais e assinatura."
         />
 
-        <OrdensServicoManager initialOrders={allOrders} initialEvents={allEvents} userRole={role} />
+        <OrdensServicoManager
+          initialOrders={allOrders}
+          initialEvents={allEvents}
+          userRole={role}
+          technicianPhones={technicianPhones}
+        />
       </div>
     </AppShell>
   );
