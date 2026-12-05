@@ -81,6 +81,12 @@ const nextConfig = {
         destination: '/manual/solicitar',
         permanent: false,
       },
+      {
+        source: '/campo',
+        basePath: false,
+        destination: '/manual/campo',
+        permanent: false,
+      },
     ];
   },
   images: {

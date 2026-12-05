@@ -15,12 +15,10 @@ const ALLOWED_WO_STATUSES = [
 export async function POST(request: Request) {
   try {
     const authCtx = await getAuthenticatedUserContext();
-    if (!authCtx) {
-      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-    }
 
     const {
       workOrderId,
+      workOrderToken,
       status,
       signature,
       signedBy,
@@ -28,6 +26,10 @@ export async function POST(request: Request) {
       technicianNotes,
       materialsUsed = [],
     } = await request.json();
+
+    if (!authCtx && !workOrderToken) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
 
     if (!workOrderId || !status) {
       return NextResponse.json({ error: 'workOrderId e status são obrigatórios.' }, { status: 400 });
@@ -38,10 +40,10 @@ export async function POST(request: Request) {
 
     const supabase = createAdminSupabase();
 
-    // Verifica existência e permissão do técnico sobre a OS
+    // Verifica existência e permissão do técnico sobre a OS (via sessão OU token direto da OS)
     const { data: existingWo, error: woFetchErr } = await supabase
       .from('work_orders')
-      .select('id, technician_id')
+      .select('id, technician_id, share_token, tenant_id')
       .eq('id', workOrderId)
       .single();
 
@@ -49,12 +51,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Ordem de Serviço não encontrada.' }, { status: 404 });
     }
 
-    if (
-      !isAdminOrCommercial(authCtx.role) &&
-      existingWo.technician_id &&
-      existingWo.technician_id !== authCtx.user.id
-    ) {
-      return NextResponse.json({ error: 'Sem permissão para alterar OS atribuída a outro técnico.' }, { status: 403 });
+    const validTokenAccess =
+      typeof workOrderToken === 'string' &&
+      workOrderToken.length >= 16 &&
+      existingWo.share_token === workOrderToken;
+
+    if (!validTokenAccess) {
+      if (!authCtx) {
+        return NextResponse.json({ error: 'Link de acesso técnico inválido.' }, { status: 403 });
+      }
+      if (
+        !isAdminOrCommercial(authCtx.role) &&
+        existingWo.technician_id &&
+        existingWo.technician_id !== authCtx.user.id
+      ) {
+        return NextResponse.json({ error: 'Sem permissão para alterar OS atribuída a outro técnico.' }, { status: 403 });
+      }
     }
 
     const updatePayload: any = {

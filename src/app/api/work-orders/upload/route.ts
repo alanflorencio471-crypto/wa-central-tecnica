@@ -10,17 +10,19 @@ const ALLOWED_MIME_PREFIXES = ['image/', 'application/pdf'];
 export async function POST(request: Request) {
   try {
     const authCtx = await getAuthenticatedUserContext();
-    if (!authCtx) {
-      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-    }
 
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     const workOrderId = formData.get('workOrderId') as string | null;
+    const workOrderToken = formData.get('workOrderToken') as string | null;
     const eventType = (formData.get('eventType') as string) || 'foto_antes';
     const title = (formData.get('title') as string) || 'Registro Técnico';
     const description = (formData.get('description') as string) || '';
     const additionalAmount = Number(formData.get('additionalAmount')) || 0;
+
+    if (!authCtx && !workOrderToken) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
 
     if (!workOrderId) {
       return NextResponse.json({ error: 'workOrderId é obrigatório.' }, { status: 400 });
@@ -28,10 +30,10 @@ export async function POST(request: Request) {
 
     const supabase = createAdminSupabase();
 
-    // Verifica existência e permissão sobre a OS
+    // Verifica existência e permissão sobre a OS (via sessão OU token direto da OS)
     const { data: existingWo, error: woErr } = await supabase
       .from('work_orders')
-      .select('id, technician_id, tenant_id')
+      .select('id, technician_id, tenant_id, share_token')
       .eq('id', workOrderId)
       .single();
 
@@ -39,12 +41,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Ordem de Serviço não encontrada.' }, { status: 404 });
     }
 
-    if (
-      !isAdminOrCommercial(authCtx.role) &&
-      existingWo.technician_id &&
-      existingWo.technician_id !== authCtx.user.id
-    ) {
-      return NextResponse.json({ error: 'Sem permissão para registrar mídia nesta OS.' }, { status: 403 });
+    const validTokenAccess =
+      typeof workOrderToken === 'string' &&
+      workOrderToken.length >= 16 &&
+      existingWo.share_token === workOrderToken;
+
+    if (!validTokenAccess) {
+      if (!authCtx) {
+        return NextResponse.json({ error: 'Link de acesso técnico inválido.' }, { status: 403 });
+      }
+      if (
+        !isAdminOrCommercial(authCtx.role) &&
+        existingWo.technician_id &&
+        existingWo.technician_id !== authCtx.user.id
+      ) {
+        return NextResponse.json({ error: 'Sem permissão para registrar mídia nesta OS.' }, { status: 403 });
+      }
     }
 
     let publicUrl: string | null = null;
@@ -90,7 +102,7 @@ export async function POST(request: Request) {
     const { data: newEvent, error: eventErr } = await supabase
       .from('work_order_events')
       .insert({
-        tenant_id: existingWo.tenant_id || authCtx.tenantId,
+        tenant_id: existingWo.tenant_id || authCtx?.tenantId || '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
         work_order_id: workOrderId,
         event_type: eventType,
         title,
