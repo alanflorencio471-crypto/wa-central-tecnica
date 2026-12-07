@@ -83,8 +83,9 @@ export async function POST(req: NextRequest) {
     const rawWebhookToken = String(body.asaas_webhook_token || '').trim();
     const finalWebhookToken =
       rawWebhookToken ||
-      existing?.asaas_webhook_token ||
-      `wa_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
+      (existing?.asaas_webhook_token && existing.asaas_webhook_token.length >= 32
+        ? existing.asaas_webhook_token
+        : `wa_${crypto.randomUUID().replace(/-/g, '')}`);
 
     const payload = {
       tenant_id: ctx.tenantId,
