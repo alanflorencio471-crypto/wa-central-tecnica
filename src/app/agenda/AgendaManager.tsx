@@ -631,6 +631,12 @@ export default function AgendaManager({
                                     <span className="text-[11px] font-mono text-slate-400">
                                       {o.order_number}
                                     </span>
+                                    {o.status === 'em_deslocamento' && (
+                                      <StatusBadge label="A Caminho" tone="info" />
+                                    )}
+                                    {o.status === 'em_andamento' && (
+                                      <StatusBadge label="Em Execução" tone="warning" />
+                                    )}
                                   </div>
                                   <p className="text-[11px] text-slate-500 truncate mt-0.5">
                                     {o.customer_address

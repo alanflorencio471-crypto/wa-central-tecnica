@@ -392,6 +392,12 @@ export default async function DashboardPage() {
                           <p className="text-xs font-semibold text-slate-900 truncate">
                             {wo.customer_name}
                           </p>
+                          {wo.status === 'em_deslocamento' && (
+                            <StatusBadge label="A Caminho" tone="info" />
+                          )}
+                          {wo.status === 'em_andamento' && (
+                            <StatusBadge label="Em Execução" tone="warning" />
+                          )}
                           {isManager && woValue > 0 && (
                             <span className="text-xs font-bold text-emerald-700 tabular-nums shrink-0">
                               {brl(woValue)}

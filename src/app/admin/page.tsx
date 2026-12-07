@@ -127,7 +127,7 @@ export default async function AdminPage({
       redirect(`/admin?err=${encodeURIComponent('Usuário Auth criado, mas falhou ao gravar perfil: ' + profErr.message)}`);
     }
 
-    // Enum app_role no banco aceita 'admin' | 'technician'; o perfil 'commercial' fica salvo em user_metadata.role
+    // Enum app_role no banco aceita 'admin' | 'technician'; o perfil 'commercial' fica salvo em app_metadata.role e tenant_memberships.role
     const dbRole: 'admin' | 'technician' = role === 'admin' ? 'admin' : 'technician';
     const { error: roleErr } = await supaAdmin.from('user_roles').upsert(
       { user_id: created.user.id, role: dbRole, granted_by: authCtx.user.id },
@@ -135,6 +135,21 @@ export default async function AdminPage({
     );
     if (roleErr) {
       redirect(`/admin?err=${encodeURIComponent('Perfil salvo, mas falhou ao gravar permissão: ' + roleErr.message)}`);
+    }
+
+    // Vincula o usuário à empresa (tenant) atual em tenant_memberships para liberar o RLS multi-tenant
+    const { error: memberErr } = await supaAdmin.from('tenant_memberships').upsert(
+      {
+        tenant_id: authCtx.tenantId,
+        user_id: created.user.id,
+        role,
+        status: 'active',
+        invited_by: authCtx.user.id,
+      },
+      { onConflict: 'tenant_id,user_id' }
+    );
+    if (memberErr) {
+      redirect(`/admin?err=${encodeURIComponent('Usuário criado, mas falhou ao vincular à empresa: ' + memberErr.message)}`);
     }
 
     revalidatePath('/admin');
@@ -195,6 +210,7 @@ export default async function AdminPage({
     }
 
     const supaAdmin = createAdminSupabase();
+    await supaAdmin.from('tenant_memberships').delete().eq('user_id', targetId);
     await supaAdmin.from('user_roles').delete().eq('user_id', targetId);
     await supaAdmin.from('profiles').delete().eq('id', targetId);
     const { error } = await supaAdmin.auth.admin.deleteUser(targetId);
