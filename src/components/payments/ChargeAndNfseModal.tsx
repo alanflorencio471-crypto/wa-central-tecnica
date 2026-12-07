@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CreditCard,
   FileText,
@@ -11,8 +11,10 @@ import {
   RefreshCw,
   MessageSquare,
   X,
+  QrCode,
 } from 'lucide-react';
 import { FinancialEntry, getEntryPaidAmount } from '@/lib/financial';
+import { generatePixBrCode } from '@/lib/pix-brcode';
 
 interface Props {
   entry: FinancialEntry;
@@ -26,7 +28,16 @@ function brl(v: number) {
 }
 
 export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: Props) {
-  const [tab, setTab] = useState<'charge' | 'nfse'>(initialMode);
+  const [tab, setTab] = useState<'pix_direto' | 'charge' | 'nfse'>(
+    initialMode === 'nfse' ? 'nfse' : entry.payment_url ? 'charge' : 'pix_direto'
+  );
+  const [orgPix, setOrgPix] = useState<{
+    pix_key?: string;
+    pix_receiver?: string;
+    pix_bank?: string;
+    company_name?: string;
+    city?: string;
+  } | null>(null);
   const [billingType, setBillingType] = useState<'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'UNDEFINED'>('PIX');
   const [cpfCnpj, setCpfCnpj] = useState('');
   const [email, setEmail] = useState('');
@@ -39,6 +50,42 @@ export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: P
   const [current, setCurrent] = useState<FinancialEntry>(entry);
 
   const remaining = Math.max(0, Number(current.amount || 0) - getEntryPaidAmount(current));
+  const chargeAmount = remaining > 0 ? remaining : Number(current.amount || 0);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/manual/api/organization')
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && d?.organization) setOrgPix(d.organization);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const directBrCode = useMemo(() => {
+    if (!orgPix?.pix_key) return '';
+    return generatePixBrCode({
+      pixKey: orgPix.pix_key,
+      merchantName: orgPix.pix_receiver || orgPix.company_name || 'EMPRESA',
+      merchantCity: orgPix.city || 'INDAIATUBA',
+      amount: chargeAmount,
+      txid: current.id.replace(/-/g, '').slice(0, 20),
+      description: current.description,
+    });
+  }, [orgPix, chargeAmount, current.id, current.description]);
+
+  const directWaUrl = directBrCode
+    ? `https://api.whatsapp.com/send?text=${encodeURIComponent(
+        `Olá${current.counterparty ? `, ${current.counterparty}` : ''}! Segue o PIX referente a *${current.description}* (${brl(
+          chargeAmount
+        )}):\n\n*Favorecido:* ${orgPix?.pix_receiver || orgPix?.company_name || ''}${
+          orgPix?.pix_bank ? ` (${orgPix.pix_bank})` : ''
+        }\n*Chave PIX:* ${orgPix?.pix_key}\n\n*PIX Copia e Cola (já com o valor):*\n${directBrCode}`
+      )}`
+    : null;
 
   async function handleGenerateCharge(e: React.FormEvent) {
     e.preventDefault();
@@ -154,7 +201,20 @@ export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: P
           </button>
         </div>
 
-        <div className="px-5 pt-3 flex gap-1.5 border-b border-slate-100 pb-3">
+        <div className="px-5 pt-3 grid grid-cols-3 gap-1.5 border-b border-slate-100 pb-3">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('pix_direto');
+              setError(null);
+              setOkMsg(null);
+            }}
+            className={`py-2 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition ${
+              tab === 'pix_direto' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <QrCode className="w-3.5 h-3.5" /> PIX Taxa Zero
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -162,11 +222,11 @@ export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: P
               setError(null);
               setOkMsg(null);
             }}
-            className={`flex-1 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition ${
+            className={`py-2 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition ${
               tab === 'charge' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            <CreditCard className="w-3.5 h-3.5" /> Cobrança (PIX / Link)
+            <CreditCard className="w-3.5 h-3.5" /> Gateway Asaas
           </button>
           <button
             type="button"
@@ -175,11 +235,11 @@ export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: P
               setError(null);
               setOkMsg(null);
             }}
-            className={`flex-1 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition ${
+            className={`py-2 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition ${
               tab === 'nfse' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            <FileText className="w-3.5 h-3.5" /> Nota Fiscal (NFS-e)
+            <FileText className="w-3.5 h-3.5" /> Nota Fiscal
           </button>
         </div>
 
@@ -192,6 +252,56 @@ export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: P
           {okMsg && (
             <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800 font-medium">
               {okMsg}
+            </div>
+          )}
+
+          {tab === 'pix_direto' && (
+            <div className="space-y-3">
+              {directBrCode ? (
+                <>
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-emerald-900">
+                        PIX Direto no seu banco ({orgPix?.pix_bank || 'Taxa R$ 0,00'})
+                      </span>
+                      <span className="text-[11px] font-bold text-emerald-800">{brl(chargeAmount)}</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-800">
+                      Cai direto na chave <strong>{orgPix?.pix_key}</strong> ({orgPix?.pix_receiver || orgPix?.company_name}) sem intermediador e sem taxa.
+                    </p>
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        readOnly
+                        value={directBrCode}
+                        className="flex-1 h-8 px-2.5 rounded border border-emerald-200 bg-white font-mono text-[11px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => copy('direct_pix', directBrCode)}
+                        className="h-8 px-2.5 rounded bg-white border border-emerald-200 text-emerald-800 font-semibold inline-flex items-center gap-1 shrink-0"
+                      >
+                        {copied === 'direct_pix' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copied === 'direct_pix' ? 'Copiado' : 'Copiar PIX'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {directWaUrl && (
+                    <a
+                      href={directWaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" /> Enviar PIX no WhatsApp do Cliente
+                    </a>
+                  )}
+                </>
+              ) : (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-amber-900">
+                  Cadastre a <strong>Chave PIX oficial</strong> em <strong>Gestão → Minha Empresa</strong> para gerar PIX Copia e Cola direto no seu banco com taxa zero.
+                </div>
+              )}
             </div>
           )}
 
