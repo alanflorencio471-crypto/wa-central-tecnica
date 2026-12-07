@@ -16,7 +16,10 @@ import {
   RotateCcw,
   Percent,
   Megaphone,
+  CreditCard,
+  FileText,
 } from 'lucide-react';
+import { ChargeAndNfseModal } from '@/components/payments/ChargeAndNfseModal';
 import {
   DESPESA_CATEGORIES,
   PAYMENT_METHODS,
@@ -56,6 +59,7 @@ export function FinanceiroManager() {
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [chargeModal, setChargeModal] = useState<{ entry: FinancialEntry; mode: 'charge' | 'nfse' } | null>(null);
 
   const [form, setForm] = useState({
     entry_type: 'receita' as FinancialEntryType,
@@ -657,6 +661,42 @@ export function FinanceiroManager() {
                         : 'Pendente'}
                     </span>
 
+                    {isIncome && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setChargeModal({ entry, mode: 'charge' })}
+                          className={`h-7 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border transition ${
+                            entry.payment_url
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                          title={entry.payment_url ? 'Ver link de pagamento / PIX' : 'Gerar cobrança PIX / Boleto / Cartão (Asaas)'}
+                        >
+                          <CreditCard className="w-3 h-3" /> {entry.payment_url ? 'Link PIX' : 'Cobrar'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setChargeModal({ entry, mode: 'nfse' })}
+                          className={`h-7 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border transition ${
+                            entry.nfse_status === 'emitida'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                              : entry.nfse_id
+                              ? 'border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                          title="Emitir ou consultar Nota Fiscal de Serviço (NFS-e)"
+                        >
+                          <FileText className="w-3 h-3" />{' '}
+                          {entry.nfse_status === 'emitida'
+                            ? `NF #${entry.nfse_number || 'OK'}`
+                            : entry.nfse_id
+                            ? 'NFS-e...'
+                            : 'NFS-e'}
+                        </button>
+                      </>
+                    )}
+
                     {st !== 'pago' && (
                       <button
                         type="button"
@@ -1146,6 +1186,16 @@ export function FinanceiroManager() {
             </form>
           </div>
         </div>
+      )}
+      {chargeModal && (
+        <ChargeAndNfseModal
+          entry={chargeModal.entry}
+          initialMode={chargeModal.mode}
+          onClose={() => setChargeModal(null)}
+          onUpdated={(updated) => {
+            setEntries((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+          }}
+        />
       )}
     </div>
   );

@@ -1,0 +1,426 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  CreditCard,
+  FileText,
+  Copy,
+  Check,
+  ExternalLink,
+  Loader2,
+  RefreshCw,
+  MessageSquare,
+  X,
+} from 'lucide-react';
+import { FinancialEntry, getEntryPaidAmount } from '@/lib/financial';
+
+interface Props {
+  entry: FinancialEntry;
+  initialMode: 'charge' | 'nfse';
+  onClose: () => void;
+  onUpdated: (updated: FinancialEntry) => void;
+}
+
+function brl(v: number) {
+  return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: Props) {
+  const [tab, setTab] = useState<'charge' | 'nfse'>(initialMode);
+  const [billingType, setBillingType] = useState<'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'UNDEFINED'>('PIX');
+  const [cpfCnpj, setCpfCnpj] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [serviceDesc, setServiceDesc] = useState(entry.description || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [current, setCurrent] = useState<FinancialEntry>(entry);
+
+  const remaining = Math.max(0, Number(current.amount || 0) - getEntryPaidAmount(current));
+
+  async function handleGenerateCharge(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setOkMsg(null);
+    try {
+      const res = await fetch('/manual/api/payments/charge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entryId: current.id,
+          billingType,
+          customerCpfCnpj: cpfCnpj,
+          customerEmail: email,
+          customerPhone: phone,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Erro ao gerar cobrança.');
+      } else {
+        setCurrent(data.entry);
+        onUpdated(data.entry);
+        setOkMsg('Cobrança gerada no Asaas! Envie o link ou PIX Copia e Cola ao cliente.');
+      }
+    } catch {
+      setError('Erro de conexão ao gerar cobrança.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleIssueNfse(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setOkMsg(null);
+    try {
+      const res = await fetch('/manual/api/payments/nfse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entryId: current.id,
+          customerCpfCnpj: cpfCnpj,
+          customerEmail: email,
+          serviceDescription: serviceDesc,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Erro ao emitir NFS-e.');
+      } else {
+        setCurrent(data.entry);
+        onUpdated(data.entry);
+        setOkMsg('NFS-e enviada para autorização na prefeitura!');
+      }
+    } catch {
+      setError('Erro de conexão ao emitir NFS-e.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRefreshNfse() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/manual/api/payments/nfse?entryId=${encodeURIComponent(current.id)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Erro ao atualizar status da NFS-e.');
+      } else {
+        setCurrent(data.entry);
+        onUpdated(data.entry);
+        setOkMsg(`Status da NFS-e atualizado: ${data.entry?.nfse_status || 'agendada'}.`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy(label: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(label);
+      setTimeout(() => setCopied(null), 2000);
+    } catch {}
+  }
+
+  const waShareUrl = current.payment_url
+    ? `https://api.whatsapp.com/send?text=${encodeURIComponent(
+        `Olá${current.counterparty ? `, ${current.counterparty}` : ''}! Segue o link de pagamento referente a *${current.description}* (${brl(
+          remaining > 0 ? remaining : Number(current.amount || 0)
+        )}):\n\n${current.payment_url}${
+          current.pix_copy_paste ? `\n\nPIX Copia e Cola:\n${current.pix_copy_paste}` : ''
+        }`
+      )}`
+    : null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-slate-900 truncate">{current.description}</h3>
+            <p className="text-[11px] text-slate-500">
+              {current.counterparty || 'Cliente'} · Valor: <strong>{brl(Number(current.amount || 0))}</strong>
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="px-5 pt-3 flex gap-1.5 border-b border-slate-100 pb-3">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('charge');
+              setError(null);
+              setOkMsg(null);
+            }}
+            className={`flex-1 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition ${
+              tab === 'charge' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <CreditCard className="w-3.5 h-3.5" /> Cobrança (PIX / Link)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab('nfse');
+              setError(null);
+              setOkMsg(null);
+            }}
+            className={`flex-1 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition ${
+              tab === 'nfse' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" /> Nota Fiscal (NFS-e)
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4 text-xs">
+          {error && (
+            <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-rose-800 font-medium">
+              {error}
+            </div>
+          )}
+          {okMsg && (
+            <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800 font-medium">
+              {okMsg}
+            </div>
+          )}
+
+          {tab === 'charge' && (
+            <>
+              {current.payment_url ? (
+                <div className="space-y-3">
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-2">
+                    <p className="font-semibold text-emerald-900">Link de pagamento ativo</p>
+                    <div className="flex items-center gap-2">
+                      <input
+                        readOnly
+                        value={current.payment_url}
+                        className="flex-1 h-8 px-2.5 rounded border border-emerald-200 bg-white font-mono text-[11px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => copy('link', current.payment_url!)}
+                        className="h-8 px-2.5 rounded bg-white border border-emerald-200 text-emerald-800 inline-flex items-center gap-1"
+                      >
+                        {copied === 'link' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        Copiar
+                      </button>
+                    </div>
+                    {current.pix_copy_paste && (
+                      <div className="pt-1 space-y-1">
+                        <p className="text-[11px] font-medium text-emerald-800">PIX Copia e Cola:</p>
+                        <div className="flex items-center gap-2">
+                          <input
+                            readOnly
+                            value={current.pix_copy_paste}
+                            className="flex-1 h-8 px-2.5 rounded border border-emerald-200 bg-white font-mono text-[11px]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => copy('pix', current.pix_copy_paste!)}
+                            className="h-8 px-2.5 rounded bg-white border border-emerald-200 text-emerald-800 inline-flex items-center gap-1"
+                          >
+                            {copied === 'pix' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            PIX
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {waShareUrl && (
+                      <a
+                        href={waShareUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" /> Enviar no WhatsApp
+                      </a>
+                    )}
+                    <a
+                      href={current.payment_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Abrir fatura
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleGenerateCharge} className="space-y-3">
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Forma de pagamento</label>
+                    <select
+                      value={billingType}
+                      onChange={(e) => setBillingType(e.target.value as any)}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white"
+                    >
+                      <option value="PIX">PIX (QR Code + Copia e Cola)</option>
+                      <option value="UNDEFINED">Cliente escolhe (PIX, Boleto ou Cartão)</option>
+                      <option value="BOLETO">Boleto Bancário</option>
+                      <option value="CREDIT_CARD">Cartão de Crédito</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">CPF / CNPJ do cliente</label>
+                      <input
+                        type="text"
+                        value={cpfCnpj}
+                        onChange={(e) => setCpfCnpj(e.target.value)}
+                        placeholder="Somente números"
+                        className="w-full h-9 px-3 rounded-lg border border-slate-200"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">WhatsApp / Celular (opcional)</label>
+                      <input
+                        type="text"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="(19) 99999-9999"
+                        className="w-full h-9 px-3 rounded-lg border border-slate-200"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full h-9 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CreditCard className="w-3.5 h-3.5" />}
+                    {busy ? 'Gerando no Asaas...' : `Gerar Cobrança (${brl(remaining > 0 ? remaining : Number(current.amount || 0))})`}
+                  </button>
+                </form>
+              )}
+            </>
+          )}
+
+          {tab === 'nfse' && (
+            <>
+              {current.nfse_id ? (
+                <div className="space-y-3">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-800">Status da NFS-e</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                          current.nfse_status === 'emitida'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : current.nfse_status === 'erro'
+                            ? 'bg-rose-100 text-rose-800'
+                            : 'bg-sky-100 text-sky-800'
+                        }`}
+                      >
+                        {current.nfse_status || 'agendada'}
+                      </span>
+                    </div>
+                    {current.nfse_number && (
+                      <p className="text-slate-600">
+                        Número da Nota: <strong className="font-mono text-slate-900">{current.nfse_number}</strong>
+                      </p>
+                    )}
+                    {current.nfse_error && (
+                      <p className="text-rose-700 bg-rose-50 border border-rose-200 rounded p-2">{current.nfse_error}</p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleRefreshNfse}
+                      disabled={busy}
+                      className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1.5"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} /> Atualizar status
+                    </button>
+                    {current.nfse_pdf_url && (
+                      <a
+                        href={current.nfse_pdf_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-9 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> Baixar PDF da Nota
+                      </a>
+                    )}
+                    {current.nfse_xml_url && (
+                      <a
+                        href={current.nfse_xml_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1.5"
+                      >
+                        XML
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleIssueNfse} className="space-y-3">
+                  {!current.asaas_payment_id && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-medium text-slate-700 mb-1">
+                          CPF / CNPJ do tomador <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={cpfCnpj}
+                          onChange={(e) => setCpfCnpj(e.target.value)}
+                          placeholder="Obrigatório para NFS-e"
+                          className="w-full h-9 px-3 rounded-lg border border-slate-200"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-slate-700 mb-1">E-mail p/ envio da NF</label>
+                        <input
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="financeiro@cliente.com.br"
+                          className="w-full h-9 px-3 rounded-lg border border-slate-200"
+                        />
+                      </div>
+                    </div>
+                  )}
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Discriminação do serviço na Nota</label>
+                    <textarea
+                      rows={3}
+                      value={serviceDesc}
+                      onChange={(e) => setServiceDesc(e.target.value)}
+                      className="w-full p-2.5 rounded-lg border border-slate-200"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full h-9 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
+                    {busy ? 'Emitindo NFS-e...' : `Emitir NFS-e (${brl(Number(current.amount || 0))})`}
+                  </button>
+                </form>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

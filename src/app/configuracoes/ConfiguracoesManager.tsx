@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { Save, Loader2, Check } from 'lucide-react';
 import { OrganizationSettings } from '@/lib/organization';
 import { InlineAlert } from '@/components/ui/InlineAlert';
+import { PaymentNfseConfigCard } from '@/components/payments/PaymentNfseConfigCard';
 
 interface ConfiguracoesManagerProps {
   initialSettings: OrganizationSettings;
@@ -79,7 +80,8 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
   const labelCls = 'block text-xs font-medium text-slate-700 mb-1.5';
 
   return (
-    <form onSubmit={handleSave} className="max-w-5xl space-y-6">
+    <div className="max-w-5xl">
+    <form onSubmit={handleSave} className="space-y-6">
       {/* Barra superior sticky estilo Stripe Settings */}
       <div className="sticky top-14 lg:top-12 z-10 bg-[#F8FAFC]/95 backdrop-blur-sm py-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -383,5 +385,8 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
         </section>
       </div>
     </form>
+
+    <PaymentNfseConfigCard />
+    </div>
   );
 }

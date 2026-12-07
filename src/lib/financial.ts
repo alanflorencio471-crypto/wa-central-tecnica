@@ -18,6 +18,19 @@ export interface FinancialEntry {
   reference_month?: string | null;
   notes?: string | null;
   created_at: string;
+  // Pagamentos (Asaas) & NFS-e
+  asaas_payment_id?: string | null;
+  asaas_customer_id?: string | null;
+  payment_url?: string | null;
+  pix_qr_code?: string | null;
+  pix_copy_paste?: string | null;
+  boleto_url?: string | null;
+  nfse_id?: string | null;
+  nfse_status?: string | null;
+  nfse_number?: string | null;
+  nfse_pdf_url?: string | null;
+  nfse_xml_url?: string | null;
+  nfse_error?: string | null;
 }
 
 export interface RecurringSourcePreview {
