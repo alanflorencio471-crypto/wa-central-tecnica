@@ -523,8 +523,46 @@ export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: P
                     className="w-full h-9 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold inline-flex items-center justify-center gap-1.5"
                   >
                     {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
-                    {busy ? 'Emitindo NFS-e...' : `Emitir NFS-e (${brl(Number(current.amount || 0))})`}
+                    {busy ? 'Emitindo NFS-e...' : `Emitir NFS-e via API (${brl(Number(current.amount || 0))})`}
                   </button>
+
+                  {/* Atalho rápido para MEI sem Certificado Digital A1 */}
+                  <div className="pt-3 border-t border-slate-100 space-y-2">
+                    <p className="text-[11px] text-slate-500">
+                      <strong>É MEI e ainda não tem Certificado A1?</strong> Copie os dados prontos e emita grátis no Portal Nacional:
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copy(
+                            'mei_data',
+                            [
+                              `Tomador: ${current.counterparty || 'Cliente'}`,
+                              cpfCnpj ? `CPF/CNPJ: ${cpfCnpj}` : '',
+                              email ? `E-mail: ${email}` : '',
+                              `Valor: ${brl(Number(current.amount || 0))}`,
+                              `Discriminação: ${serviceDesc || current.description}`,
+                            ]
+                              .filter(Boolean)
+                              .join('\n')
+                          )
+                        }
+                        className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center justify-center gap-1.5"
+                      >
+                        {copied === 'mei_data' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copied === 'mei_data' ? 'Dados copiados!' : 'Copiar dados da NF'}
+                      </button>
+                      <a
+                        href="https://www.nfse.gov.br/EmissorNacional"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 h-8 px-2.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 font-semibold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> Abrir Emissor Nacional
+                      </a>
+                    </div>
+                  </div>
                 </form>
               )}
             </>

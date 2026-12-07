@@ -43,7 +43,7 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    configured: Boolean(data?.asaas_api_key),
+    configured: Boolean(data?.asaas_api_key || data?.nuvem_fiscal_client_id),
     migrationPending: false,
     config: {
       provider: data?.provider || 'asaas',
@@ -51,6 +51,16 @@ export async function GET() {
       hasApiKey: Boolean(data?.asaas_api_key),
       apiKeyMasked: maskApiKey(data?.asaas_api_key),
       asaas_webhook_token: data?.asaas_webhook_token || '',
+      nfse_provider: data?.nfse_provider || 'asaas',
+      nuvem_fiscal_env: data?.nuvem_fiscal_env || 'sandbox',
+      nuvem_fiscal_client_id: data?.nuvem_fiscal_client_id || '',
+      hasNuvemFiscalSecret: Boolean(data?.nuvem_fiscal_client_secret),
+      nuvemFiscalSecretMasked: maskApiKey(data?.nuvem_fiscal_client_secret),
+      nfse_ctrib_nac: data?.nfse_ctrib_nac || '140101',
+      nfse_inscricao_municipal: data?.nfse_inscricao_municipal || '',
+      nfse_regime_tributario: data?.nfse_regime_tributario || 'mei',
+      nfse_cert_uploaded_at: data?.nfse_cert_uploaded_at || null,
+      nfse_cert_valid_until: data?.nfse_cert_valid_until || null,
       nfse_municipal_service_id: data?.nfse_municipal_service_id || '',
       nfse_municipal_service_code: data?.nfse_municipal_service_code || '',
       nfse_municipal_service_name: data?.nfse_municipal_service_name || '',
@@ -73,12 +83,15 @@ export async function POST(req: NextRequest) {
 
     const { data: existing } = await admin
       .from('tenant_payment_configs')
-      .select('asaas_api_key, asaas_webhook_token')
+      .select('asaas_api_key, asaas_webhook_token, nuvem_fiscal_client_secret')
       .eq('tenant_id', ctx.tenantId)
       .maybeSingle();
 
     const rawKey = String(body.asaas_api_key || '').trim();
     const finalKey = rawKey || existing?.asaas_api_key || null;
+
+    const rawNfSecret = String(body.nuvem_fiscal_client_secret || '').trim();
+    const finalNfSecret = rawNfSecret || existing?.nuvem_fiscal_client_secret || null;
 
     const rawWebhookToken = String(body.asaas_webhook_token || '').trim();
     const finalWebhookToken =
@@ -87,12 +100,23 @@ export async function POST(req: NextRequest) {
         ? existing.asaas_webhook_token
         : `wa_${crypto.randomUUID().replace(/-/g, '')}`);
 
-    const payload = {
+    const nfseProvider = ['asaas', 'nuvem_fiscal', 'manual_mei'].includes(body.nfse_provider)
+      ? body.nfse_provider
+      : 'asaas';
+
+    const payload: Record<string, any> = {
       tenant_id: ctx.tenantId,
       provider: 'asaas',
       environment: body.environment === 'production' ? 'production' : 'sandbox',
       asaas_api_key: finalKey,
       asaas_webhook_token: finalWebhookToken,
+      nfse_provider: nfseProvider,
+      nuvem_fiscal_env: body.nuvem_fiscal_env === 'production' ? 'production' : 'sandbox',
+      nuvem_fiscal_client_id: String(body.nuvem_fiscal_client_id || '').trim() || null,
+      nuvem_fiscal_client_secret: finalNfSecret,
+      nfse_ctrib_nac: String(body.nfse_ctrib_nac || '140101').trim(),
+      nfse_inscricao_municipal: String(body.nfse_inscricao_municipal || '').trim() || null,
+      nfse_regime_tributario: String(body.nfse_regime_tributario || 'mei').trim(),
       nfse_municipal_service_id: String(body.nfse_municipal_service_id || '').trim() || null,
       nfse_municipal_service_code: String(body.nfse_municipal_service_code || '').trim() || null,
       nfse_municipal_service_name: String(body.nfse_municipal_service_name || '').trim() || null,
