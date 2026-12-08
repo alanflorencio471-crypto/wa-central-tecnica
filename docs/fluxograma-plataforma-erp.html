@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fluxograma Completo — Plataforma ERP Multi-Tenant</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --navy: #0b2545;
+      --sky: #0284c7;
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --violet: #7c3aed;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #0b2545 0%, #133c6e 100%);
+      color: #fff;
+      padding: 28px 24px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    header h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+    header p { margin: 0; color: rgba(255,255,255,.82); font-size: 14px; }
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      margin: 20px auto 0; max-width: 1180px; padding: 0 24px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: .15s;
+    }
+    .tab-btn:hover { background: #f1f5f9; }
+    .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    main { max-width: 1180px; margin: 20px auto 60px; padding: 0 24px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .section-title { font-size: 18px; margin: 0 0 6px; }
+    .section-sub { font-size: 13px; color: var(--muted); margin: 0 0 20px; }
+
+    /* Fluxo vertical / horizontal em degraus */
+    .flow { display: flex; flex-direction: column; gap: 12px; }
+    .step {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 18px; display: grid; grid-template-columns: 44px 1fr 240px; gap: 16px;
+      align-items: start; position: relative; box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    }
+    @media (max-width: 780px) {
+      .step { grid-template-columns: 36px 1fr; }
+      .step-tools { grid-column: 1 / -1; }
+    }
+    .step-num {
+      width: 38px; height: 38px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 15px; color: #fff; background: var(--navy);
+    }
+    .step.happy .step-num { background: var(--emerald); }
+    .step.warn .step-num { background: var(--amber); }
+    .step.sad .step-num { background: var(--rose); }
+    .step.saas .step-num { background: var(--violet); }
+    .step h3 { margin: 0 0 4px; font-size: 15px; }
+    .step p { margin: 0; font-size: 13px; color: #334155; }
+    .step-tools {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 12px;
+    }
+    .step-tools strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      margin: 2px 4px 2px 0;
+    }
+    .b-sky { background: #e0f2fe; color: #0369a1; }
+    .b-emerald { background: #d1fae5; color: #047857; }
+    .b-amber { background: #fef3c7; color: #b45309; }
+    .b-rose { background: #ffe4e6; color: #be123c; }
+    .b-violet { background: #ede9fe; color: #6d28d9; }
+    .b-slate { background: #e2e8f0; color: #334155; }
+    .arrow { text-align: center; color: #94a3b8; font-size: 18px; line-height: 1; margin: -4px 0; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .card {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 15px; }
+    .card ul { margin: 0; padding-left: 18px; font-size: 13px; color: #334155; }
+    .card li { margin-bottom: 6px; }
+    .print-bar { margin-top: 12px; }
+    .print-btn {
+      background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.35);
+      padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .print-btn:hover { background: rgba(255,255,255,.25); }
+    @media print {
+      .tabs, .print-bar { display: none !important; }
+      .panel { display: block !important; page-break-after: always; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Fluxograma Completo da Plataforma ERP Multi-Tenant</h1>
+      <p>Jornada ponta a ponta: Captação → Portfólio de Clientes → Orçamento → Agenda → Campo sem Login → Cobrança → NFS-e → Financeiro &amp; Marketing</p>
+      <div class="print-bar">
+        <button class="print-btn" onclick="window.print()">Imprimir / Salvar em PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('happy', this)">1. Caminho Feliz (Ponta a Ponta)</button>
+    <button class="tab-btn" onclick="showTab('sad', this)">2. Caminhos Alternativos &amp; Tristes</button>
+    <button class="tab-btn" onclick="showTab('tools', this)">3. Mapa de Ferramentas &amp; APIs</button>
+    <button class="tab-btn" onclick="showTab('saas', this)">4. Arquitetura SaaS, Módulos &amp; Perfis</button>
+  </div>
+
+  <main>
+    <!-- TAB 1: CAMINHO FELIZ -->
+    <section id="tab-happy" class="panel active">
+      <h2 class="section-title">1. Caminho Feliz — Do Clique no Anúncio ao Dinheiro no Banco + Nota Fiscal</h2>
+      <p class="section-sub">Cada etapa mostra o que acontece, quem executa e qual tela/ferramenta da plataforma é acionada.</p>
+
+      <div class="flow">
+        <div class="step happy">
+          <div class="step-num">1</div>
+          <div>
+            <h3>Entrada do Cliente (Site, Google Ads ou Instagram)</h3>
+            <p>O cliente clica no anúncio ou acessa o site da empresa e preenche o formulário rápido de solicitação (capturando automaticamente <strong>UTM Source, UTM Campaign, GCLID/FBCLID</strong>).</p>
+          </div>
+          <div class="step-tools">
+            <strong>Ferramentas / Tela</strong>
+            <span class="badge b-sky">Site / Landing Page</span>
+            <span class="badge b-sky">/manual/solicitar?empresa=slug</span>
+            <span class="badge b-slate">API /public/leads</span>
+          </div>
+        </div>
+        <div class="arrow">↓</div>
+
+        <div class="step happy">
+          <div class="step-num">2</div>
+          <div>
+            <h3>Cadastro Automático no Portfólio de Clientes + Fila de Orçamentos</h3>
+            <p>A plataforma cria/atualiza o cliente no <strong>Portfólio de Clientes</strong> (isolado no <code>tenant_id</code> da empresa) e abre um pedido <em>Pendente</em> em <strong>Orçamentos</strong> com análise automática de serviço/BTUs.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Ferramentas / Tela</strong>
+            <span class="badge b-emerald">Portfólio (/clientes)</span>
+            <span class="badge b-emerald">Orçamentos (/orcamentos)</span>
+            <span class="badge b-slate">Supabase RLS</span>
+          </div>
+        </div>
+        <div class="arrow">↓</div>
+
+        <div class="step happy">
+          <div class="step-num">3</div>
+          <div>
+            <h3>Elaboração da Proposta &amp; Envio no WhatsApp</h3>
+            <p>Comercial ou Admin revisa os valores (usando a <strong>Tabela de Preços</strong>), define desconto PIX e clica em <strong>Enviar no WhatsApp</strong> com o link interativo da proposta.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Ferramentas / Tela</strong>
+            <span class="badge b-sky">Orçamentos (/orcamentos)</span>
+            <span class="badge b-emerald">WhatsApp (wa.me)</span>
+            <span class="badge b-sky">/proposta?token=...</span>
+          </div>
+        </div>
+        <div class="arrow">↓</div>
+
+        <div class="step happy">
+          <div class="step-num">4</div>
+          <div>
+            <h3>Aprovação do Cliente &amp; Geração Automática da OS</h3>
+            <p>Cliente aprova a proposta (opção 1). O orçamento muda para <strong>Aprovado</strong>, entra automaticamente na <strong>Agenda</strong> (aguardando data) e cria a <strong>Ordem de Serviço (OS)</strong>.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Ferramentas / Tela</strong>
+            <span class="badge b-emerald">Agenda (/agenda)</span>
+            <span class="badge b-emerald">OS (/ordens-servico)</span>
+          </div>
+        </div>
+        <div class="arrow">↓</div>
+
+        <div class="step happy">
+          <div class="step-num">5</div>
+          <div>
+            <h3>Agendamento + Envio do Link de Campo (Sem Login) ao Técnico</h3>
+            <p>Gestor define data, período (manhã/tarde/noite), aloca o técnico e clica em <strong>Link Técnico</strong> — dispara no WhatsApp o link direto <code>/manual/campo?token=...</code> sem pedir usuário nem senha.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Ferramentas / Tela</strong>
+            <span class="badge b-sky">Agenda &amp; Escala</span>
+            <span class="badge b-emerald">WhatsApp Técnico</span>
+            <span class="badge b-violet">/manual/campo?token=...</span>
+          </div>
+        </div>
+        <div class="arrow">↓</div>
+
+        <div class="step happy">
+          <div class="step-num">6</div>
+          <div>
+            <h3>Execução em Campo (A Caminho → Em Execução → Fotos → Assinatura)</h3>
+            <p>No celular, o técnico marca <strong>A Caminho</strong> (selo ao vivo aparece em Hoje, Agenda e OS), depois <strong>Em Execução</strong>, sobe <strong>fotos Antes/Depois ilimitadas</strong> de todas as máquinas e coleta a <strong>Assinatura Digital</strong> do cliente.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Ferramentas / Tela</strong>
+            <span class="badge b-violet">Tela de Campo Sem Login</span>
+            <span class="badge b-sky">Portal Cliente (/acompanhar)</span>
+            <span class="badge b-emerald">Laudo PDF (/laudo)</span>
+          </div>
+        </div>
+        <div class="arrow">↓</div>
+
+        <div class="step happy">
+          <div class="step-num">7</div>
+          <div>
+            <h3>Cobrança (PIX Taxa Zero ou Gateway Asaas com Baixa Automática)</h3>
+            <p>No <strong>Financeiro</strong>, o gestor clica em <strong>Cobrar</strong>: escolhe <strong>PIX Taxa Zero</strong> (BR Code oficial direto no Nubank/banco próprio) ou <strong>Gateway Asaas</strong> (PIX/Boleto/Cartão com baixa automática via Webhook).</p>
+          </div>
+          <div class="step-tools">
+            <strong>Ferramentas / Tela</strong>
+            <span class="badge b-emerald">Financeiro (/financeiro)</span>
+            <span class="badge b-emerald">PIX BR Code (R$ 0,00)</span>
+            <span class="badge b-sky">Asaas API + Webhook</span>
+          </div>
+        </div>
+        <div class="arrow">↓</div>
+
+        <div class="step happy">
+          <div class="step-num">8</div>
+          <div>
+            <h3>Emissão da Nota Fiscal (NFS-e) &amp; Envio do PDF/XML</h3>
+            <p>No mesmo lançamento, clica em <strong>NFS-e</strong>: emite em 1 clique via <strong>Nuvem Fiscal (Emissor Nacional MEI + Certificado A1)</strong> ou <strong>Asaas</strong> — ou usa o atalho <strong>Copiar dados + Abrir Emissor Nacional Gov.br</strong>.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Ferramentas / Tela</strong>
+            <span class="badge b-violet">Nuvem Fiscal (nfse.gov.br)</span>
+            <span class="badge b-sky">Asaas NFS-e</span>
+            <span class="badge b-slate">Atalho MEI Gov.br</span>
+          </div>
+        </div>
+        <div class="arrow">↓</div>
+
+        <div class="step happy">
+          <div class="step-num">9</div>
+          <div>
+            <h3>Fechamento Financeiro, Participação (15%) &amp; ROI de Marketing</h3>
+            <p>Com o pagamento confirmado, o <strong>Fluxo de Caixa</strong> atualiza saldo, calcula automaticamente <strong>Participação/Comissão (15%)</strong>, reembolso de tráfego pago e <strong>ROAS</strong> em <strong>Marketing &amp; Campanhas</strong>.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Ferramentas / Tela</strong>
+            <span class="badge b-emerald">Financeiro (/financeiro)</span>
+            <span class="badge b-sky">Marketing (/marketing)</span>
+            <span class="badge b-slate">PDF Executivo</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CAMINHOS ALTERNATIVOS / TRISTES -->
+    <section id="tab-sad" class="panel">
+      <h2 class="section-title">2. Caminhos Alternativos &amp; Tristes (Exceções do Mundo Real)</h2>
+      <p class="section-sub">Tudo o que pode sair do caminho feliz e como a plataforma trata cada cenário sem perder controle.</p>
+
+      <div class="flow">
+        <div class="step warn">
+          <div class="step-num">A</div>
+          <div>
+            <h3>Cliente clicou direto no WhatsApp (sem preencher formulário do site)</h3>
+            <p>O contato chega no celular sem passar pelo servidor. <strong>Ação:</strong> cadastrar o cliente em <strong>Portfólio de Clientes</strong> ou abrir <strong>+ Novo Orçamento</strong>, ou trocar os botões diretos do site pelo link <code>/manual/solicitar?empresa=slug</code>.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Tratamento</strong>
+            <span class="badge b-amber">Cadastro rápido ERP</span>
+            <span class="badge b-sky">/manual/solicitar</span>
+          </div>
+        </div>
+
+        <div class="step warn">
+          <div class="step-num">B</div>
+          <div>
+            <h3>Cliente tem dúvida, quer negociar, visita técnica ou pede NRs (SST)</h3>
+            <p>Cliente escolhe opção 2 ou 3 na proposta. O comercial usa os templates prontos de WhatsApp (<em>Dúvida, Negociação, Visita Técnica, Pasta NR-35/NR-10/ASO, Aguardando máquina/obra</em>) e acompanha no <strong>Visão Funil</strong>.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Tratamento</strong>
+            <span class="badge b-amber">Follow-up WhatsApp</span>
+            <span class="badge b-sky">Visão Funil (/portfolio)</span>
+          </div>
+        </div>
+
+        <div class="step sad">
+          <div class="step-num">C</div>
+          <div>
+            <h3>Cliente recusa o orçamento (Perda Comercial)</h3>
+            <p>Ao marcar como <strong>Recusado</strong>, a plataforma exige <strong>justificativa obrigatória</strong> (ex.: Preço, Prazo, Segurança do Trabalho / SST / NR, Concorrência) para gerar inteligência comercial.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Tratamento</strong>
+            <span class="badge b-rose">Motivo Obrigatório</span>
+            <span class="badge b-slate">Histórico Orçamentos</span>
+          </div>
+        </div>
+
+        <div class="step warn">
+          <div class="step-num">D</div>
+          <div>
+            <h3>Imprevisto ou serviço adicional encontrado em campo</h3>
+            <p>Durante o atendimento, o técnico descobre peça queimada ou tubulação extra. Ele registra em <strong>Imprevistos / Adicionais</strong> (com valor e foto) na tela de campo; o status muda para <em>Aguardando Aprovação</em> e o valor soma ao total da OS.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Tratamento</strong>
+            <span class="badge b-amber">Aba Imprevistos</span>
+            <span class="badge b-sky">Portal /acompanhar</span>
+          </div>
+        </div>
+
+        <div class="step warn">
+          <div class="step-num">E</div>
+          <div>
+            <h3>Pagamento Parcial (50% sinal + 50% entrega) ou Atraso</h3>
+            <p>Em vez de duplicar linhas no Financeiro, o gestor usa <strong>+ Parcial</strong> na mesma linha (mostra progresso ex.: <code>Parcial 50%</code> e libera comissão proporcional). Se vencer sem pagar, muda automaticamente para <strong>Atrasado</strong>.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Tratamento</strong>
+            <span class="badge b-amber">Botão + Parcial</span>
+            <span class="badge b-rose">Alerta Atrasado</span>
+          </div>
+        </div>
+
+        <div class="step sad">
+          <div class="step-num">F</div>
+          <div>
+            <h3>Erro na Prefeitura / NFS-e rejeitada ou MEI sem Certificado A1</h3>
+            <p>Se a API retornar erro fiscal (ex.: falta de Inscrição Municipal ou CPF/CNPJ inválido), a mensagem oficial aparece no modal de NFS-e. Para MEI sem Certificado A1, o botão <strong>Copiar dados + Abrir Emissor Nacional</strong> resolve em 1 minuto sem travar o faturamento.</p>
+          </div>
+          <div class="step-tools">
+            <strong>Tratamento</strong>
+            <span class="badge b-rose">Log de erro no modal</span>
+            <span class="badge b-sky">Fallback Gov.br MEI</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FERRAMENTAS E APIS -->
+    <section id="tab-tools" class="panel">
+      <h2 class="section-title">3. Mapa de Ferramentas, Integrações &amp; Responsabilidades</h2>
+      <p class="section-sub">Como cada peça externa conversa com a plataforma — sem misturar dados entre empresas.</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>🌐 Captação &amp; Marketing</h3>
+          <ul>
+            <li><strong>Site / Landing Page:</strong> envia leads para <code>/manual/api/public/leads</code> ou <code>/manual/solicitar?empresa=slug</code>.</li>
+            <li><strong>Google Ads &amp; Meta Ads:</strong> sincronização de gastos/cliques em <code>/manual/marketing</code> + cálculo de ROAS.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>💬 Comunicação (WhatsApp)</h3>
+          <ul>
+            <li><strong>Cada empresa usa seu próprio WhatsApp</strong> configurado em <em>Gestão → Minha Empresa</em> (zero vazamento entre tenants).</li>
+            <li>Links prontos para: Proposta, Agendamento, Link de Campo do Técnico, A Caminho, Laudo PDF e Cobrança PIX.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>💳 Pagamentos &amp; Recebimentos</h3>
+          <ul>
+            <li><strong>PIX Taxa Zero (BR Code):</strong> gera Copia e Cola oficial do Banco Central direto para a chave da empresa (Nubank, Itaú, Inter, etc.).</li>
+            <li><strong>Asaas Gateway:</strong> PIX, Boleto e Cartão com <strong>baixa automática</strong> via Webhook (<code>/api/webhooks/asaas</code>).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>🧾 Emissão de Nota Fiscal (NFS-e)</h3>
+          <ul>
+            <li><strong>Nuvem Fiscal:</strong> Emissor Nacional MEI (<code>nfse.gov.br</code>) + Prefeituras com Certificado Digital A1 (até 100 notas/mês grátis).</li>
+            <li><strong>Asaas NFS-e:</strong> emissão unificada com a cobrança.</li>
+            <li><strong>Manual MEI:</strong> atalho 1-clique com cópia dos dados para o Portal Nacional Gov.br.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SAAS, MODULOS E PERFIS -->
+    <section id="tab-saas" class="panel">
+      <h2 class="section-title">4. Arquitetura SaaS — Módulos Contratados &amp; Camadas de Acesso</h2>
+      <p class="section-sub">Como você vende a plataforma sob medida para cada empresa cliente.</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>🧩 Módulos Configuráveis por Empresa (/super-admin)</h3>
+          <ul>
+            <li><strong>Preset Completo:</strong> todos os 9 módulos ativos.</li>
+            <li><strong>Preset Enxuto (ex.: Agenda + Recebimentos + NFS-e + Clientes):</strong> empresa enxerga só Hoje, Portfólio de Clientes, Agenda, Financeiro/NFS-e e Minha Empresa.</li>
+            <li><strong>100% Isolado:</strong> banco multi-tenant com RLS (<code>tenant_id</code>), domínio próprio opcional e identidade visual (logo + cores).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>🔐 Camadas e Perfis de Usuário</h3>
+          <ul>
+            <li><strong>ADM Master (Super-Admin):</strong> exclusivo do dono do SaaS — cria/exclui empresas, ativa módulos, domínios e cobrança SaaS.</li>
+            <li><strong>Proprietário / Admin:</strong> acesso total dentro da própria empresa (incluindo Financeiro, NFS-e e Equipe).</li>
+            <li><strong>Orçamentista (Comercial):</strong> Clientes, Orçamentos, Funil, Marketing, Agenda e Contratos (sem Financeiro).</li>
+            <li><strong>Técnico:</strong> Agenda, OS em Campo (sem valores) e Base Técnica — ou acesso direto sem login por token da OS.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function showTab(id, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+  </script>
+</body>
+</html>

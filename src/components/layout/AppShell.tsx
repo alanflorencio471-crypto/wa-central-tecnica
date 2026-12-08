@@ -25,6 +25,7 @@ import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
 import { useTenant } from '@/components/tenant/TenantProvider';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
+import { PageHelpButton } from '@/components/layout/PageHelpButton';
 import { getSegmentConfig } from '@/lib/segments';
 import { isModuleEnabled, type TenantModuleKey } from '@/lib/modules';
 
@@ -376,29 +377,38 @@ export function AppShell({ children, userName, role }: AppShellProps) {
 
       {/* ÁREA PRINCIPAL */}
       <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden lg:pl-56 pb-20 lg:pb-8">
-        {/* BARRA DE SUB-ABAS CONTEXTUAIS (ESTILO LINEAR / STRIPE) */}
-        {activeSubTabs.length > 0 && (
-          <div className="bg-white border-b border-slate-200 lg:sticky lg:top-0 z-20">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto">
-              {activeSubTabs.map((tab) => {
-                const isTabActive = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-                return (
-                  <Link
-                    key={tab.href}
-                    href={tab.href}
-                    className={`px-3 py-3 text-xs font-semibold whitespace-nowrap border-b-2 transition ${
-                      isTabActive
-                        ? 'border-slate-900 text-slate-900'
-                        : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
-                    }`}
-                  >
-                    {tab.label}
-                  </Link>
-                );
-              })}
+        {/* BARRA SUPERIOR CONTEXTUAL (SUB-ABAS + BOTÃO MANUAL DE AJUDA) */}
+        <div className="bg-white border-b border-slate-200 lg:sticky lg:top-0 z-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-2 min-h-[44px]">
+            <div className="flex items-center gap-1 overflow-x-auto">
+              {activeSubTabs.length > 0 ? (
+                activeSubTabs.map((tab) => {
+                  const isTabActive = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+                  return (
+                    <Link
+                      key={tab.href}
+                      href={tab.href}
+                      className={`px-3 py-3 text-xs font-semibold whitespace-nowrap border-b-2 transition ${
+                        isTabActive
+                          ? 'border-slate-900 text-slate-900'
+                          : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
+                      }`}
+                    >
+                      {tab.label}
+                    </Link>
+                  );
+                })
+              ) : (
+                <span className="text-xs font-semibold text-slate-500 py-2">
+                  {activeArea?.label || 'Central Operacional'}
+                </span>
+              )}
+            </div>
+            <div className="hidden lg:flex items-center shrink-0 py-1.5">
+              <PageHelpButton />
             </div>
           </div>
-        )}
+        </div>
 
         <div className="max-w-7xl w-full mx-auto p-4 sm:p-6">
           {TECH_BANNER_ROUTES.some((p) => pathname.startsWith(p)) && <ActiveEquipmentBanner />}

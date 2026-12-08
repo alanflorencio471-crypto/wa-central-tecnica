@@ -394,6 +394,37 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
                                   : 'Todos'}
                                 )
                               </button>
+                              {t.id !== '631cc317-1b0e-4ab7-b222-cd61a51cce8c' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (
+                                      !window.confirm(
+                                        `Excluir permanentemente a empresa "${t.company_name}" e seus usuários exclusivos?`
+                                      )
+                                    )
+                                      return;
+                                    const res = await fetch('/manual/api/super-admin/tenants', {
+                                      method: 'POST',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({
+                                        action: 'delete_tenant',
+                                        tenantId: t.id,
+                                      }),
+                                    });
+                                    const data = await res.json();
+                                    if (!res.ok) {
+                                      alert(data?.error || 'Erro ao excluir empresa.');
+                                    } else {
+                                      setTenants((prev) => prev.filter((item) => item.id !== t.id));
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium"
+                                  title="Excluir empresa"
+                                >
+                                  <Trash2 className="w-2.5 h-2.5" /> Excluir
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>

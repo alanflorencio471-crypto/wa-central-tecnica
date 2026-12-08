@@ -336,6 +336,53 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, tenant: updated });
     }
 
+    // 6. Excluir empresa (tenant) de teste / cancelada
+    if (action === 'delete_tenant') {
+      const { tenantId } = body;
+      if (!tenantId) {
+        return NextResponse.json({ error: 'tenantId obrigatório.' }, { status: 400 });
+      }
+      if (tenantId === '631cc317-1b0e-4ab7-b222-cd61a51cce8c') {
+        return NextResponse.json(
+          { error: 'A empresa matriz principal não pode ser excluída por aqui.' },
+          { status: 400 }
+        );
+      }
+
+      const { data: members } = await admin
+        .from('tenant_memberships')
+        .select('user_id')
+        .eq('tenant_id', tenantId);
+
+      await admin.from('subscriptions').delete().eq('tenant_id', tenantId);
+      await admin.from('tenant_domains').delete().eq('tenant_id', tenantId);
+      await admin.from('tenant_pricing_configs').delete().eq('tenant_id', tenantId);
+      await admin.from('tenant_agenda_configs').delete().eq('tenant_id', tenantId);
+      await admin.from('tenant_memberships').delete().eq('tenant_id', tenantId);
+
+      const { error: delErr } = await admin.from('tenants').delete().eq('id', tenantId);
+      if (delErr) {
+        return NextResponse.json({ error: delErr.message }, { status: 500 });
+      }
+
+      // Remove usuários órfãos que pertenciam apenas a essa empresa
+      for (const m of members || []) {
+        if (m.user_id === authCtx.user.id) continue;
+        const { data: other } = await admin
+          .from('tenant_memberships')
+          .select('id')
+          .eq('user_id', m.user_id)
+          .limit(1);
+        if (!other || other.length === 0) {
+          await admin.from('user_roles').delete().eq('user_id', m.user_id);
+          await admin.from('profiles').delete().eq('id', m.user_id);
+          await admin.auth.admin.deleteUser(m.user_id).catch(() => {});
+        }
+      }
+
+      return NextResponse.json({ success: true, deletedTenantId: tenantId });
+    }
+
     return NextResponse.json({ error: 'Ação inválida.' }, { status: 400 });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Erro na operação Super-Admin.' }, { status: 500 });
