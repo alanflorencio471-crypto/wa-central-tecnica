@@ -1,0 +1,93 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { isAdminOrCommercial } from '@/lib/security';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+  if (!isAdminOrCommercial(ctx.role)) {
+    return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
+  }
+
+  const admin = createAdminSupabase();
+  const { data, error } = await admin
+    .from('customers')
+    .select('*')
+    .eq('tenant_id', ctx.tenantId)
+    .order('created_at', { ascending: false })
+    .limit(500);
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ customers: data || [] });
+}
+
+export async function POST(req: NextRequest) {
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+  if (!isAdminOrCommercial(ctx.role)) {
+    return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
+  }
+
+  try {
+    const body = await req.json();
+    const id = body.id ? String(body.id).trim() : null;
+    const name = String(body.name || '').trim();
+    if (!name) {
+      return NextResponse.json({ error: 'Informe o nome ou razão social do cliente.' }, { status: 400 });
+    }
+
+    const payload: Record<string, any> = {
+      tenant_id: ctx.tenantId,
+      name,
+      phone: String(body.phone || '').replace(/\D/g, '') || null,
+      city: String(body.city || '').trim() || null,
+      address: String(body.address || '').trim() || null,
+      cpf_cnpj: String(body.cpf_cnpj || '').trim() || null,
+      email: String(body.email || '').trim() || null,
+      notes: String(body.notes || '').trim() || null,
+      updated_at: new Date().toISOString(),
+    };
+
+    const admin = createAdminSupabase();
+    if (id) {
+      const { data, error } = await admin
+        .from('customers')
+        .update(payload)
+        .eq('id', id)
+        .eq('tenant_id', ctx.tenantId)
+        .select('*')
+        .single();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true, customer: data });
+    }
+
+    const { data, error } = await admin.from('customers').insert(payload).select('*').single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ success: true, customer: data });
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message || 'Erro ao salvar cliente.' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+  if (!isAdminOrCommercial(ctx.role)) {
+    return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
+  }
+
+  const id = req.nextUrl.searchParams.get('id');
+  if (!id) return NextResponse.json({ error: 'id obrigatório.' }, { status: 400 });
+
+  const admin = createAdminSupabase();
+  const { error } = await admin
+    .from('customers')
+    .delete()
+    .eq('id', id)
+    .eq('tenant_id', ctx.tenantId);
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ success: true });
+}

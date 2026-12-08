@@ -25,7 +25,30 @@ export interface OrganizationSettings {
   responsible_name?: string;
   technical_registry?: string;
   segment?: string;
+  enabled_modules?: string[] | null;
 }
+
+export const BLANK_ORGANIZATION: OrganizationSettings = {
+  slug: 'empresa',
+  company_name: 'Minha Empresa',
+  trade_name: '',
+  cnpj: '',
+  phone: '',
+  whatsapp: '',
+  email: '',
+  website: '',
+  city: '',
+  state: 'SP',
+  service_regions: [],
+  pix_key: '',
+  pix_key_type: 'CNPJ',
+  pix_receiver: '',
+  pix_bank: '',
+  warranty_days: 90,
+  primary_color: '#0B2545',
+  warranty_terms: 'Garantia legal de 90 dias sobre os serviços prestados.',
+  enabled_modules: null,
+};
 
 export const DEFAULT_ORGANIZATION: OrganizationSettings = {
   id: '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
@@ -70,10 +93,18 @@ export async function getOrganizationSettings(identifier = 'wa-climatizacao'): P
     const { data: tenantData, error: tenantErr } = await tenantQuery.maybeSingle();
 
     if (!tenantErr && tenantData) {
-      return {
-        ...DEFAULT_ORGANIZATION,
-        ...tenantData,
-      };
+      // Nunca herda telefone, WhatsApp, CNPJ ou PIX da W.A. Climatização em outras empresas!
+      const base =
+        tenantData.id === DEFAULT_ORGANIZATION.id || tenantData.slug === DEFAULT_ORGANIZATION.slug
+          ? DEFAULT_ORGANIZATION
+          : BLANK_ORGANIZATION;
+      const merged: any = { ...base };
+      for (const [k, v] of Object.entries(tenantData)) {
+        if (v !== null && v !== undefined) {
+          merged[k] = v;
+        }
+      }
+      return merged as OrganizationSettings;
     }
 
     // 2. Fallback legado (organization_settings) enquanto Fase 2/3 não é aplicada

@@ -114,7 +114,7 @@ export function msgContract(p: {
   baseUrl?: string;
   format?: 'resumo' | 'completo';
 }) {
-  const brand = p.companyName || 'W.A. Climatização';
+  const brand = p.companyName || 'nossa equipe';
   const greeting = p.contactName ? firstName(p.contactName) : firstName(p.partnerName);
   const amountLine =
     p.monthlyAmount > 0 ? `*Valor:* ${brl(p.monthlyAmount)} / ciclo` : '';
@@ -155,7 +155,7 @@ export function msgProposal(p: {
   quoteToken?: string | null;
   companyName?: string;
 }) {
-  const brand = p.companyName || 'W.A. Climatização';
+  const brand = p.companyName || 'nossa equipe';
   const pix = p.totalPix > 0 && p.totalPix < p.total ? ` ou *${brl(p.totalPix)} no PIX*` : '';
   return [
     `Olá, ${firstName(p.customerName)}! Aqui é da ${brand}.`,

@@ -17,6 +17,12 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { TENANT_SEGMENT_LIST } from '@/lib/segments';
+import {
+  ALL_MODULE_KEYS,
+  MODULE_PRESETS,
+  TENANT_MODULES,
+  type TenantModuleKey,
+} from '@/lib/modules';
 
 interface DomainRow {
   id: string;
@@ -67,6 +73,12 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [domains, setDomains] = useState<DomainRow[]>([]);
   const [showCreate, setShowCreate] = useState(false);
+  const [modulesModal, setModulesModal] = useState<{
+    tenantId: string;
+    companyName: string;
+    selected: TenantModuleKey[];
+  } | null>(null);
+  const [savingModules, setSavingModules] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({
@@ -360,6 +372,28 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
                               >
                                 <Globe className="w-2.5 h-2.5" /> + Domínio
                               </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setModulesModal({
+                                    tenantId: t.id,
+                                    companyName: t.company_name,
+                                    selected:
+                                      Array.isArray((t as any).enabled_modules) &&
+                                      (t as any).enabled_modules.length > 0
+                                        ? ((t as any).enabled_modules as TenantModuleKey[])
+                                        : [...ALL_MODULE_KEYS],
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100 font-medium"
+                              >
+                                Módulos (
+                                {Array.isArray((t as any).enabled_modules) &&
+                                (t as any).enabled_modules.length > 0
+                                  ? `${(t as any).enabled_modules.length}/${ALL_MODULE_KEYS.length}`
+                                  : 'Todos'}
+                                )
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -551,6 +585,131 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {modulesModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Módulos ativos — {modulesModal.companyName}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Escolha exatamente quais módulos esta empresa enxerga na plataforma.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModulesModal(null)}
+                className="text-slate-400 hover:text-slate-700 text-sm px-2"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="flex flex-wrap gap-1.5">
+                {MODULE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() =>
+                      setModulesModal((prev) =>
+                        prev ? { ...prev, selected: [...preset.modules] } : null
+                      )
+                    }
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+                {TENANT_MODULES.map((m) => {
+                  const checked = modulesModal.selected.includes(m.key);
+                  return (
+                    <label
+                      key={m.key}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${
+                        checked
+                          ? 'border-slate-900 bg-slate-50'
+                          : 'border-slate-200 hover:bg-slate-50/50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setModulesModal((prev) => {
+                            if (!prev) return null;
+                            const next = prev.selected.includes(m.key)
+                              ? prev.selected.filter((k) => k !== m.key)
+                              : [...prev.selected, m.key];
+                            return { ...prev, selected: next };
+                          })
+                        }
+                        className="mt-0.5 rounded border-slate-300"
+                      />
+                      <div className="min-w-0">
+                        <span className="font-semibold text-slate-900 block">{m.label}</span>
+                        <span className="text-[10px] text-slate-500 block leading-snug">
+                          {m.description}
+                        </span>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setModulesModal(null)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-200 text-slate-600 font-medium"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={savingModules || modulesModal.selected.length === 0}
+                  onClick={async () => {
+                    setSavingModules(true);
+                    try {
+                      const res = await fetch('/manual/api/super-admin/tenants', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'change_modules',
+                          tenantId: modulesModal.tenantId,
+                          enabledModules: modulesModal.selected,
+                        }),
+                      });
+                      const data = await res.json();
+                      if (!res.ok) {
+                        alert(data?.error || 'Erro ao salvar módulos.');
+                      } else {
+                        setTenants((prev) =>
+                          prev.map((item) =>
+                            item.id === modulesModal.tenantId
+                              ? ({ ...item, enabled_modules: modulesModal.selected } as any)
+                              : item
+                          )
+                        );
+                        setModulesModal(null);
+                      }
+                    } finally {
+                      setSavingModules(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {savingModules ? 'Salvando...' : 'Salvar Módulos'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

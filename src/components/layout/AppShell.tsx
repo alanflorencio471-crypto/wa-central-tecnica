@@ -26,6 +26,7 @@ import { UserRole } from '@/modules/iam/types';
 import { useTenant } from '@/components/tenant/TenantProvider';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { getSegmentConfig } from '@/lib/segments';
+import { isModuleEnabled, type TenantModuleKey } from '@/lib/modules';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -37,6 +38,7 @@ interface SubTab {
   href: string;
   label: string;
   roles: UserRole[];
+  moduleKey?: TenantModuleKey;
 }
 
 interface AreaGroup {
@@ -45,6 +47,7 @@ interface AreaGroup {
   href: string;
   icon: any;
   roles: UserRole[];
+  moduleKey?: TenantModuleKey;
   tabs: SubTab[];
 }
 
@@ -64,11 +67,12 @@ const AREAS: AreaGroup[] = [
     icon: Briefcase,
     roles: ['admin', 'commercial'],
     tabs: [
-      { href: '/orcamentos', label: 'Orçamentos', roles: ['admin', 'commercial'] },
-      { href: '/portfolio', label: 'Visão Funil', roles: ['admin', 'commercial'] },
-      { href: '/marketing', label: 'Marketing & Campanhas', roles: ['admin', 'commercial'] },
-      { href: '/precos', label: 'Tabela de Preços', roles: ['admin', 'commercial'] },
-      { href: '/apresentacao', label: 'Apresentação', roles: ['admin', 'commercial', 'client'] },
+      { href: '/clientes', label: 'Portfólio de Clientes', roles: ['admin', 'commercial'], moduleKey: 'clientes' },
+      { href: '/orcamentos', label: 'Orçamentos', roles: ['admin', 'commercial'], moduleKey: 'comercial' },
+      { href: '/portfolio', label: 'Visão Funil', roles: ['admin', 'commercial'], moduleKey: 'comercial' },
+      { href: '/marketing', label: 'Marketing & Campanhas', roles: ['admin', 'commercial'], moduleKey: 'marketing' },
+      { href: '/precos', label: 'Tabela de Preços', roles: ['admin', 'commercial'], moduleKey: 'comercial' },
+      { href: '/apresentacao', label: 'Apresentação', roles: ['admin', 'commercial', 'client'], moduleKey: 'comercial' },
     ],
   },
   {
@@ -78,10 +82,10 @@ const AREAS: AreaGroup[] = [
     icon: CalendarClock,
     roles: ['admin', 'commercial', 'technician'],
     tabs: [
-      { href: '/agenda', label: 'Agenda & Escala', roles: ['admin', 'commercial', 'technician'] },
-      { href: '/ordens-servico', label: 'Ordens de Serviço', roles: ['admin', 'technician'] },
-      { href: '/contratos', label: 'Contratos Corporativos', roles: ['admin', 'commercial', 'technician'] },
-      { href: '/estoque', label: 'Minha Van / Estoque', roles: ['technician'] },
+      { href: '/agenda', label: 'Agenda & Escala', roles: ['admin', 'commercial', 'technician'], moduleKey: 'agenda' },
+      { href: '/ordens-servico', label: 'Ordens de Serviço', roles: ['admin', 'technician'], moduleKey: 'ordens_servico' },
+      { href: '/contratos', label: 'Contratos Corporativos', roles: ['admin', 'commercial', 'technician'], moduleKey: 'contratos' },
+      { href: '/estoque', label: 'Minha Van / Estoque', roles: ['technician'], moduleKey: 'estoque' },
     ],
   },
   {
@@ -90,6 +94,7 @@ const AREAS: AreaGroup[] = [
     href: '/assistente',
     icon: BookOpen,
     roles: ['admin', 'commercial', 'technician'],
+    moduleKey: 'base_tecnica',
     tabs: [
       { href: '/assistente', label: 'IA Técnica', roles: ['admin', 'technician'] },
       { href: '/scanner', label: 'Ler Etiqueta', roles: ['admin', 'technician'] },
@@ -108,12 +113,12 @@ const AREAS: AreaGroup[] = [
     icon: Settings,
     roles: ['admin'],
     tabs: [
-      { href: '/financeiro', label: 'Financeiro', roles: ['admin'] },
+      { href: '/financeiro', label: 'Financeiro', roles: ['admin'], moduleKey: 'financeiro' },
       { href: '/configuracoes', label: 'Minha Empresa', roles: ['admin'] },
       { href: '/admin', label: 'Equipe & Cadastros', roles: ['admin'] },
-      { href: '/estoque', label: 'Estoque', roles: ['admin'] },
-      { href: '/contratos', label: 'Contratos Corporativos', roles: ['admin'] },
-      { href: '/pmoc', label: 'Contratos PMOC', roles: ['admin'] },
+      { href: '/estoque', label: 'Estoque', roles: ['admin'], moduleKey: 'estoque' },
+      { href: '/contratos', label: 'Contratos Corporativos', roles: ['admin'], moduleKey: 'contratos' },
+      { href: '/pmoc', label: 'Contratos PMOC', roles: ['admin'], moduleKey: 'contratos' },
     ],
   },
 ];
@@ -152,22 +157,28 @@ export function AppShell({ children, userName, role }: AppShellProps) {
 
   const segmentCfg = getSegmentConfig(tenant?.segment);
 
+  const enabledModules = tenant?.enabled_modules;
+
   const visibleAreas = AREAS.filter((area) => {
     if (!area.roles.includes(menuRole)) return false;
+    if (area.moduleKey && !isModuleEnabled(enabledModules, area.moduleKey)) return false;
     if (area.id === 'base-tecnica' && !segmentCfg.showHvacKnowledgeBase) return false;
     return true;
-  }).map((area) => {
-    const allowedTabs = area.tabs.filter((t) => {
-      if (!t.roles.includes(menuRole)) return false;
-      if (t.href === '/pmoc' && !segmentCfg.showPmoc) return false;
-      return true;
-    });
-    const defaultHref =
-      area.id === 'base-tecnica' && menuRole === 'commercial'
-        ? '/equipamentos'
-        : allowedTabs[0]?.href || area.href;
-    return { ...area, href: defaultHref, tabs: allowedTabs };
-  });
+  })
+    .map((area) => {
+      const allowedTabs = area.tabs.filter((t) => {
+        if (!t.roles.includes(menuRole)) return false;
+        if (t.moduleKey && !isModuleEnabled(enabledModules, t.moduleKey)) return false;
+        if (t.href === '/pmoc' && !segmentCfg.showPmoc) return false;
+        return true;
+      });
+      const defaultHref =
+        area.id === 'base-tecnica' && menuRole === 'commercial'
+          ? '/equipamentos'
+          : allowedTabs[0]?.href || area.href;
+      return { ...area, href: defaultHref, tabs: allowedTabs };
+    })
+    .filter((area) => area.id === 'hoje' || area.tabs.length > 0);
 
   const activeArea = visibleAreas.find((area) => {
     if (pathname === area.href || pathname.startsWith(`${area.href}/`)) return true;

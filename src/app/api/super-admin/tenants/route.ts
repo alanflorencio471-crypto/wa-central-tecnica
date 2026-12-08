@@ -299,6 +299,43 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, tenant: updated });
     }
 
+    // 5. Configurar módulos ativos por empresa (Feature Flags Multi-Tenant)
+    if (action === 'change_modules') {
+      const { tenantId, enabledModules } = body;
+      if (!tenantId || !Array.isArray(enabledModules)) {
+        return NextResponse.json({ error: 'tenantId ou enabledModules inválido.' }, { status: 400 });
+      }
+      const cleanModules = enabledModules.map((m: any) => String(m).trim()).filter(Boolean);
+      const { data: updated, error: upErr } = await admin
+        .from('tenants')
+        .update({ enabled_modules: cleanModules, updated_at: new Date().toISOString() })
+        .eq('id', tenantId)
+        .select('*')
+        .single();
+
+      if (upErr) {
+        return NextResponse.json(
+          {
+            error: upErr.message.includes('enabled_modules')
+              ? 'Execute a migration 20261208_01_tenant_modules.sql no Supabase para habilitar módulos por empresa.'
+              : upErr.message,
+          },
+          { status: 400 }
+        );
+      }
+
+      await logAuditEvent({
+        tenantId,
+        actorId: authCtx.user.id,
+        action: 'super_admin.change_modules',
+        entityType: 'tenant',
+        entityId: tenantId,
+        details: { enabledModules: cleanModules },
+      });
+
+      return NextResponse.json({ success: true, tenant: updated });
+    }
+
     return NextResponse.json({ error: 'Ação inválida.' }, { status: 400 });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Erro na operação Super-Admin.' }, { status: 500 });
