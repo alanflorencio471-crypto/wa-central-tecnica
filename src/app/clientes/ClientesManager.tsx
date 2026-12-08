@@ -13,8 +13,10 @@ import {
   Loader2,
   Building2,
   Wrench,
+  BookOpen,
 } from 'lucide-react';
 import { waLinkToCustomer } from '@/lib/agenda';
+import { CustomerDossierDrawer } from '@/components/clientes/CustomerDossierDrawer';
 
 export interface CustomerPortfolioItem {
   id: string;
@@ -25,6 +27,7 @@ export interface CustomerPortfolioItem {
   cpf_cnpj?: string;
   email?: string;
   notes?: string;
+  share_token?: string | null;
   created_at?: string;
   quotesCount: number;
   workOrdersCount: number;
@@ -37,12 +40,15 @@ function brl(v: number) {
 
 export function ClientesManager({
   initialCustomers,
+  segment,
 }: {
   initialCustomers: CustomerPortfolioItem[];
+  segment?: string;
 }) {
   const [customers, setCustomers] = useState<CustomerPortfolioItem[]>(initialCustomers);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [dossierCustomer, setDossierCustomer] = useState<CustomerPortfolioItem | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -233,6 +239,14 @@ export function ClientesManager({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setDossierCustomer(c)}
+                    className="h-8 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1 transition"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    {segment === 'educacao' ? 'Aulas & Evolução' : segment === 'saude_estetica' ? 'Prontuário' : 'Dossiê'}
+                  </button>
                   {waUrl && (
                     <a
                       href={waUrl}
@@ -383,6 +397,13 @@ export function ClientesManager({
             </form>
           </div>
         </div>
+      )}
+      {dossierCustomer && (
+        <CustomerDossierDrawer
+          customer={dossierCustomer}
+          segment={segment}
+          onClose={() => setDossierCustomer(null)}
+        />
       )}
     </div>
   );

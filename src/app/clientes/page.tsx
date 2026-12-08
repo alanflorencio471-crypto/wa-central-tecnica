@@ -69,6 +69,7 @@ export default async function ClientesPage() {
       cpf_cnpj: c.cpf_cnpj || '',
       email: c.email || '',
       notes: c.notes || '',
+      share_token: c.share_token || null,
       created_at: c.created_at,
       quotesCount: relQuotes.length,
       workOrdersCount: relWOs.length,
@@ -86,7 +87,7 @@ export default async function ClientesPage() {
           title={skill.labels.portfolioTitle}
           description={`Base de ${skill.labels.customers.toLowerCase()} da empresa com dados fiscais (CPF/CNPJ), contato rápido e histórico.`}
         />
-        <ClientesManager initialCustomers={portfolio} />
+        <ClientesManager initialCustomers={portfolio} segment={org.segment} />
       </div>
     </AppShell>
   );
