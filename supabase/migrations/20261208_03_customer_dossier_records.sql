@@ -36,5 +36,19 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.customer_records TO authenticated
 DROP POLICY IF EXISTS "tenant_customer_records_all" ON public.customer_records;
 CREATE POLICY "tenant_customer_records_all" ON public.customer_records
   FOR ALL TO authenticated
-  USING (public.has_tenant_access(tenant_id))
-  WITH CHECK (public.has_tenant_access(tenant_id));
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.tenant_memberships tm
+      WHERE tm.tenant_id = customer_records.tenant_id
+        AND tm.user_id = auth.uid()
+        AND tm.status = 'active'
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.tenant_memberships tm
+      WHERE tm.tenant_id = customer_records.tenant_id
+        AND tm.user_id = auth.uid()
+        AND tm.status = 'active'
+    )
+  );

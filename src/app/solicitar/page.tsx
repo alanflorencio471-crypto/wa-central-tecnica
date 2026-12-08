@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { Metadata } from 'next';
 import { getOrganizationSettings } from '@/lib/organization';
 import { resolveTenantByHost } from '@/lib/tenant-domain';
+import { getBusinessSkill } from '@/lib/business-skills';
 import { SolicitarOrcamentoForm } from './SolicitarOrcamentoForm';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,7 @@ export default async function SolicitarOrcamentoPage({
   }
 
   const org = await getOrganizationSettings(tenantIdentifier);
+  const skill = getBusinessSkill(org.segment, org.slug);
 
   return (
     <SolicitarOrcamentoForm
@@ -47,6 +49,10 @@ export default async function SolicitarOrcamentoPage({
       phone={org.phone}
       whatsapp={org.whatsapp}
       serviceRegions={org.service_regions || []}
+      serviceOptions={skill.labels.publicServiceOptions}
+      subtitle={skill.labels.publicFormSubtitle}
+      itemLabel={skill.labels.itemLabel}
+      itemPlaceholder={skill.labels.itemPlaceholder}
     />
   );
 }

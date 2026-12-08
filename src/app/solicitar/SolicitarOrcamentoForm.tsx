@@ -23,15 +23,19 @@ interface Props {
   phone?: string;
   whatsapp?: string;
   serviceRegions?: string[];
+  serviceOptions?: string[];
+  subtitle?: string;
+  itemLabel?: string;
+  itemPlaceholder?: string;
 }
 
-const SERVICE_OPTIONS = [
-  { id: 'instalacao', label: 'Instalação' },
-  { id: 'manutencao', label: 'Manutenção / Conserto' },
-  { id: 'higienizacao', label: 'Higienização / Limpeza' },
-  { id: 'infraestrutura', label: 'Infraestrutura / Obra' },
-  { id: 'contrato_preventivo', label: 'Contrato Mensal / PMOC' },
-  { id: 'outro', label: 'Outro Serviço Técnico' },
+const DEFAULT_SERVICE_OPTIONS = [
+  'Instalação',
+  'Manutenção / Conserto',
+  'Higienização / Limpeza',
+  'Infraestrutura / Obra',
+  'Contrato Mensal / PMOC',
+  'Outro Serviço Técnico',
 ];
 
 export function SolicitarOrcamentoForm({
@@ -45,12 +49,23 @@ export function SolicitarOrcamentoForm({
   phone,
   whatsapp,
   serviceRegions = [],
+  serviceOptions,
+  subtitle,
+  itemLabel,
+  itemPlaceholder,
 }: Props) {
+  const optionsList =
+    serviceOptions && serviceOptions.length > 0 ? serviceOptions : DEFAULT_SERVICE_OPTIONS;
+  const SERVICE_OPTIONS = optionsList.map((label) => ({
+    id: label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_'),
+    label,
+  }));
+
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
   const [cidade, setCidade] = useState(city || '');
   const [tipoLocal, setTipoLocal] = useState('Residencial');
-  const [servico, setServico] = useState('manutencao');
+  const [servico, setServico] = useState(SERVICE_OPTIONS[0]?.id || 'manutencao');
   const [quantidade, setQuantidade] = useState('1');
   const [marca, setMarca] = useState('');
   const [detalhes, setDetalhes] = useState('');
