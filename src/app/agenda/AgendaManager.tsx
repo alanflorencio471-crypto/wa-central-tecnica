@@ -523,7 +523,7 @@ export default function AgendaManager({
                               title="Enviar link de agendamento no WhatsApp"
                               className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-emerald-700 text-xs font-medium inline-flex items-center gap-1 transition"
                             >
-                              <MessageSquare className="w-3.5 h-3.5" /> Link WA
+                              <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
                             </a>
                           )}
                         </div>

@@ -213,7 +213,7 @@ export function CustomerDossierDrawer({ customer, segment, onClose }: Props) {
                 className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1.5"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
-                {isEdu ? 'Enviar Relatório aos Pais (WA)' : 'Compartilhar Relatório (WA)'}
+                {isEdu ? 'Enviar Relatório aos Pais (WhatsApp)' : 'Compartilhar no WhatsApp'}
               </a>
             )}
 
