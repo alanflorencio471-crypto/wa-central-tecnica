@@ -3,6 +3,7 @@ import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase
 import { logAuditEvent } from '@/lib/audit';
 import { DEFAULT_PRICING } from '@/lib/pricing';
 import { DEFAULT_AGENDA_CONFIG } from '@/lib/agenda';
+import { TENANT_SEGMENTS } from '@/lib/segments';
 
 export const dynamic = 'force-dynamic';
 
@@ -267,13 +268,7 @@ export async function POST(request: Request) {
     // 4. Alterar segmento de atuação (Multi-Vertical ERP)
     if (action === 'change_segment') {
       const { tenantId, segment } = body;
-      const validSegments = [
-        'climatizacao',
-        'eletrica',
-        'energia_solar',
-        'facilities',
-        'servicos_gerais',
-      ];
+      const validSegments = Object.keys(TENANT_SEGMENTS);
       if (!tenantId || !validSegments.includes(segment)) {
         return NextResponse.json({ error: 'tenantId ou segmento inválido.' }, { status: 400 });
       }

@@ -1,5 +1,9 @@
 export type TenantSegment =
   | 'climatizacao'
+  | 'educacao'
+  | 'saude_estetica'
+  | 'consultoria'
+  | 'beleza_bem_estar'
   | 'eletrica'
   | 'energia_solar'
   | 'facilities'
@@ -22,6 +26,38 @@ export const TENANT_SEGMENTS: Record<TenantSegment, SegmentConfig> = {
     description: 'ERP completo + Contratos PMOC + Base Técnica HVAC (Manuais, Erros, IA, Scanner).',
     showPmoc: true,
     showHvacKnowledgeBase: true,
+  },
+  educacao: {
+    id: 'educacao',
+    label: 'Educação, Aulas Particulares & Reforço',
+    shortLabel: 'Educação / Aulas',
+    description: 'Agenda de aulas, Portfólio de alunos/responsáveis, Recebimentos PIX/Asaas e NFS-e.',
+    showPmoc: false,
+    showHvacKnowledgeBase: false,
+  },
+  saude_estetica: {
+    id: 'saude_estetica',
+    label: 'Saúde, Clínicas, Estética & Terapias',
+    shortLabel: 'Saúde / Estética',
+    description: 'Agendamento de sessões/consultas, Portfólio de pacientes, Financeiro e NFS-e.',
+    showPmoc: false,
+    showHvacKnowledgeBase: false,
+  },
+  consultoria: {
+    id: 'consultoria',
+    label: 'Consultoria, Jurídico & Contabilidade',
+    shortLabel: 'Consultoria',
+    description: 'Contratos, Propostas, Portfólio de clientes, Financeiro recorrente e NFS-e.',
+    showPmoc: false,
+    showHvacKnowledgeBase: false,
+  },
+  beleza_bem_estar: {
+    id: 'beleza_bem_estar',
+    label: 'Beleza, Barbearia & Bem-Estar',
+    shortLabel: 'Beleza / Bem-Estar',
+    description: 'Agenda de horários, Clientes, Cobrança PIX/Cartão e controle financeiro.',
+    showPmoc: false,
+    showHvacKnowledgeBase: false,
   },
   eletrica: {
     id: 'eletrica',
@@ -49,9 +85,9 @@ export const TENANT_SEGMENTS: Record<TenantSegment, SegmentConfig> = {
   },
   servicos_gerais: {
     id: 'servicos_gerais',
-    label: 'Serviços Técnicos Gerais',
+    label: 'Serviços Gerais & Autônomos',
     shortLabel: 'Serviços Gerais',
-    description: 'ERP limpo para prestadores de serviços (sem módulos exclusivos de climatização).',
+    description: 'ERP enxuto para prestadores de serviços em geral (sem módulos exclusivos de HVAC).',
     showPmoc: false,
     showHvacKnowledgeBase: false,
   },
