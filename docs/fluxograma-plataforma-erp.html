@@ -3,430 +3,443 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fluxograma Completo — Plataforma ERP Multi-Tenant</title>
+  <title>BPMN 2.0 — Fluxo Completo da Plataforma ERP Multi-Tenant</title>
   <style>
-    :root {
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --navy: #0b2545;
-      --sky: #0284c7;
-      --emerald: #059669;
-      --amber: #d97706;
-      --rose: #e11d48;
-      --violet: #7c3aed;
-    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      line-height: 1.5;
+      background: #f1f5f9;
+      color: #0f172a;
     }
     header {
-      background: linear-gradient(135deg, #0b2545 0%, #133c6e 100%);
+      background: #0b2545;
       color: #fff;
-      padding: 28px 24px;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(15,23,42,.18);
     }
-    .wrap { max-width: 1180px; margin: 0 auto; }
-    header h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
-    header p { margin: 0; color: rgba(255,255,255,.82); font-size: 14px; }
-    .tabs {
-      display: flex; flex-wrap: wrap; gap: 8px;
-      margin: 20px auto 0; max-width: 1180px; padding: 0 24px;
+    header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    header p { margin: 2px 0 0; font-size: 12px; color: #cbd5e1; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .btn {
+      background: rgba(255,255,255,.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,.25);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
     }
-    .tab-btn {
-      border: 1px solid var(--border); background: #fff; color: var(--ink);
-      padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600;
-      cursor: pointer; transition: .15s;
+    .btn:hover { background: rgba(255,255,255,.22); }
+    .legend {
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 8px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 11px;
+      color: #334155;
+      align-items: center;
     }
-    .tab-btn:hover { background: #f1f5f9; }
-    .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
-    main { max-width: 1180px; margin: 20px auto 60px; padding: 0 24px; }
-    .panel { display: none; }
-    .panel.active { display: block; }
-    .section-title { font-size: 18px; margin: 0 0 6px; }
-    .section-sub { font-size: 13px; color: var(--muted); margin: 0 0 20px; }
-
-    /* Fluxo vertical / horizontal em degraus */
-    .flow { display: flex; flex-direction: column; gap: 12px; }
-    .step {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-      padding: 16px 18px; display: grid; grid-template-columns: 44px 1fr 240px; gap: 16px;
-      align-items: start; position: relative; box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    .leg-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    .diamond { width: 11px; height: 11px; transform: rotate(45deg); background: #fef3c7; border: 2px solid #d97706; display: inline-block; }
+    .line-sample { width: 22px; height: 0; border-top: 2.5px solid #059669; display: inline-block; }
+    .canvas-wrap {
+      overflow: auto;
+      padding: 18px;
+      min-height: calc(100vh - 110px);
     }
-    @media (max-width: 780px) {
-      .step { grid-template-columns: 36px 1fr; }
-      .step-tools { grid-column: 1 / -1; }
+    #bpmn-stage {
+      transform-origin: top left;
+      transition: transform .15s ease;
+      display: inline-block;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      box-shadow: 0 4px 18px rgba(15,23,42,.06);
     }
-    .step-num {
-      width: 38px; height: 38px; border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 15px; color: #fff; background: var(--navy);
-    }
-    .step.happy .step-num { background: var(--emerald); }
-    .step.warn .step-num { background: var(--amber); }
-    .step.sad .step-num { background: var(--rose); }
-    .step.saas .step-num { background: var(--violet); }
-    .step h3 { margin: 0 0 4px; font-size: 15px; }
-    .step p { margin: 0; font-size: 13px; color: #334155; }
-    .step-tools {
-      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
-      padding: 10px 12px; font-size: 12px;
-    }
-    .step-tools strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
-    .badge {
-      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
-      margin: 2px 4px 2px 0;
-    }
-    .b-sky { background: #e0f2fe; color: #0369a1; }
-    .b-emerald { background: #d1fae5; color: #047857; }
-    .b-amber { background: #fef3c7; color: #b45309; }
-    .b-rose { background: #ffe4e6; color: #be123c; }
-    .b-violet { background: #ede9fe; color: #6d28d9; }
-    .b-slate { background: #e2e8f0; color: #334155; }
-    .arrow { text-align: center; color: #94a3b8; font-size: 18px; line-height: 1; margin: -4px 0; }
-
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
-    .card {
-      background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 18px;
-    }
-    .card h3 { margin: 0 0 8px; font-size: 15px; }
-    .card ul { margin: 0; padding-left: 18px; font-size: 13px; color: #334155; }
-    .card li { margin-bottom: 6px; }
-    .print-bar { margin-top: 12px; }
-    .print-btn {
-      background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.35);
-      padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
-    }
-    .print-btn:hover { background: rgba(255,255,255,.25); }
     @media print {
-      .tabs, .print-bar { display: none !important; }
-      .panel { display: block !important; page-break-after: always; }
+      header, .legend { display: none !important; }
+      .canvas-wrap { padding: 0; overflow: visible; }
+      #bpmn-stage { border: none; box-shadow: none; transform: scale(0.58) !important; }
     }
   </style>
 </head>
 <body>
   <header>
-    <div class="wrap">
-      <h1>Fluxograma Completo da Plataforma ERP Multi-Tenant</h1>
-      <p>Jornada ponta a ponta: Captação → Portfólio de Clientes → Orçamento → Agenda → Campo sem Login → Cobrança → NFS-e → Financeiro &amp; Marketing</p>
-      <div class="print-bar">
-        <button class="print-btn" onclick="window.print()">Imprimir / Salvar em PDF</button>
-      </div>
+    <div>
+      <h1>BPMN 2.0 — Fluxo Completo da Plataforma ERP Multi-Tenant</h1>
+      <p>Raias (Swimlanes): Cliente · Comercial · Operação/Campo · Financeiro/Fiscal · Sistemas &amp; APIs</p>
+    </div>
+    <div class="controls">
+      <button class="btn" onclick="setZoom(zoom - 0.12)">− Zoom</button>
+      <button class="btn" onclick="setZoom(1)">100%</button>
+      <button class="btn" onclick="setZoom(zoom + 0.12)">+ Zoom</button>
+      <button class="btn" onclick="window.print()">Imprimir / PDF</button>
     </div>
   </header>
 
-  <div class="tabs">
-    <button class="tab-btn active" onclick="showTab('happy', this)">1. Caminho Feliz (Ponta a Ponta)</button>
-    <button class="tab-btn" onclick="showTab('sad', this)">2. Caminhos Alternativos &amp; Tristes</button>
-    <button class="tab-btn" onclick="showTab('tools', this)">3. Mapa de Ferramentas &amp; APIs</button>
-    <button class="tab-btn" onclick="showTab('saas', this)">4. Arquitetura SaaS, Módulos &amp; Perfis</button>
+  <div class="legend">
+    <span class="leg-item"><span class="dot" style="background:#dcfce7;border:2px solid #059669;"></span> Evento Início</span>
+    <span class="leg-item"><span class="dot" style="background:#dcfce7;border:3.5px solid #059669;"></span> Fim Feliz</span>
+    <span class="leg-item"><span class="dot" style="background:#ffe4e6;border:3.5px solid #e11d48;"></span> Fim Triste (Perda/Erro)</span>
+    <span class="leg-item"><span class="diamond"></span> Gateway Decisão (XOR)</span>
+    <span class="leg-item"><span class="line-sample" style="border-color:#059669;"></span> Caminho Feliz</span>
+    <span class="leg-item"><span class="line-sample" style="border-color:#d97706;"></span> Caminho Alternativo / Parcial</span>
+    <span class="leg-item"><span class="line-sample" style="border-color:#e11d48;"></span> Caminho Triste / Recusa</span>
+    <span class="leg-item"><span class="line-sample" style="border-color:#0284c7;border-top-style:dashed;"></span> Integração API / Webhook</span>
   </div>
 
-  <main>
-    <!-- TAB 1: CAMINHO FELIZ -->
-    <section id="tab-happy" class="panel active">
-      <h2 class="section-title">1. Caminho Feliz — Do Clique no Anúncio ao Dinheiro no Banco + Nota Fiscal</h2>
-      <p class="section-sub">Cada etapa mostra o que acontece, quem executa e qual tela/ferramenta da plataforma é acionada.</p>
+  <div class="canvas-wrap">
+    <div id="bpmn-stage">
+      <svg xmlns="http://www.w3.org/2000/svg" width="2180" height="1020" viewBox="0 0 2180 1020">
+        <defs>
+          <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+          </marker>
+          <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+          </marker>
+          <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+          </marker>
+          <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/>
+          </marker>
+          <style>
+            .lane-bg { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; }
+            .lane-bg-alt { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.5; }
+            .lane-hdr { fill: #0b2545; }
+            .lane-hdr-text { fill: #ffffff; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-anchor: middle; }
+            .task { fill: #ffffff; stroke: #0f172a; stroke-width: 1.8; rx: 10; ry: 10; }
+            .task-happy { fill: #f0fdf4; stroke: #059669; stroke-width: 2; rx: 10; ry: 10; }
+            .task-warn { fill: #fffbeb; stroke: #d97706; stroke-width: 1.8; rx: 10; ry: 10; }
+            .task-sad { fill: #fff1f2; stroke: #e11d48; stroke-width: 1.8; rx: 10; ry: 10; }
+            .task-sys { fill: #f0f9ff; stroke: #0284c7; stroke-width: 1.8; rx: 10; ry: 10; }
+            .t-title { fill: #0f172a; font-size: 12px; font-weight: 700; text-anchor: middle; }
+            .t-sub { fill: #475569; font-size: 10.5px; text-anchor: middle; }
+            .gw { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
+            .gw-x { fill: #b45309; font-size: 16px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+            .gw-lbl { fill: #78350f; font-size: 10.5px; font-weight: 700; text-anchor: middle; }
+            .ev-start { fill: #dcfce7; stroke: #059669; stroke-width: 2.5; }
+            .ev-end-ok { fill: #dcfce7; stroke: #059669; stroke-width: 5; }
+            .ev-end-bad { fill: #ffe4e6; stroke: #e11d48; stroke-width: 5; }
+            .flow-ok { fill: none; stroke: #059669; stroke-width: 2.4; marker-end: url(#arr-green); }
+            .flow-warn { fill: none; stroke: #d97706; stroke-width: 2; marker-end: url(#arr-amber); }
+            .flow-bad { fill: none; stroke: #e11d48; stroke-width: 2; marker-end: url(#arr-red); }
+            .flow-api { fill: none; stroke: #0284c7; stroke-width: 1.8; stroke-dasharray: 6 4; marker-end: url(#arr-blue); }
+            .lbl-ok { fill: #047857; font-size: 10.5px; font-weight: 700; }
+            .lbl-warn { fill: #b45309; font-size: 10.5px; font-weight: 700; }
+            .lbl-bad { fill: #be123c; font-size: 10.5px; font-weight: 700; }
+            .lbl-api { fill: #0369a1; font-size: 10px; font-weight: 600; }
+          </style>
+        </defs>
 
-      <div class="flow">
-        <div class="step happy">
-          <div class="step-num">1</div>
-          <div>
-            <h3>Entrada do Cliente (Site, Google Ads ou Instagram)</h3>
-            <p>O cliente clica no anúncio ou acessa o site da empresa e preenche o formulário rápido de solicitação (capturando automaticamente <strong>UTM Source, UTM Campaign, GCLID/FBCLID</strong>).</p>
-          </div>
-          <div class="step-tools">
-            <strong>Ferramentas / Tela</strong>
-            <span class="badge b-sky">Site / Landing Page</span>
-            <span class="badge b-sky">/manual/solicitar?empresa=slug</span>
-            <span class="badge b-slate">API /public/leads</span>
-          </div>
-        </div>
-        <div class="arrow">↓</div>
+        <!-- ==================== 5 SWIMLANES (RAIAS BPMN) ==================== -->
+        <!-- Raia 1: Cliente (y: 0..190) -->
+        <rect x="0" y="0" width="2180" height="190" class="lane-bg"/>
+        <rect x="0" y="0" width="44" height="190" class="lane-hdr"/>
+        <text x="22" y="95" class="lane-hdr-text" transform="rotate(-90 22 95)">CLIENTE</text>
 
-        <div class="step happy">
-          <div class="step-num">2</div>
-          <div>
-            <h3>Cadastro Automático no Portfólio de Clientes + Fila de Orçamentos</h3>
-            <p>A plataforma cria/atualiza o cliente no <strong>Portfólio de Clientes</strong> (isolado no <code>tenant_id</code> da empresa) e abre um pedido <em>Pendente</em> em <strong>Orçamentos</strong> com análise automática de serviço/BTUs.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Ferramentas / Tela</strong>
-            <span class="badge b-emerald">Portfólio (/clientes)</span>
-            <span class="badge b-emerald">Orçamentos (/orcamentos)</span>
-            <span class="badge b-slate">Supabase RLS</span>
-          </div>
-        </div>
-        <div class="arrow">↓</div>
+        <!-- Raia 2: Comercial (y: 190..400) -->
+        <rect x="0" y="190" width="2180" height="210" class="lane-bg-alt"/>
+        <rect x="0" y="190" width="44" height="210" fill="#1e3a5f"/>
+        <text x="22" y="295" class="lane-hdr-text" transform="rotate(-90 22 295)">COMERCIAL</text>
 
-        <div class="step happy">
-          <div class="step-num">3</div>
-          <div>
-            <h3>Elaboração da Proposta &amp; Envio no WhatsApp</h3>
-            <p>Comercial ou Admin revisa os valores (usando a <strong>Tabela de Preços</strong>), define desconto PIX e clica em <strong>Enviar no WhatsApp</strong> com o link interativo da proposta.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Ferramentas / Tela</strong>
-            <span class="badge b-sky">Orçamentos (/orcamentos)</span>
-            <span class="badge b-emerald">WhatsApp (wa.me)</span>
-            <span class="badge b-sky">/proposta?token=...</span>
-          </div>
-        </div>
-        <div class="arrow">↓</div>
+        <!-- Raia 3: Operação & Técnico (y: 400..620) -->
+        <rect x="0" y="400" width="2180" height="220" class="lane-bg"/>
+        <rect x="0" y="400" width="44" height="220" fill="#0f4c5c"/>
+        <text x="22" y="510" class="lane-hdr-text" transform="rotate(-90 22 510)">OPERAÇÃO / TÉCNICO</text>
 
-        <div class="step happy">
-          <div class="step-num">4</div>
-          <div>
-            <h3>Aprovação do Cliente &amp; Geração Automática da OS</h3>
-            <p>Cliente aprova a proposta (opção 1). O orçamento muda para <strong>Aprovado</strong>, entra automaticamente na <strong>Agenda</strong> (aguardando data) e cria a <strong>Ordem de Serviço (OS)</strong>.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Ferramentas / Tela</strong>
-            <span class="badge b-emerald">Agenda (/agenda)</span>
-            <span class="badge b-emerald">OS (/ordens-servico)</span>
-          </div>
-        </div>
-        <div class="arrow">↓</div>
+        <!-- Raia 4: Financeiro & Fiscal (y: 620..840) -->
+        <rect x="0" y="620" width="2180" height="220" class="lane-bg-alt"/>
+        <rect x="0" y="620" width="44" height="220" fill="#14532d"/>
+        <text x="22" y="730" class="lane-hdr-text" transform="rotate(-90 22 730)">FINANCEIRO / FISCAL</text>
 
-        <div class="step happy">
-          <div class="step-num">5</div>
-          <div>
-            <h3>Agendamento + Envio do Link de Campo (Sem Login) ao Técnico</h3>
-            <p>Gestor define data, período (manhã/tarde/noite), aloca o técnico e clica em <strong>Link Técnico</strong> — dispara no WhatsApp o link direto <code>/manual/campo?token=...</code> sem pedir usuário nem senha.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Ferramentas / Tela</strong>
-            <span class="badge b-sky">Agenda &amp; Escala</span>
-            <span class="badge b-emerald">WhatsApp Técnico</span>
-            <span class="badge b-violet">/manual/campo?token=...</span>
-          </div>
-        </div>
-        <div class="arrow">↓</div>
+        <!-- Raia 5: Sistemas & APIs Externas (y: 840..1020) -->
+        <rect x="0" y="840" width="2180" height="180" class="lane-bg"/>
+        <rect x="0" y="840" width="44" height="180" fill="#334155"/>
+        <text x="22" y="930" class="lane-hdr-text" transform="rotate(-90 22 930)">APIs / EXTERNOS</text>
 
-        <div class="step happy">
-          <div class="step-num">6</div>
-          <div>
-            <h3>Execução em Campo (A Caminho → Em Execução → Fotos → Assinatura)</h3>
-            <p>No celular, o técnico marca <strong>A Caminho</strong> (selo ao vivo aparece em Hoje, Agenda e OS), depois <strong>Em Execução</strong>, sobe <strong>fotos Antes/Depois ilimitadas</strong> de todas as máquinas e coleta a <strong>Assinatura Digital</strong> do cliente.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Ferramentas / Tela</strong>
-            <span class="badge b-violet">Tela de Campo Sem Login</span>
-            <span class="badge b-sky">Portal Cliente (/acompanhar)</span>
-            <span class="badge b-emerald">Laudo PDF (/laudo)</span>
-          </div>
-        </div>
-        <div class="arrow">↓</div>
+        <!-- ==================== RAIA 1: CLIENTE ==================== -->
+        <!-- Start Event -->
+        <circle cx="95" cy="95" r="22" class="ev-start"/>
+        <text x="95" y="133" class="t-title">Início</text>
+        <text x="95" y="147" class="t-sub">Anúncio / Site</text>
 
-        <div class="step happy">
-          <div class="step-num">7</div>
-          <div>
-            <h3>Cobrança (PIX Taxa Zero ou Gateway Asaas com Baixa Automática)</h3>
-            <p>No <strong>Financeiro</strong>, o gestor clica em <strong>Cobrar</strong>: escolhe <strong>PIX Taxa Zero</strong> (BR Code oficial direto no Nubank/banco próprio) ou <strong>Gateway Asaas</strong> (PIX/Boleto/Cartão com baixa automática via Webhook).</p>
-          </div>
-          <div class="step-tools">
-            <strong>Ferramentas / Tela</strong>
-            <span class="badge b-emerald">Financeiro (/financeiro)</span>
-            <span class="badge b-emerald">PIX BR Code (R$ 0,00)</span>
-            <span class="badge b-sky">Asaas API + Webhook</span>
-          </div>
-        </div>
-        <div class="arrow">↓</div>
+        <!-- Gateway 1: Formulário ou WhatsApp Direto? -->
+        <polygon points="215,65 245,95 215,125 185,95" class="gw"/>
+        <text x="215" y="95" class="gw-x">X</text>
+        <text x="215" y="54" class="gw-lbl">Preencheu</text>
+        <text x="215" y="142" class="gw-lbl">formulário?</text>
 
-        <div class="step happy">
-          <div class="step-num">8</div>
-          <div>
-            <h3>Emissão da Nota Fiscal (NFS-e) &amp; Envio do PDF/XML</h3>
-            <p>No mesmo lançamento, clica em <strong>NFS-e</strong>: emite em 1 clique via <strong>Nuvem Fiscal (Emissor Nacional MEI + Certificado A1)</strong> ou <strong>Asaas</strong> — ou usa o atalho <strong>Copiar dados + Abrir Emissor Nacional Gov.br</strong>.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Ferramentas / Tela</strong>
-            <span class="badge b-violet">Nuvem Fiscal (nfse.gov.br)</span>
-            <span class="badge b-sky">Asaas NFS-e</span>
-            <span class="badge b-slate">Atalho MEI Gov.br</span>
-          </div>
-        </div>
-        <div class="arrow">↓</div>
+        <!-- Task Cliente: Recebe Proposta -->
+        <rect x="550" y="62" width="150" height="66" class="task-happy"/>
+        <text x="625" y="90" class="t-title">Avalia Proposta</text>
+        <text x="625" y="106" class="t-sub">/proposta?token=...</text>
 
-        <div class="step happy">
-          <div class="step-num">9</div>
-          <div>
-            <h3>Fechamento Financeiro, Participação (15%) &amp; ROI de Marketing</h3>
-            <p>Com o pagamento confirmado, o <strong>Fluxo de Caixa</strong> atualiza saldo, calcula automaticamente <strong>Participação/Comissão (15%)</strong>, reembolso de tráfego pago e <strong>ROAS</strong> em <strong>Marketing &amp; Campanhas</strong>.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Ferramentas / Tela</strong>
-            <span class="badge b-emerald">Financeiro (/financeiro)</span>
-            <span class="badge b-sky">Marketing (/marketing)</span>
-            <span class="badge b-slate">PDF Executivo</span>
-          </div>
-        </div>
-      </div>
-    </section>
+        <!-- Gateway 2: Aprovou? -->
+        <polygon points="775,65 805,95 775,125 745,95" class="gw"/>
+        <text x="775" y="95" class="gw-x">X</text>
+        <text x="775" y="54" class="gw-lbl">Aprovou?</text>
 
-    <!-- TAB 2: CAMINHOS ALTERNATIVOS / TRISTES -->
-    <section id="tab-sad" class="panel">
-      <h2 class="section-title">2. Caminhos Alternativos &amp; Tristes (Exceções do Mundo Real)</h2>
-      <p class="section-sub">Tudo o que pode sair do caminho feliz e como a plataforma trata cada cenário sem perder controle.</p>
+        <!-- Task Cliente: Acompanha & Assina -->
+        <rect x="1290" y="62" width="160" height="66" class="task-happy"/>
+        <text x="1370" y="90" class="t-title">Acompanha &amp; Assina</text>
+        <text x="1370" y="106" class="t-sub">/acompanhar + Assinatura</text>
 
-      <div class="flow">
-        <div class="step warn">
-          <div class="step-num">A</div>
-          <div>
-            <h3>Cliente clicou direto no WhatsApp (sem preencher formulário do site)</h3>
-            <p>O contato chega no celular sem passar pelo servidor. <strong>Ação:</strong> cadastrar o cliente em <strong>Portfólio de Clientes</strong> ou abrir <strong>+ Novo Orçamento</strong>, ou trocar os botões diretos do site pelo link <code>/manual/solicitar?empresa=slug</code>.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Tratamento</strong>
-            <span class="badge b-amber">Cadastro rápido ERP</span>
-            <span class="badge b-sky">/manual/solicitar</span>
-          </div>
-        </div>
+        <!-- Task Cliente: Efetua Pagamento -->
+        <rect x="1600" y="62" width="155" height="66" class="task-happy"/>
+        <text x="1677" y="90" class="t-title">Paga PIX / Fatura</text>
+        <text x="1677" y="106" class="t-sub">Nubank ou Link Asaas</text>
 
-        <div class="step warn">
-          <div class="step-num">B</div>
-          <div>
-            <h3>Cliente tem dúvida, quer negociar, visita técnica ou pede NRs (SST)</h3>
-            <p>Cliente escolhe opção 2 ou 3 na proposta. O comercial usa os templates prontos de WhatsApp (<em>Dúvida, Negociação, Visita Técnica, Pasta NR-35/NR-10/ASO, Aguardando máquina/obra</em>) e acompanha no <strong>Visão Funil</strong>.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Tratamento</strong>
-            <span class="badge b-amber">Follow-up WhatsApp</span>
-            <span class="badge b-sky">Visão Funil (/portfolio)</span>
-          </div>
-        </div>
+        <!-- Task Cliente: Recebe Laudo + NFS-e -->
+        <rect x="1875" y="62" width="155" height="66" class="task-happy"/>
+        <text x="1952" y="90" class="t-title">Recebe Laudo + NF</text>
+        <text x="1952" y="106" class="t-sub">PDF Laudo + DANFSE</text>
 
-        <div class="step sad">
-          <div class="step-num">C</div>
-          <div>
-            <h3>Cliente recusa o orçamento (Perda Comercial)</h3>
-            <p>Ao marcar como <strong>Recusado</strong>, a plataforma exige <strong>justificativa obrigatória</strong> (ex.: Preço, Prazo, Segurança do Trabalho / SST / NR, Concorrência) para gerar inteligência comercial.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Tratamento</strong>
-            <span class="badge b-rose">Motivo Obrigatório</span>
-            <span class="badge b-slate">Histórico Orçamentos</span>
-          </div>
-        </div>
+        <!-- End Event Happy -->
+        <circle cx="2110" cy="95" r="22" class="ev-end-ok"/>
+        <text x="2110" y="134" class="t-title" fill="#047857">Fim Feliz</text>
+        <text x="2110" y="148" class="t-sub">Concluído</text>
 
-        <div class="step warn">
-          <div class="step-num">D</div>
-          <div>
-            <h3>Imprevisto ou serviço adicional encontrado em campo</h3>
-            <p>Durante o atendimento, o técnico descobre peça queimada ou tubulação extra. Ele registra em <strong>Imprevistos / Adicionais</strong> (com valor e foto) na tela de campo; o status muda para <em>Aguardando Aprovação</em> e o valor soma ao total da OS.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Tratamento</strong>
-            <span class="badge b-amber">Aba Imprevistos</span>
-            <span class="badge b-sky">Portal /acompanhar</span>
-          </div>
-        </div>
+        <!-- ==================== RAIA 2: COMERCIAL ==================== -->
+        <!-- Task: Captura Automática -->
+        <rect x="295" y="215" width="165" height="64" class="task-happy"/>
+        <text x="377" y="242" class="t-title">Lead + Portfólio</text>
+        <text x="377" y="258" class="t-sub">/clientes + /orcamentos</text>
 
-        <div class="step warn">
-          <div class="step-num">E</div>
-          <div>
-            <h3>Pagamento Parcial (50% sinal + 50% entrega) ou Atraso</h3>
-            <p>Em vez de duplicar linhas no Financeiro, o gestor usa <strong>+ Parcial</strong> na mesma linha (mostra progresso ex.: <code>Parcial 50%</code> e libera comissão proporcional). Se vencer sem pagar, muda automaticamente para <strong>Atrasado</strong>.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Tratamento</strong>
-            <span class="badge b-amber">Botão + Parcial</span>
-            <span class="badge b-rose">Alerta Atrasado</span>
-          </div>
-        </div>
+        <!-- Task Alt: Cadastro Manual (WhatsApp direto) -->
+        <rect x="295" y="310" width="165" height="60" class="task-warn"/>
+        <text x="377" y="336" class="t-title">Cadastro Manual</text>
+        <text x="377" y="352" class="t-sub">Veio direto no WhatsApp</text>
 
-        <div class="step sad">
-          <div class="step-num">F</div>
-          <div>
-            <h3>Erro na Prefeitura / NFS-e rejeitada ou MEI sem Certificado A1</h3>
-            <p>Se a API retornar erro fiscal (ex.: falta de Inscrição Municipal ou CPF/CNPJ inválido), a mensagem oficial aparece no modal de NFS-e. Para MEI sem Certificado A1, o botão <strong>Copiar dados + Abrir Emissor Nacional</strong> resolve em 1 minuto sem travar o faturamento.</p>
-          </div>
-          <div class="step-tools">
-            <strong>Tratamento</strong>
-            <span class="badge b-rose">Log de erro no modal</span>
-            <span class="badge b-sky">Fallback Gov.br MEI</span>
-          </div>
-        </div>
-      </div>
-    </section>
+        <!-- Task: Monta e Envia Orçamento -->
+        <rect x="545" y="215" width="160" height="64" class="task-happy"/>
+        <text x="625" y="242" class="t-title">Orça &amp; Envia WA</text>
+        <text x="625" y="258" class="t-sub">Tabela Preços + PIX</text>
 
-    <!-- TAB 3: FERRAMENTAS E APIS -->
-    <section id="tab-tools" class="panel">
-      <h2 class="section-title">3. Mapa de Ferramentas, Integrações &amp; Responsabilidades</h2>
-      <p class="section-sub">Como cada peça externa conversa com a plataforma — sem misturar dados entre empresas.</p>
+        <!-- Task Alt: Dúvida / Negociação / NR -->
+        <rect x="700" y="310" width="160" height="60" class="task-warn"/>
+        <text x="780" y="336" class="t-title">Follow-up / NR-35</text>
+        <text x="780" y="352" class="t-sub">Negociação / Visita</text>
 
-      <div class="grid-2">
-        <div class="card">
-          <h3>🌐 Captação &amp; Marketing</h3>
-          <ul>
-            <li><strong>Site / Landing Page:</strong> envia leads para <code>/manual/api/public/leads</code> ou <code>/manual/solicitar?empresa=slug</code>.</li>
-            <li><strong>Google Ads &amp; Meta Ads:</strong> sincronização de gastos/cliques em <code>/manual/marketing</code> + cálculo de ROAS.</li>
-          </ul>
-        </div>
-        <div class="card">
-          <h3>💬 Comunicação (WhatsApp)</h3>
-          <ul>
-            <li><strong>Cada empresa usa seu próprio WhatsApp</strong> configurado em <em>Gestão → Minha Empresa</em> (zero vazamento entre tenants).</li>
-            <li>Links prontos para: Proposta, Agendamento, Link de Campo do Técnico, A Caminho, Laudo PDF e Cobrança PIX.</li>
-          </ul>
-        </div>
-        <div class="card">
-          <h3>💳 Pagamentos &amp; Recebimentos</h3>
-          <ul>
-            <li><strong>PIX Taxa Zero (BR Code):</strong> gera Copia e Cola oficial do Banco Central direto para a chave da empresa (Nubank, Itaú, Inter, etc.).</li>
-            <li><strong>Asaas Gateway:</strong> PIX, Boleto e Cartão com <strong>baixa automática</strong> via Webhook (<code>/api/webhooks/asaas</code>).</li>
-          </ul>
-        </div>
-        <div class="card">
-          <h3>🧾 Emissão de Nota Fiscal (NFS-e)</h3>
-          <ul>
-            <li><strong>Nuvem Fiscal:</strong> Emissor Nacional MEI (<code>nfse.gov.br</code>) + Prefeituras com Certificado Digital A1 (até 100 notas/mês grátis).</li>
-            <li><strong>Asaas NFS-e:</strong> emissão unificada com a cobrança.</li>
-            <li><strong>Manual MEI:</strong> atalho 1-clique com cópia dos dados para o Portal Nacional Gov.br.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
+        <!-- Task Sad: Recusa com Motivo -->
+        <rect x="900" y="215" width="155" height="64" class="task-sad"/>
+        <text x="977" y="242" class="t-title">Recusa Registrada</text>
+        <text x="977" y="258" class="t-sub">Motivo obrigatório</text>
 
-    <!-- TAB 4: SAAS, MODULOS E PERFIS -->
-    <section id="tab-saas" class="panel">
-      <h2 class="section-title">4. Arquitetura SaaS — Módulos Contratados &amp; Camadas de Acesso</h2>
-      <p class="section-sub">Como você vende a plataforma sob medida para cada empresa cliente.</p>
+        <!-- End Event Sad -->
+        <circle cx="1115" cy="247" r="20" class="ev-end-bad"/>
+        <text x="1115" y="284" class="t-title" fill="#be123c">Fim Triste</text>
+        <text x="1115" y="298" class="t-sub">Perda</text>
 
-      <div class="grid-2">
-        <div class="card">
-          <h3>🧩 Módulos Configuráveis por Empresa (/super-admin)</h3>
-          <ul>
-            <li><strong>Preset Completo:</strong> todos os 9 módulos ativos.</li>
-            <li><strong>Preset Enxuto (ex.: Agenda + Recebimentos + NFS-e + Clientes):</strong> empresa enxerga só Hoje, Portfólio de Clientes, Agenda, Financeiro/NFS-e e Minha Empresa.</li>
-            <li><strong>100% Isolado:</strong> banco multi-tenant com RLS (<code>tenant_id</code>), domínio próprio opcional e identidade visual (logo + cores).</li>
-          </ul>
-        </div>
-        <div class="card">
-          <h3>🔐 Camadas e Perfis de Usuário</h3>
-          <ul>
-            <li><strong>ADM Master (Super-Admin):</strong> exclusivo do dono do SaaS — cria/exclui empresas, ativa módulos, domínios e cobrança SaaS.</li>
-            <li><strong>Proprietário / Admin:</strong> acesso total dentro da própria empresa (incluindo Financeiro, NFS-e e Equipe).</li>
-            <li><strong>Orçamentista (Comercial):</strong> Clientes, Orçamentos, Funil, Marketing, Agenda e Contratos (sem Financeiro).</li>
-            <li><strong>Técnico:</strong> Agenda, OS em Campo (sem valores) e Base Técnica — ou acesso direto sem login por token da OS.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-  </main>
+        <!-- ==================== RAIA 3: OPERAÇÃO & TÉCNICO ==================== -->
+        <!-- Task: Agendar & Escalar Técnico -->
+        <rect x="705" y="445" width="165" height="66" class="task-happy"/>
+        <text x="787" y="473" class="t-title">Agenda &amp; Escala</text>
+        <text x="787" y="489" class="t-sub">Data + Técnico + Link WA</text>
+
+        <!-- Task: Técnico abre link sem login -->
+        <rect x="920" y="445" width="165" height="66" class="task-happy"/>
+        <text x="1002" y="473" class="t-title">Campo Sem Login</text>
+        <text x="1002" y="489" class="t-sub">A Caminho → Em Execução</text>
+
+        <!-- Gateway 3: Imprevisto? -->
+        <polygon points="1160,448 1190,478 1160,508 1130,478" class="gw"/>
+        <text x="1160" y="478" class="gw-x">X</text>
+        <text x="1160" y="438" class="gw-lbl">Imprevisto?</text>
+
+        <!-- Task Alt: Registra Adicional -->
+        <rect x="1080" y="545" width="160" height="56" class="task-warn"/>
+        <text x="1160" y="570" class="t-title">Registra Adicional</text>
+        <text x="1160" y="585" class="t-sub">Foto + Valor Extra</text>
+
+        <!-- Task: Fotos Ilimitadas + Assinatura -->
+        <rect x="1290" y="445" width="165" height="66" class="task-happy"/>
+        <text x="1372" y="473" class="t-title">Fotos + Assinatura</text>
+        <text x="1372" y="489" class="t-sub">Antes/Depois + Laudo PDF</text>
+
+        <!-- ==================== RAIA 4: FINANCEIRO & FISCAL ==================== -->
+        <!-- Task: Lançamento no Financeiro -->
+        <rect x="1290" y="665" width="165" height="66" class="task-happy"/>
+        <text x="1372" y="693" class="t-title">Lança Financeiro</text>
+        <text x="1372" y="709" class="t-sub">/financeiro (Receita)</text>
+
+        <!-- Gateway 4: Forma de Cobrança -->
+        <polygon points="1525,668 1555,698 1525,728 1495,698" class="gw"/>
+        <text x="1525" y="698" class="gw-x">X</text>
+        <text x="1525" y="657" class="gw-lbl">Cobrança</text>
+
+        <!-- Task: PIX Taxa Zero ou Asaas -->
+        <rect x="1600" y="640" width="155" height="56" class="task-happy"/>
+        <text x="1677" y="665" class="t-title">PIX Taxa Zero / Asaas</text>
+        <text x="1677" y="680" class="t-sub">BR Code ou Baixa Auto</text>
+
+        <!-- Task Alt: Pagamento Parcial / Atrasado -->
+        <rect x="1600" y="745" width="155" height="56" class="task-warn"/>
+        <text x="1677" y="770" class="t-title">+ Parcial / Atraso</text>
+        <text x="1677" y="785" class="t-sub">50% sinal + 50% saldo</text>
+
+        <!-- Gateway 5: Tem Certificado A1? -->
+        <polygon points="1815,668 1845,698 1815,728 1785,698" class="gw"/>
+        <text x="1815" y="698" class="gw-x">X</text>
+        <text x="1815" y="657" class="gw-lbl">Cert. A1?</text>
+
+        <!-- Task: Emissão NFS-e API -->
+        <rect x="1880" y="640" width="155" height="56" class="task-happy"/>
+        <text x="1957" y="665" class="t-title">Emite NFS-e (API)</text>
+        <text x="1957" y="680" class="t-sub">Nuvem Fiscal / Asaas</text>
+
+        <!-- Task Alt: Emissor Nacional MEI Manual -->
+        <rect x="1880" y="745" width="155" height="56" class="task-warn"/>
+        <text x="1957" y="770" class="t-title">Atalho MEI Gov.br</text>
+        <text x="1957" y="785" class="t-sub">Copia dados → nfse.gov</text>
+
+        <!-- Task: Comissão 15% + ROAS -->
+        <rect x="2060" y="665" width="105" height="66" class="task-happy"/>
+        <text x="2112" y="693" class="t-title">Saldo 15%</text>
+        <text x="2112" y="709" class="t-sub">Caixa + ROAS</text>
+
+        <!-- ==================== RAIA 5: APIS & SISTEMAS EXTERNOS ==================== -->
+        <rect x="295" y="895" width="165" height="62" class="task-sys"/>
+        <text x="377" y="922" class="t-title">Google / Meta Ads</text>
+        <text x="377" y="938" class="t-sub">UTMs + /api/marketing</text>
+
+        <rect x="920" y="895" width="165" height="62" class="task-sys"/>
+        <text x="1002" y="922" class="t-title">WhatsApp Empresa</text>
+        <text x="1002" y="938" class="t-sub">Isolado por tenant_id</text>
+
+        <rect x="1600" y="895" width="155" height="62" class="task-sys"/>
+        <text x="1677" y="922" class="t-title">Asaas / Nubank</text>
+        <text x="1677" y="938" class="t-sub">Webhook Baixa Auto</text>
+
+        <rect x="1880" y="895" width="155" height="62" class="task-sys"/>
+        <text x="1957" y="922" class="t-title">SEFIN / Prefeitura</text>
+        <text x="1957" y="938" class="t-sub">nfse.gov.br (DANFSE)</text>
+
+        <!-- ==================== SETAS / FLUXOS BPMN ==================== -->
+        <!-- Start -> GW1 -->
+        <path d="M 117 95 L 185 95" class="flow-ok"/>
+
+        <!-- GW1 Sim -> Captura Automática -->
+        <path d="M 245 95 L 270 95 L 270 247 L 295 247" class="flow-ok"/>
+        <text x="250" y="88" class="lbl-ok">Sim</text>
+
+        <!-- GW1 Não (WhatsApp direto) -> Cadastro Manual -->
+        <path d="M 215 125 L 215 340 L 295 340" class="flow-warn"/>
+        <text x="222" y="175" class="lbl-warn">Não (WA direto)</text>
+
+        <!-- Captura + Manual -> Monta Orçamento -->
+        <path d="M 460 247 L 545 247" class="flow-ok"/>
+        <path d="M 460 340 L 505 340 L 505 262 L 545 262" class="flow-warn"/>
+
+        <!-- Monta Orçamento -> Cliente Avalia -->
+        <path d="M 625 215 L 625 128" class="flow-ok"/>
+
+        <!-- Cliente Avalia -> GW2 -->
+        <path d="M 700 95 L 745 95" class="flow-ok"/>
+
+        <!-- GW2 Sim -> Agenda & Escala -->
+        <path d="M 805 95 L 875 95 L 875 478 L 870 478" class="flow-ok" style="marker-end:none;"/>
+        <path d="M 875 95 L 875 415 L 787 415 L 787 445" class="flow-ok"/>
+        <text x="812" y="88" class="lbl-ok">Sim (Aprovou)</text>
+
+        <!-- GW2 Dúvida -> Follow-up -> volta Orçamento -->
+        <path d="M 775 125 L 775 310" class="flow-warn"/>
+        <text x="718" y="175" class="lbl-warn">Dúvida / NR</text>
+        <path d="M 700 340 L 625 340 L 625 279" class="flow-warn"/>
+
+        <!-- GW2 Não -> Recusa -> Fim Triste -->
+        <path d="M 790 110 L 977 110 L 977 215" class="flow-bad"/>
+        <text x="895" y="103" class="lbl-bad">Não (Recusou)</text>
+        <path d="M 1055 247 L 1095 247" class="flow-bad"/>
+
+        <!-- Agenda -> Campo Sem Login -> GW3 -->
+        <path d="M 870 478 L 920 478" class="flow-ok"/>
+        <path d="M 1085 478 L 1130 478" class="flow-ok"/>
+
+        <!-- GW3 Não -> Fotos + Assinatura -->
+        <path d="M 1190 478 L 1290 478" class="flow-ok"/>
+        <text x="1202" y="470" class="lbl-ok">Não</text>
+
+        <!-- GW3 Sim -> Adicional -> volta Fotos -->
+        <path d="M 1160 508 L 1160 545" class="flow-warn"/>
+        <text x="1167" y="532" class="lbl-warn">Sim</text>
+        <path d="M 1240 573 L 1350 573 L 1350 511" class="flow-warn"/>
+
+        <!-- Fotos + Assinatura <-> Cliente Assina -->
+        <path d="M 1372 445 L 1372 128" class="flow-ok"/>
+
+        <!-- Fotos + Assinatura -> Lança Financeiro -->
+        <path d="M 1372 511 L 1372 665" class="flow-ok"/>
+
+        <!-- Lança Financeiro -> GW4 -->
+        <path d="M 1455 698 L 1495 698" class="flow-ok"/>
+
+        <!-- GW4 Total -> PIX / Asaas -->
+        <path d="M 1555 698 L 1575 698 L 1575 668 L 1600 668" class="flow-ok"/>
+        <text x="1552" y="660" class="lbl-ok">Total</text>
+
+        <!-- GW4 Parcial -> + Parcial -> volta GW5 -->
+        <path d="M 1525 728 L 1525 773 L 1600 773" class="flow-warn"/>
+        <text x="1532" y="766" class="lbl-warn">Parcial</text>
+
+        <!-- PIX/Asaas <-> Cliente Paga -->
+        <path d="M 1677 640 L 1677 128" class="flow-ok"/>
+
+        <!-- PIX/Asaas -> GW5 -->
+        <path d="M 1755 668 L 1770 668 L 1770 698 L 1785 698" class="flow-ok"/>
+        <path d="M 1755 773 L 1770 773 L 1770 713 L 1785 713" class="flow-warn"/>
+
+        <!-- GW5 Sim -> NFS-e API -->
+        <path d="M 1845 698 L 1860 698 L 1860 668 L 1880 668" class="flow-ok"/>
+        <text x="1845" y="660" class="lbl-ok">Sim</text>
+
+        <!-- GW5 Não -> Atalho MEI -->
+        <path d="M 1815 728 L 1815 773 L 1880 773" class="flow-warn"/>
+        <text x="1822" y="766" class="lbl-warn">Não</text>
+
+        <!-- NFS-e -> Cliente Recebe -> Fim Feliz -->
+        <path d="M 1957 640 L 1957 128" class="flow-ok"/>
+        <path d="M 2030 95 L 2088 95" class="flow-ok"/>
+
+        <!-- NFS-e -> Saldo 15% & ROAS -->
+        <path d="M 2035 668 L 2048 668 L 2048 698 L 2060 698" class="flow-ok"/>
+        <path d="M 2035 773 L 2048 773 L 2048 713 L 2060 713" class="flow-warn"/>
+
+        <!-- Conexões API (Tracejado Azul) -->
+        <path d="M 377 895 L 377 279" class="flow-api"/>
+        <text x="384" y="875" class="lbl-api">UTMs</text>
+        <path d="M 1002 895 L 1002 511" class="flow-api"/>
+        <text x="1009" y="875" class="lbl-api">Link Técnico</text>
+        <path d="M 1677 895 L 1677 696" class="flow-api"/>
+        <text x="1684" y="875" class="lbl-api">Webhook Pago</text>
+        <path d="M 1957 895 L 1957 696" class="flow-api"/>
+        <text x="1964" y="875" class="lbl-api">XML / DANFSE</text>
+      </svg>
+    </div>
+  </div>
 
   <script>
-    function showTab(id, btn) {
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('tab-' + id).classList.add('active');
-      btn.classList.add('active');
+    let zoom = 0.78;
+    const stage = document.getElementById('bpmn-stage');
+    function setZoom(z) {
+      zoom = Math.max(0.4, Math.min(1.5, z));
+      stage.style.transform = 'scale(' + zoom + ')';
     }
+    setZoom(zoom);
   </script>
 </body>
 </html>

@@ -1,10 +1,19 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { Save, Loader2, Check } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Save, Loader2, Check, Upload, Palette, Trash2 } from 'lucide-react';
 import { OrganizationSettings } from '@/lib/organization';
 import { InlineAlert } from '@/components/ui/InlineAlert';
 import { PaymentNfseConfigCard } from '@/components/payments/PaymentNfseConfigCard';
+
+const COLOR_PRESETS = [
+  { label: 'Azul Marinho', primary: '#0B2545', accent: '#0EA5E9' },
+  { label: 'Verde Esmeralda', primary: '#064E3B', accent: '#10B981' },
+  { label: 'Preto Executivo', primary: '#0F172A', accent: '#38BDF8' },
+  { label: 'Roxo Tech', primary: '#3B0764', accent: '#A855F7' },
+  { label: 'Laranja Energia', primary: '#7C2D12', accent: '#F97316' },
+  { label: 'Vermelho Corp', primary: '#7F1D1D', accent: '#EF4444' },
+];
 
 interface ConfiguracoesManagerProps {
   initialSettings: OrganizationSettings;
@@ -20,8 +29,37 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
     (initialSettings.service_regions || []).join(', ')
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+
+  async function handleLogoUpload(file: File | null) {
+    if (!file) return;
+    setUploadingLogo(true);
+    setSaveError(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/manual/api/organization/logo', {
+        method: 'POST',
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSaveError(data?.error || 'Erro ao enviar logo.');
+      } else if (data.logoUrl) {
+        setFormData((prev) => ({ ...prev, logo_url: data.logoUrl }));
+        setSavedSnapshot((prev) => ({ ...prev, logo_url: data.logoUrl }));
+        setSaveSuccess(true);
+      }
+    } catch {
+      setSaveError('Erro de conexão ao enviar logo.');
+    } finally {
+      setUploadingLogo(false);
+      if (logoInputRef.current) logoInputRef.current.value = '';
+    }
+  }
 
   const isDirty = useMemo(
     () =>
@@ -129,6 +167,138 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
 
       {/* Superfície plana dividida apenas por linhas sutis (2 colunas: descrição 1/3 + campos 2/3) */}
       <div className="divide-y divide-slate-200">
+        {/* Seção 0: Identidade Visual White-Label (Logo & Cores) */}
+        <section className="py-6 first:pt-2 grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+              <Palette className="w-4 h-4 text-sky-600" /> Identidade Visual (Marca)
+            </h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Personalize o logotipo e as cores da sua empresa no menu, propostas comerciais, portal do cliente e laudos PDF.
+            </p>
+          </div>
+
+          <div className="lg:col-span-2 space-y-4">
+            <div
+              className="rounded-xl p-4 text-white flex items-center justify-between gap-3 shadow-xs"
+              style={{ backgroundColor: formData.primary_color || '#0B2545' }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden shrink-0">
+                  {formData.logo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={formData.logo_url}
+                      alt={formData.company_name}
+                      className="w-full h-full object-contain p-1"
+                    />
+                  ) : (
+                    <span className="text-xs font-bold text-white/80">LOGO</span>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold truncate">{formData.company_name || 'Sua Empresa'}</p>
+                  <p className="text-[11px] text-white/75 truncate">
+                    {formData.trade_name || 'Prévia da identidade visual'}
+                  </p>
+                </div>
+              </div>
+              <span
+                className="text-[11px] font-bold px-2.5 py-1 rounded-full text-white shrink-0"
+                style={{ backgroundColor: formData.accent_color || '#0EA5E9' }}
+              >
+                Cor Destaque
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleLogoUpload(e.target.files?.[0] || null)}
+              />
+              <button
+                type="button"
+                disabled={uploadingLogo}
+                onClick={() => logoInputRef.current?.click()}
+                className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition"
+              >
+                {uploadingLogo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                {uploadingLogo ? 'Enviando logo...' : formData.logo_url ? 'Trocar Logotipo' : 'Enviar Logotipo (PNG/JPG)'}
+              </button>
+              {formData.logo_url && (
+                <button
+                  type="button"
+                  onClick={() => handleChange('logo_url', '')}
+                  className="h-9 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium inline-flex items-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Remover logo
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className={labelCls}>Cor Primária (Cabeçalhos / Marca)</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={formData.primary_color || '#0B2545'}
+                    onChange={(e) => handleChange('primary_color', e.target.value)}
+                    className="h-9 w-12 rounded-lg border border-slate-200 cursor-pointer bg-white p-0.5"
+                  />
+                  <input
+                    type="text"
+                    value={formData.primary_color || '#0B2545'}
+                    onChange={(e) => handleChange('primary_color', e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Cor de Destaque (Botões / Selos)</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={formData.accent_color || '#0EA5E9'}
+                    onChange={(e) => handleChange('accent_color', e.target.value)}
+                    className="h-9 w-12 rounded-lg border border-slate-200 cursor-pointer bg-white p-0.5"
+                  />
+                  <input
+                    type="text"
+                    value={formData.accent_color || '#0EA5E9'}
+                    onChange={(e) => handleChange('accent_color', e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {COLOR_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      primary_color: p.primary,
+                      accent_color: p.accent,
+                    }))
+                  }
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700"
+                >
+                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: p.primary }} />
+                  <span className="w-2.5 h-2.5 rounded-full -ml-2 border border-white" style={{ backgroundColor: p.accent }} />
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* Seção 1: Identidade & Fiscal */}
         <section className="py-6 first:pt-2 grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="space-y-1">
