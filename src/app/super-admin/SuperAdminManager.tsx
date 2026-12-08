@@ -23,6 +23,7 @@ import {
   TENANT_MODULES,
   type TenantModuleKey,
 } from '@/lib/modules';
+import { TENANT_TEMPLATES } from '@/lib/tenant-templates';
 
 interface DomainRow {
   id: string;
@@ -91,6 +92,10 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
     owner_name: '',
     owner_email: '',
     owner_password: '',
+    segment: 'climatizacao',
+    primary_color: '#0B2545',
+    accent_color: '#0EA5E9',
+    enabled_modules: null as string[] | null,
   });
 
   async function loadData() {
@@ -216,6 +221,10 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
           owner_name: '',
           owner_email: '',
           owner_password: '',
+          segment: 'climatizacao',
+          primary_color: '#0B2545',
+          accent_color: '#0EA5E9',
+          enabled_modules: null,
         });
         await loadData();
       }

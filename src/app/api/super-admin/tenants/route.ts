@@ -120,6 +120,9 @@ export async function POST(request: Request) {
           city: body.city || null,
           state: body.state || 'SP',
           primary_color: body.primary_color || '#0B2545',
+          accent_color: body.accent_color || '#0EA5E9',
+          segment: body.segment || 'climatizacao',
+          enabled_modules: Array.isArray(body.enabled_modules) ? body.enabled_modules : null,
           status: body.status || 'trialing',
           plan_id: resolvedPlanId,
         })
