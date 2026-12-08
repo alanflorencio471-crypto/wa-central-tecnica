@@ -28,6 +28,7 @@ import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { PageHelpButton } from '@/components/layout/PageHelpButton';
 import { getSegmentConfig } from '@/lib/segments';
 import { isModuleEnabled, type TenantModuleKey } from '@/lib/modules';
+import { getBusinessSkill } from '@/lib/business-skills';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -157,7 +158,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
     effectiveRole === 'owner' || effectiveRole === 'manager' ? 'admin' : effectiveRole;
 
   const segmentCfg = getSegmentConfig(tenant?.segment);
-
+  const businessSkill = getBusinessSkill(tenant?.segment, tenant?.slug);
   const enabledModules = tenant?.enabled_modules;
 
   const visibleAreas = AREAS.filter((area) => {
@@ -167,12 +168,19 @@ export function AppShell({ children, userName, role }: AppShellProps) {
     return true;
   })
     .map((area) => {
-      const allowedTabs = area.tabs.filter((t) => {
-        if (!t.roles.includes(menuRole)) return false;
-        if (t.moduleKey && !isModuleEnabled(enabledModules, t.moduleKey)) return false;
-        if (t.href === '/pmoc' && !segmentCfg.showPmoc) return false;
-        return true;
-      });
+      const allowedTabs = area.tabs
+        .filter((t) => {
+          if (!t.roles.includes(menuRole)) return false;
+          if (t.moduleKey && !isModuleEnabled(enabledModules, t.moduleKey)) return false;
+          if (t.href === '/pmoc' && !segmentCfg.showPmoc) return false;
+          return true;
+        })
+        .map((t) => {
+          if (t.href === '/clientes') return { ...t, label: businessSkill.labels.portfolioTitle };
+          if (t.href === '/agenda') return { ...t, label: businessSkill.labels.agendaTitle };
+          if (t.href === '/ordens-servico') return { ...t, label: businessSkill.labels.orders };
+          return t;
+        });
       const defaultHref =
         area.id === 'base-tecnica' && menuRole === 'commercial'
           ? '/equipamentos'

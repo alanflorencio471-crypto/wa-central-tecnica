@@ -3,6 +3,8 @@ import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase
 import { isAdminOrCommercial } from '@/lib/security';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { getOrganizationSettings } from '@/lib/organization';
+import { getBusinessSkill } from '@/lib/business-skills';
 import { ClientesManager, type CustomerPortfolioItem } from './ClientesManager';
 
 export const metadata = {
@@ -74,12 +76,15 @@ export default async function ClientesPage() {
     };
   });
 
+  const org = await getOrganizationSettings(ctx.tenantId);
+  const skill = getBusinessSkill(org.segment, org.slug);
+
   return (
     <AppShell userName={ctx.profile.full_name} role={ctx.role}>
       <div className="space-y-4">
         <PageHeader
-          title="Portfólio de Clientes"
-          description="Base de clientes da empresa com dados fiscais (CPF/CNPJ), contato rápido e histórico de serviços."
+          title={skill.labels.portfolioTitle}
+          description={`Base de ${skill.labels.customers.toLowerCase()} da empresa com dados fiscais (CPF/CNPJ), contato rápido e histórico.`}
         />
         <ClientesManager initialCustomers={portfolio} />
       </div>
