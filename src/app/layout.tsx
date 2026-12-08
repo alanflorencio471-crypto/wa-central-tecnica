@@ -3,7 +3,7 @@ import { Inter } from 'next/font/google';
 import { headers } from 'next/headers';
 import './globals.css';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
-import { DEFAULT_ORGANIZATION, getOrganizationSettings } from '@/lib/organization';
+import { BLANK_ORGANIZATION, getOrganizationSettings } from '@/lib/organization';
 import { resolveTenantByHost } from '@/lib/tenant-domain';
 import { TenantProvider } from '@/components/tenant/TenantProvider';
 
@@ -44,7 +44,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  let tenant = DEFAULT_ORGANIZATION;
+  let tenant = BLANK_ORGANIZATION;
   let memberships: any[] = [];
   let isPlatformAdmin = false;
   let userRole: any = null;
@@ -62,10 +62,12 @@ export default async function RootLayout({
       const hdrs = headers();
       const host = hdrs.get('x-tenant-host') || hdrs.get('x-forwarded-host') || hdrs.get('host');
       const hostTenant = await resolveTenantByHost(host);
-      tenant = await getOrganizationSettings(hostTenant?.tenantId || 'wa-climatizacao');
+      tenant = hostTenant?.tenantId
+        ? await getOrganizationSettings(hostTenant.tenantId)
+        : BLANK_ORGANIZATION;
     }
   } catch {
-    tenant = DEFAULT_ORGANIZATION;
+    tenant = BLANK_ORGANIZATION;
   }
 
   return (
