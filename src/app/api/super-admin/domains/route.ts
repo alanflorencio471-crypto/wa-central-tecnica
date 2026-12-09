@@ -21,6 +21,9 @@ export async function GET() {
     .order('created_at', { ascending: true });
 
   if (error) {
+    if (error.code === '42P01' || error.message?.includes('tenant_domains')) {
+      return NextResponse.json({ domains: [], migrationPending: true });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
@@ -103,6 +106,9 @@ export async function DELETE(req: NextRequest) {
   const admin = createAdminSupabase();
   const { error } = await admin.from('tenant_domains').delete().eq('id', id);
   if (error) {
+    if (error.code === '42P01' || error.message?.includes('tenant_domains')) {
+      return NextResponse.json({ domains: [], migrationPending: true });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
