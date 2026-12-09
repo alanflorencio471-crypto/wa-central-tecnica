@@ -154,6 +154,17 @@ export async function POST(request: Request) {
           tenant_id: newTenant.id,
           config: DEFAULT_AGENDA_CONFIG,
         }),
+        // Vincula automaticamente o Super-Admin criador para conseguir alternar pelo menu lateral
+        admin.from('tenant_memberships').upsert(
+          {
+            tenant_id: newTenant.id,
+            user_id: authCtx.user.id,
+            role: 'admin',
+            status: 'active',
+            invited_by: authCtx.user.id,
+          },
+          { onConflict: 'tenant_id,user_id' }
+        ),
       ]);
 
       // Opcionalmente cria o proprietário (owner) inicial
