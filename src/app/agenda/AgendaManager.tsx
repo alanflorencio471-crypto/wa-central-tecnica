@@ -34,6 +34,8 @@ import { ModalShell } from '@/components/ui/ModalShell';
 import { InlineAlert } from '@/components/ui/InlineAlert';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { useTenant } from '@/components/tenant/TenantProvider';
+import { getBusinessSkill } from '@/lib/business-skills';
 
 interface Technician {
   id: string;
@@ -77,6 +79,8 @@ export default function AgendaManager({
   userRole: string;
   initialAgendaConfig?: AgendaAvailabilityConfig;
 }) {
+  const { tenant } = useTenant();
+  const skill = getBusinessSkill(tenant?.segment, tenant?.slug);
   const [orders, setOrders] = useState<AgendaOrder[]>(initialOrders);
   const [view, setView] = useState<'escala' | 'concluidas' | 'disponibilidade'>('escala');
   const [mobilePane, setMobilePane] = useState<'aguardando' | 'confirmados'>(() =>
@@ -576,7 +580,7 @@ export default function AgendaManager({
                                   msgConfirmation({
                                     customerName: o.customer_name,
                                     scheduledFor: o.scheduled_for,
-                                    technicianName: o.technician_name || 'William Andrade',
+                                    technicianName: o.technician_name || tenant?.company_name || skill.labels.professional,
                                     address: o.customer_address || o.customer_city || undefined,
                                     workOrderToken: o.share_token,
                                   })

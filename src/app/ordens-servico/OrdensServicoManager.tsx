@@ -39,6 +39,8 @@ import { SlideOverDrawer } from '@/components/ui/SlideOverDrawer';
 import { InlineAlert } from '@/components/ui/InlineAlert';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge, StatusTone } from '@/components/ui/StatusBadge';
+import { useTenant } from '@/components/tenant/TenantProvider';
+import { getBusinessSkill } from '@/lib/business-skills';
 
 interface WorkOrder {
   id: string;
@@ -94,6 +96,8 @@ export default function OrdensServicoManager({
   technicianPhones?: Record<string, string>;
 }) {
   const router = useRouter();
+  const { tenant } = useTenant();
+  const skill = getBusinessSkill(tenant?.segment, tenant?.slug);
   const [orders, setOrders] = useState<WorkOrder[]>(initialOrders);
   const [events, setEvents] = useState<WorkOrderEvent[]>(initialEvents);
   const [search, setSearch] = useState('');
@@ -683,7 +687,7 @@ export default function OrdensServicoManager({
                   activeWO.customer_phone,
                   msgOnTheWay({
                     customerName: activeWO.customer_name,
-                    technicianName: activeWO.technician_name || 'William Andrade',
+                    technicianName: activeWO.technician_name || tenant?.company_name || skill.labels.professional,
                     workOrderToken: activeWO.share_token,
                   })
                 );
@@ -927,7 +931,7 @@ export default function OrdensServicoManager({
                     required
                     value={eventTitle}
                     onChange={(e) => setEventTitle(e.target.value)}
-                    placeholder="Ex: Troca de capacitor 35uF + 2m de cobre extra"
+                    placeholder={skill.labels.additionalPlaceholder}
                     className="w-full h-9 px-3 rounded-lg border border-slate-200 focus:outline-none focus:border-sky-500"
                   />
                 </div>
@@ -986,7 +990,7 @@ export default function OrdensServicoManager({
                   <div className="flex items-center gap-2 text-slate-700">
                     <AirVent className="w-4 h-4 text-slate-400 shrink-0" />
                     <span>
-                      <strong>Equipamento:</strong> {activeWO.equipment_brand || 'Não informado'}{' '}
+                      <strong>{skill.labels.itemLabel}:</strong> {activeWO.equipment_brand || 'Não informado'}{' '}
                       {activeWO.equipment_model ? `• ${activeWO.equipment_model}` : ''}
                     </span>
                   </div>

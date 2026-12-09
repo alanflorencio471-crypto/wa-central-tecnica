@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { waLinkToCustomer } from '@/lib/agenda';
 import { CustomerDossierDrawer } from '@/components/clientes/CustomerDossierDrawer';
+import { useTenant } from '@/components/tenant/TenantProvider';
+import { getBusinessSkill } from '@/lib/business-skills';
 
 export interface CustomerPortfolioItem {
   id: string;
@@ -45,6 +47,8 @@ export function ClientesManager({
   initialCustomers: CustomerPortfolioItem[];
   segment?: string;
 }) {
+  const { tenant } = useTenant();
+  const skill = getBusinessSkill(segment || tenant?.segment, tenant?.slug);
   const [customers, setCustomers] = useState<CustomerPortfolioItem[]>(initialCustomers);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -151,17 +155,17 @@ export function ClientesManager({
       {/* KPIs rápidos */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <span className="text-[11px] font-medium text-slate-500 block">Clientes no Portfólio</span>
+          <span className="text-[11px] font-medium text-slate-500 block">{skill.labels.customers} no Portfólio</span>
           <strong className="text-xl font-bold text-slate-900 mt-0.5 block">{customers.length}</strong>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <span className="text-[11px] font-medium text-slate-500 block">Com OS / Atendimento</span>
+          <span className="text-[11px] font-medium text-slate-500 block">Com {skill.labels.orders}</span>
           <strong className="text-xl font-bold text-sky-700 mt-0.5 block">
             {customers.filter((c) => c.workOrdersCount > 0).length}
           </strong>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4 col-span-2 sm:col-span-1">
-          <span className="text-[11px] font-medium text-slate-500 block">Volume em OS</span>
+          <span className="text-[11px] font-medium text-slate-500 block">Volume Total</span>
           <strong className="text-xl font-bold text-emerald-700 mt-0.5 block">
             {brl(totalPortfolioRevenue)}
           </strong>
@@ -367,12 +371,12 @@ export function ClientesManager({
               </div>
 
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Observações / Equipamentos</label>
+                <label className="block font-medium text-slate-700 mb-1">{skill.labels.notesLabel}</label>
                 <textarea
                   rows={2}
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  placeholder="Contato interno, horários de atendimento, máquinas instaladas..."
+                  placeholder={skill.labels.notesPlaceholder}
                   className="w-full p-2.5 rounded-lg border border-slate-200"
                 />
               </div>

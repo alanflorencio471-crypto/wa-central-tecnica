@@ -107,20 +107,12 @@ export default async function DashboardPage() {
         <div className="max-w-3xl space-y-5">
           <div>
             <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Olá, {firstName}</h1>
-            <p className="text-xs text-slate-500 mt-0.5">Bem-vindo à Central da W.A. Climatização.</p>
+            <p className="text-xs text-slate-500 mt-0.5">Bem-vindo à Central Operacional.</p>
           </div>
           <EmptyState
             icon={<CheckCircle2 className="w-5 h-5" />}
             title="Área do Cliente"
-            description="Para acompanhar um orçamento, agendar uma visita ou ver um atendimento ao vivo, utilize o link enviado no seu WhatsApp."
-            action={
-              <Link
-                href="/apresentacao"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition"
-              >
-                Conhecer a W.A. Climatização <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            }
+            description="Para acompanhar um atendimento, agendar um horário ou ver seu relatório, utilize o link enviado no seu WhatsApp."
           />
         </div>
       </AppShell>
@@ -411,7 +403,7 @@ export default async function DashboardPage() {
                         </div>
                         <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate mt-0.5">
                           <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                          <span>{wo.customer_city || 'Indaiatuba'}</span>
+                          <span>{wo.customer_city || 'Local a definir'}</span>
                           <span>·</span>
                           <span
                             className={

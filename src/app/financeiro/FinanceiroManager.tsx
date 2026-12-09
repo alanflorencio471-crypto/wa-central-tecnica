@@ -20,6 +20,8 @@ import {
   FileText,
 } from 'lucide-react';
 import { ChargeAndNfseModal } from '@/components/payments/ChargeAndNfseModal';
+import { useTenant } from '@/components/tenant/TenantProvider';
+import { getBusinessSkill } from '@/lib/business-skills';
 import {
   DESPESA_CATEGORIES,
   PAYMENT_METHODS,
@@ -45,6 +47,10 @@ function formatDateBr(iso?: string | null): string {
 }
 
 export function FinanceiroManager() {
+  const { tenant } = useTenant();
+  const skill = getBusinessSkill(tenant?.segment, tenant?.slug);
+  const receitaCats = skill.revenueCategories.length > 0 ? skill.revenueCategories : [...RECEITA_CATEGORIES];
+  const despesaCats = skill.expenseCategories.length > 0 ? skill.expenseCategories : [...DESPESA_CATEGORIES];
   const [activeTab, setActiveTab] = useState<'fluxo' | 'participacao'>('fluxo');
   const [month, setMonth] = useState(currentFinancialMonth());
   const [showAllMonths, setShowAllMonths] = useState(false);
@@ -63,7 +69,7 @@ export function FinanceiroManager() {
 
   const [form, setForm] = useState({
     entry_type: 'receita' as FinancialEntryType,
-    category: RECEITA_CATEGORIES[0] as string,
+    category: receitaCats[0] as string,
     description: '',
     counterparty: '',
     amount: '',
@@ -238,7 +244,7 @@ export function FinanceiroManager() {
         setModalOpen(false);
         setForm({
           entry_type: 'receita',
-          category: RECEITA_CATEGORIES[0],
+          category: receitaCats[0],
           description: '',
           counterparty: '',
           amount: '',
@@ -1032,7 +1038,7 @@ export function FinanceiroManager() {
                     setForm({
                       ...form,
                       entry_type: 'receita',
-                      category: RECEITA_CATEGORIES[0],
+                      category: receitaCats[0],
                     })
                   }
                   className={`py-2 rounded-lg font-semibold border transition ${
@@ -1049,7 +1055,7 @@ export function FinanceiroManager() {
                     setForm({
                       ...form,
                       entry_type: 'despesa',
-                      category: DESPESA_CATEGORIES[0],
+                      category: despesaCats[0],
                     })
                   }
                   className={`py-2 rounded-lg font-semibold border transition ${
@@ -1112,8 +1118,8 @@ export function FinanceiroManager() {
                     className="w-full rounded-lg border border-slate-200 px-2.5 py-2 bg-white"
                   >
                     {(form.entry_type === 'receita'
-                      ? RECEITA_CATEGORIES
-                      : DESPESA_CATEGORIES
+                      ? receitaCats
+                      : despesaCats
                     ).map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
