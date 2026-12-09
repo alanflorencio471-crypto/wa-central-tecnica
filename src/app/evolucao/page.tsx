@@ -1,6 +1,6 @@
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { getOrganizationSettings } from '@/lib/organization';
-import { BookOpen, CheckCircle2, Calendar } from 'lucide-react';
+import { BookOpen, CheckCircle2, Calendar, Package } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +30,7 @@ export default async function EvolucaoPublicPage({
   const admin = createAdminSupabase();
   const { data: customer } = await admin
     .from('customers')
-    .select('id, tenant_id, name, notes')
+    .select('id, tenant_id, name, notes, metadata')
     .eq('share_token', token)
     .maybeSingle();
 
@@ -58,6 +58,8 @@ export default async function EvolucaoPublicPage({
 
   const primaryColor = org.primary_color || '#0B2545';
   const isEdu = org.segment === 'educacao';
+  const unitLabel = isEdu ? 'aulas' : 'sessões';
+  const activePkg = (customer as any)?.metadata?.active_package || null;
 
   return (
     <div className="min-h-screen bg-slate-100 pb-12">
@@ -79,6 +81,44 @@ export default async function EvolucaoPublicPage({
       </header>
 
       <main className="max-w-2xl mx-auto px-4 pt-6 space-y-4">
+        {activePkg && Number(activePkg.total_sessions) > 0 && (() => {
+          const total = Math.max(1, Number(activePkg.total_sessions) || 1);
+          const used = Math.min(total, Math.max(0, Number(activePkg.used_sessions) || 0));
+          const remaining = Math.max(0, total - used);
+          const pct = Math.min(100, Math.round((used / total) * 100));
+          return (
+            <section className="bg-white rounded-2xl border border-indigo-200 p-4 sm:p-5 shadow-xs space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <Package className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
+                      {isEdu ? 'Pacote de Aulas Ativo' : 'Pacote de Sessões Ativo'}
+                    </p>
+                    <p className="text-sm font-bold text-slate-900">{activePkg.name}</p>
+                  </div>
+                </div>
+                <span className="text-xs font-extrabold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">
+                  {used} / {total} {unitLabel}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-indigo-100 overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${remaining === 0 ? 'bg-amber-500' : 'bg-indigo-600'}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <p className="text-xs text-slate-600">
+                {remaining === 0
+                  ? 'Pacote concluído — fale conosco para renovar o próximo ciclo.'
+                  : `Restam ${remaining} ${remaining === 1 ? (isEdu ? 'aula' : 'sessão') : unitLabel} neste pacote.`}
+              </p>
+            </section>
+          );
+        })()}
+
         {(!records || records.length === 0) ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
             <BookOpen className="w-7 h-7 text-slate-300 mx-auto" />
