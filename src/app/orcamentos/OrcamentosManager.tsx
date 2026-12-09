@@ -38,6 +38,8 @@ import {
   sumItems,
 } from '@/lib/install-configurator';
 import { DEFAULT_PRICING, PricingTable } from '@/lib/pricing';
+import { getSegmentConfig } from '@/lib/segments';
+import { getBusinessSkill } from '@/lib/business-skills';
 import { SlideOverDrawer } from '@/components/ui/SlideOverDrawer';
 import { ModalShell } from '@/components/ui/ModalShell';
 import { InlineAlert } from '@/components/ui/InlineAlert';
@@ -217,8 +219,23 @@ export default function OrcamentosManager({
     detalhes: '',
   });
 
-  const catalogGroups = useMemo(
-    () => [
+  const isHvac = getSegmentConfig(tenant?.segment).showHvacKnowledgeBase;
+  const skill = getBusinessSkill(tenant?.segment, tenant?.slug);
+
+  const catalogGroups = useMemo(() => {
+    if (!isHvac) {
+      return [
+        {
+          label: `Serviços — ${skill.name}`,
+          items: skill.labels.publicServiceOptions.map((opt, idx) => ({
+            id: `seg_item_${idx}`,
+            desc: opt,
+            price: 0,
+          })),
+        },
+      ];
+    }
+    return [
       {
         label: '1. Mão de Obra — Instalação Split',
         items: [
@@ -265,9 +282,8 @@ export default function OrcamentosManager({
           { id: 'elec_kit', desc: 'Kit Terminais, Fita Isolante 3M e Abraçadeiras', price: pricing.electrical_terminals_kit },
         ],
       },
-    ],
-    [pricing]
-  );
+    ];
+  }, [pricing, isHvac, skill]);
 
   const catalogExtras = useMemo(
     () => catalogGroups.flatMap((g) => g.items),
@@ -462,7 +478,9 @@ export default function OrcamentosManager({
     } else {
       setRefineItems([
         {
-          description: `Visita Técnica e Diagnóstico Especializado${equipSuffix ? ` — ${equipSuffix}` : ''}`,
+          description: isHvac
+          ? `Visita Técnica e Diagnóstico Especializado${equipSuffix ? ` — ${equipSuffix}` : ''}`
+          : skill.labels.publicServiceOptions[0] || skill.labels.order,
           quantity: qty,
           unit_price: pricing.diagnostic_visit,
         },
@@ -1418,7 +1436,8 @@ export default function OrcamentosManager({
             {/* ABA 1: ITENS & PREÇO */}
             {drawerTab === 'itens' && (
               <div className="space-y-4 text-xs">
-                {/* Montagem rápida de instalação (acordeão discreto) */}
+                {/* Montagem rápida de instalação (somente Climatização HVAC) */}
+                {isHvac && (
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
                   <button
                     type="button"
@@ -1529,6 +1548,7 @@ export default function OrcamentosManager({
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* Barra de adicionar item */}
                 <div className="flex flex-wrap items-center gap-2">
