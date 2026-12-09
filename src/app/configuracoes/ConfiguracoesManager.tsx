@@ -444,7 +444,7 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
                   setRegionsInput(e.target.value);
                   setSaveSuccess(false);
                 }}
-                placeholder="Ex: Indaiatuba, Salto, Itu, Elias Fausto, Monte Mor"
+                placeholder="Ex: Cidade 1, Cidade 2, Região..."
                 className={inputCls}
               />
             </div>
@@ -470,7 +470,7 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
                 type="text"
                 value={formData.whatsapp}
                 onChange={(e) => handleChange('whatsapp', e.target.value)}
-                placeholder="5519971011131"
+                placeholder="5511999999999"
                 className={`${inputCls} font-mono`}
                 required
               />

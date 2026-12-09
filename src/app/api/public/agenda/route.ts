@@ -4,6 +4,7 @@ import { buildSlots, capacityForDatePeriod, periodsForDate, SLOT_CAPACITY, toSch
 import { ensureWorkOrderForQuote, getBookedCounts } from '@/lib/agenda-server';
 import { getAgendaConfig } from '@/lib/agenda-config-server';
 import { isAdminOrCommercial } from '@/lib/security';
+import { getOrganizationSettings } from '@/lib/organization';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -90,9 +91,10 @@ export async function GET(request: Request) {
     }
 
     const resolvedTenantId = workOrder?.tenant_id || quote?.tenant_id || null;
-    const [counts, agendaCfg] = await Promise.all([
+    const [counts, agendaCfg, org] = await Promise.all([
       getBookedCounts(supabase, workOrder?.id, resolvedTenantId),
       getAgendaConfig(supabase, resolvedTenantId),
+      resolvedTenantId ? getOrganizationSettings(resolvedTenantId) : Promise.resolve(null),
     ]);
     return NextResponse.json(
       {
@@ -100,6 +102,15 @@ export async function GET(request: Request) {
         workOrder: publicWorkOrder(workOrder),
         slots: buildSlots(counts, agendaCfg.daysAhead, agendaCfg),
         capacity: agendaCfg.capacityPerPeriod,
+        org: org
+          ? {
+              company_name: org.company_name || '',
+              whatsapp: org.whatsapp || org.phone || '',
+              logo_url: (org as any).logo_url || null,
+              primary_color: org.primary_color || '#0B2545',
+              segment: (org as any).segment || null,
+            }
+          : null,
       },
       { headers: CORS_HEADERS }
     );
@@ -128,14 +139,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Escolha uma data a partir de amanhã.' }, { status: 400, headers: CORS_HEADERS });
     }
     const supabase = createAdminSupabase();
-    const agendaCfg = await getAgendaConfig(supabase);
-    if (effectiveSource === 'cliente' && !periodsForDate(date, agendaCfg).includes(period as PeriodId)) {
-      return NextResponse.json({ error: 'Não atendemos neste dia/período.' }, { status: 400, headers: CORS_HEADERS });
-    }
 
     let { quote, workOrder } = await loadContext(supabase, token, isStaff ? workOrderId : null);
     if (!quote && !workOrder) {
       return NextResponse.json({ error: 'Orçamento não encontrado.' }, { status: 404, headers: CORS_HEADERS });
+    }
+
+    // Configuração de agenda SEMPRE da empresa dona do orçamento (nunca a padrão de outra empresa)
+    const ownerTenantId = workOrder?.tenant_id || quote?.tenant_id || authCtx?.tenantId || null;
+    const agendaCfg = await getAgendaConfig(supabase, ownerTenantId);
+    if (effectiveSource === 'cliente' && !periodsForDate(date, agendaCfg).includes(period as PeriodId)) {
+      return NextResponse.json({ error: 'Não atendemos neste dia/período.' }, { status: 400, headers: CORS_HEADERS });
     }
 
     // Agendar implica aprovar o orçamento

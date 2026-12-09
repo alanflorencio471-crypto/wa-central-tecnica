@@ -56,6 +56,7 @@ export default async function PropostaPage({
   const { data: quote, error } = await query.maybeSingle();
 
   const org = await getOrganizationSettings(quote?.tenant_id);
+  const isHvac = (org as any)?.segment === 'climatizacao' || !(org as any)?.segment;
 
   if (!quote) {
     return (
@@ -179,7 +180,9 @@ export default async function PropostaPage({
               </span>
             </div>
 
-            <span className="text-xs text-slate-400">Consultor W.A.: <b>{quote.operator_name || 'Alan'}</b></span>
+            {quote.operator_name && (
+              <span className="text-xs text-slate-400">Responsável: <b>{quote.operator_name}</b></span>
+            )}
           </div>
 
           {/* Dados do Cliente */}
@@ -192,13 +195,13 @@ export default async function PropostaPage({
               <span className="text-xs font-semibold text-slate-400 block">Cidade / Local</span>
               <span className="font-medium text-slate-700 flex items-center gap-1 text-sm">
                 <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                {quote.customer_city || 'Indaiatuba'}
+                {quote.customer_city || '—'}
               </span>
             </div>
           </div>
 
-          {/* Resumo do Equipamento */}
-          {(quote.equipment_brand || quote.equipment_model || quote.equipment_btus) && (
+          {/* Resumo do Equipamento (apenas Climatização) */}
+          {isHvac && (quote.equipment_brand || quote.equipment_model || quote.equipment_btus) && (
             <div className="mt-4 bg-sky-50/70 border border-sky-200/60 rounded-2xl p-4 flex items-start gap-3.5">
               <div className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-sm">
                 <AirVent className="w-5 h-5" />
@@ -218,12 +221,12 @@ export default async function PropostaPage({
           {/* Itens do Orçamento */}
           <div className="mt-6">
             <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
-              1. Descrição dos Serviços & Materiais
+              {isHvac ? '1. Descrição dos Serviços & Materiais' : '1. Descrição dos Itens & Serviços'}
             </h2>
             <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl overflow-hidden bg-white">
               {items.length === 0 ? (
                 <div className="p-4 text-sm text-slate-600 flex justify-between">
-                  <span>{quote.service_type === 'instalacao' ? 'Instalação de Ar-Condicionado Padrão W.A.' : 'Serviço Técnico Especializado'}</span>
+                  <span>{isHvac && quote.service_type === 'instalacao' ? 'Instalação de Ar-Condicionado' : (quote.service_type || 'Atendimento Especializado')}</span>
                   <span className="font-bold text-slate-900">{formatBRL(quote.total || 0)}</span>
                 </div>
               ) : (
@@ -244,7 +247,8 @@ export default async function PropostaPage({
             </div>
           </div>
 
-          {/* Checklist de Qualidade W.A. Incluso */}
+          {/* Checklist de Qualidade (apenas Climatização) */}
+          {isHvac && (
           <div className="mt-6 bg-slate-50 border border-slate-200/70 rounded-2xl p-4 sm:p-5">
             <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-sky-600" />
@@ -288,6 +292,7 @@ export default async function PropostaPage({
               ))}
             </div>
           </div>
+          )}
 
           {/* Observações Técnicas / Condições Específicas (se preenchidas) */}
           {(() => {
@@ -337,10 +342,12 @@ export default async function PropostaPage({
             )}
 
             <div className="mt-4 pt-3 border-t border-white/10 text-xs text-slate-300 space-y-1.5">
-              <div className="flex items-center gap-2">
-                <Award className="w-4 h-4 text-sky-400 shrink-0" />
-                <span>Garantia de {org.warranty_days} dias em toda a mão de obra especializada.</span>
-              </div>
+              {isHvac && Number(org.warranty_days) > 0 && (
+                <div className="flex items-center gap-2">
+                  <Award className="w-4 h-4 text-sky-400 shrink-0" />
+                  <span>Garantia de {org.warranty_days} dias em toda a mão de obra especializada.</span>
+                </div>
+              )}
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-sky-400 shrink-0" />
                 <span>Validade desta proposta: {quote.validity_days || 7} dias corridos.</span>
@@ -358,7 +365,7 @@ export default async function PropostaPage({
             totalPix={quote.total_pix || quote.total}
             customerPhone={quote.customer_phone}
             customerName={quote.customer_name}
-            customerCity={quote.customer_city || 'Indaiatuba'}
+            customerCity={quote.customer_city || ''}
             customerAddress={quote.customer_address || ''}
             initialNotes={quote.notes || ''}
             pixKey={org.pix_key}
@@ -369,8 +376,17 @@ export default async function PropostaPage({
 
         {/* Rodapé da Proposta */}
         <div className="text-center text-xs text-slate-400 space-y-1 py-4">
-          <p>{org.company_name} • CNPJ: {org.cnpj} • {org.pix_receiver}</p>
-          <p>Sede em {org.city} - {org.state} • Atendimento: {(org.service_regions || []).join(', ')}</p>
+          <p>{[org.company_name, org.cnpj ? `CNPJ: ${org.cnpj}` : null, org.pix_receiver || null].filter(Boolean).join(' • ')}</p>
+          {(org.city || (org.service_regions && org.service_regions.length > 0)) && (
+            <p>
+              {[
+                org.city ? `Sede em ${org.city}${org.state ? ` - ${org.state}` : ''}` : null,
+                org.service_regions?.length ? `Atendimento: ${org.service_regions.join(', ')}` : null,
+              ]
+                .filter(Boolean)
+                .join(' • ')}
+            </p>
+          )}
         </div>
       </div>
     </div>

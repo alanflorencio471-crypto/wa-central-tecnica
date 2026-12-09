@@ -63,32 +63,20 @@ export default async function AcompanharPage({
       }
     }
   } else {
-    // Se não passou token, busca a Ordem de Serviço mais recente da central
-    const { data: latestWo } = await supabase
-      .from('work_orders')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    workOrder = latestWo;
+    // SEGURANÇA: sem token não exibe nenhuma OS (antes mostrava a mais recente de qualquer empresa)
+    workOrder = null;
   }
 
   if (!workOrder) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
         <div className="bg-slate-800 text-white p-8 rounded-2xl max-w-md w-full text-center border border-slate-700">
-          <Snowflake className="w-12 h-12 text-sky-400 mx-auto mb-4 animate-pulse" />
+          <Radio className="w-12 h-12 text-sky-400 mx-auto mb-4 animate-pulse" />
           <h1 className="text-xl font-bold mb-2">Acesso Inválido</h1>
-          <p className="text-slate-400 text-sm mb-6">
-            O link de acompanhamento não foi localizado. Por favor, verifique a mensagem enviada pelo WhatsApp.
+          <p className="text-slate-400 text-sm">
+            O link de acompanhamento não foi localizado. Por favor, verifique a mensagem enviada pelo WhatsApp
+            ou fale diretamente com a empresa que realizou o seu atendimento.
           </p>
-          <a
-            href="https://wa.me/5519971011131"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white transition text-sm"
-          >
-            <MessageSquare className="w-4 h-4" />
-            Falar com a Central W.A.
-          </a>
         </div>
       </div>
     );
@@ -116,8 +104,12 @@ export default async function AcompanharPage({
 
         {/* Rodapé Seguro */}
         <div className="text-center text-xs text-slate-400 space-y-1 py-4">
-          <p>{org.company_name} • Atendimento Técnico ao Vivo • {org.city} - {org.state}</p>
-          <p>Suporte direto com nosso plantão técnico: {org.phone}</p>
+          <p>
+            {[org.company_name, 'Acompanhamento ao Vivo', [org.city, org.state].filter(Boolean).join(' - ')]
+              .filter(Boolean)
+              .join(' • ')}
+          </p>
+          {(org.phone || org.whatsapp) && <p>Contato: {org.phone || org.whatsapp}</p>}
         </div>
       </div>
     </div>

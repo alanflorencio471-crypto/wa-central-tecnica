@@ -1,5 +1,5 @@
 import React from 'react';
-import { Snowflake } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 
 interface AuthShellProps {
   title: string;
@@ -13,7 +13,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-2">
           <div className="w-11 h-11 mx-auto rounded-xl bg-slate-900 flex items-center justify-center">
-            <Snowflake className="w-5 h-5 text-sky-400" />
+            <Building2 className="w-5 h-5 text-sky-400" />
           </div>
           <div>
             <h1 className="text-lg font-semibold text-slate-900 tracking-tight">{title}</h1>
@@ -26,7 +26,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
         </div>
 
         <p className="text-[11px] text-slate-500 text-center">
-          W.A. Climatização • Acesso interno autorizado
+          Central Operacional • Acesso restrito a usuários autorizados
         </p>
       </div>
     </div>

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -30,7 +30,7 @@ export default function LoginPage() {
       });
 
       if (error || !data.user) {
-        setErrorMsg('E-mail ou senha inválidos. Verifique suas credenciais.');
+        setErrorMsg('E-mail ou senha invÃ¡lidos. Verifique suas credenciais.');
         setLoading(false);
         return;
       }
@@ -43,7 +43,7 @@ export default function LoginPage() {
 
       if (!profile || profile.status === 'blocked') {
         await supabase.auth.signOut();
-        setErrorMsg('Acesso bloqueado ou pendente de ativação pelo administrador.');
+        setErrorMsg('Acesso bloqueado ou pendente de ativaÃ§Ã£o pelo administrador.');
         setLoading(false);
         return;
       }
@@ -51,7 +51,7 @@ export default function LoginPage() {
       router.push('/dashboard');
       router.refresh();
     } catch {
-      setErrorMsg('Erro de conexão ao entrar. Tente novamente.');
+      setErrorMsg('Erro de conexÃ£o ao entrar. Tente novamente.');
       setLoading(false);
     }
   }
@@ -81,7 +81,7 @@ export default function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="seuemail@waarcondicionado.com.br"
+              placeholder="seuemail@empresa.com.br"
               className="w-full h-10 pl-9 pr-3 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
             />
           </div>
@@ -108,7 +108,7 @@ export default function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
               className="w-full h-10 pl-9 pr-10 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
             />
             <button

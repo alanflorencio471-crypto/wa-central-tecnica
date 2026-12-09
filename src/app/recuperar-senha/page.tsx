@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -26,14 +26,14 @@ export default function RecuperarSenhaPage() {
       });
 
       if (error) {
-        setErrorMsg(error.message || 'Não foi possível enviar o e-mail de recuperação.');
+        setErrorMsg(error.message || 'NÃ£o foi possÃ­vel enviar o e-mail de recuperaÃ§Ã£o.');
         setLoading(false);
         return;
       }
 
       setSent(true);
     } catch {
-      setErrorMsg('Erro de conexão ao solicitar recuperação. Tente novamente.');
+      setErrorMsg('Erro de conexÃ£o ao solicitar recuperaÃ§Ã£o. Tente novamente.');
     } finally {
       setLoading(false);
     }
@@ -76,7 +76,7 @@ export default function RecuperarSenhaPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="seuemail@waarcondicionado.com.br"
+                placeholder="seuemail@empresa.com.br"
                 className="w-full h-10 pl-9 pr-3 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
               />
             </div>
@@ -88,7 +88,7 @@ export default function RecuperarSenhaPage() {
             className="w-full h-10 px-4 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-medium text-sm rounded-lg transition flex items-center justify-center gap-2"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            <span>{loading ? 'Enviando link...' : 'Enviar link de recuperação'}</span>
+            <span>{loading ? 'Enviando link...' : 'Enviar link de recuperaÃ§Ã£o'}</span>
           </button>
 
           <Link

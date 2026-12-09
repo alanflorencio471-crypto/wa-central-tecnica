@@ -83,7 +83,7 @@ export function ContractAccessGate({
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center font-bold tracking-tight text-sm">
-                W.A.
+                Central Operacional
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-[0.16em] text-sky-300 font-semibold">

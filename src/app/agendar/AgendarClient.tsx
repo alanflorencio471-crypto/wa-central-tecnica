@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Snowflake,
   CalendarCheck,
   Sun,
   Sunset,
@@ -27,7 +26,13 @@ import {
 } from '@/lib/agenda';
 import { msgClientBooked } from '@/lib/whatsapp-messages';
 
-const COMPANY_WHATSAPP = '5519971011131';
+interface PublicOrg {
+  company_name: string;
+  whatsapp: string;
+  logo_url: string | null;
+  primary_color: string;
+  segment: string | null;
+}
 
 const PERIOD_ICON: Record<PeriodId, any> = { manha: Sun, tarde: Sunset, noite: Moon };
 
@@ -35,11 +40,18 @@ function brl(v: number) {
   return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+function waDigits(raw?: string | null) {
+  const d = String(raw || '').replace(/\D/g, '');
+  if (!d) return '';
+  return d.startsWith('55') ? d : `55${d}`;
+}
+
 export default function AgendarClient({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [quote, setQuote] = useState<any>(null);
   const [workOrder, setWorkOrder] = useState<any>(null);
+  const [org, setOrg] = useState<PublicOrg | null>(null);
   const [slots, setSlots] = useState<DaySlots[]>([]);
   const [editing, setEditing] = useState(false);
 
@@ -58,6 +70,7 @@ export default function AgendarClient({ token }: { token: string }) {
       if (!res.ok) throw new Error(json.error || 'Não foi possível carregar a agenda.');
       setQuote(json.quote);
       setWorkOrder(json.workOrder);
+      setOrg(json.org || null);
       setSlots(json.slots || []);
       setAddress(json.workOrder?.customer_address || json.quote?.customer_address || '');
     } catch (e: any) {
@@ -106,15 +119,29 @@ export default function AgendarClient({ token }: { token: string }) {
     }
   }
 
+  const companyName = org?.company_name || '';
+  const companyWa = waDigits(org?.whatsapp);
+  const isHvac = org?.segment === 'climatizacao';
+  const brandColor = org?.primary_color || '#0B2545';
+  const waHref = (text: string) =>
+    companyWa
+      ? `https://wa.me/${companyWa}?text=${encodeURIComponent(text)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+
   const header = (
-    <div className="bg-[#0B2545] text-white px-5 pt-6 pb-16">
+    <div className="text-white px-5 pt-6 pb-16" style={{ backgroundColor: brandColor }}>
       <div className="max-w-lg mx-auto flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
-          <Snowflake className="w-6 h-6 text-sky-300" />
+        <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center overflow-hidden">
+          {org?.logo_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={org.logo_url} alt={companyName} className="w-full h-full object-contain p-1" />
+          ) : (
+            <CalendarCheck className="w-5 h-5" style={{ color: brandColor }} />
+          )}
         </div>
         <div>
-          <p className="font-black tracking-tight">W.A. CLIMATIZAÇÃO</p>
-          <p className="text-xs text-sky-200">Agendamento do atendimento</p>
+          <p className="font-black tracking-tight">{companyName || 'Agendamento'}</p>
+          <p className="text-xs text-white/75">Agendamento do atendimento</p>
         </div>
       </div>
     </div>
@@ -143,7 +170,7 @@ export default function AgendarClient({ token }: { token: string }) {
             <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
             <p className="font-bold text-slate-900">{error || 'Orçamento não encontrado.'}</p>
             <a
-              href={`https://wa.me/${COMPANY_WHATSAPP}?text=${encodeURIComponent('Olá! Preciso de ajuda para agendar meu atendimento.')}`}
+              href={waHref('Olá! Preciso de ajuda para agendar meu atendimento.')}
               className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm"
             >
               <MessageSquare className="w-4 h-4" /> Agendar pelo WhatsApp
@@ -157,7 +184,7 @@ export default function AgendarClient({ token }: { token: string }) {
   const serviceLine =
     quote.items?.length > 0
       ? quote.items.map((it: any) => it.desc).filter(Boolean).slice(0, 2).join(' + ')
-      : 'Serviço técnico especializado';
+      : 'Atendimento';
 
   const summaryCard = (
     <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
@@ -166,8 +193,13 @@ export default function AgendarClient({ token }: { token: string }) {
           <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Orçamento {quote.quote_number}</p>
           <p className="font-bold text-slate-900 mt-1">{serviceLine}</p>
           <p className="text-xs text-slate-500 mt-0.5">
-            {quote.equipment_brand ? `${quote.equipment_brand} ` : ''}
-            {quote.equipment_btus ? `• ${quote.equipment_btus} BTUs ` : ''}• {quote.customer_city || 'Indaiatuba'}
+            {[
+              isHvac ? quote.equipment_brand : null,
+              isHvac && quote.equipment_btus ? `${quote.equipment_btus} BTUs` : null,
+              quote.customer_city || null,
+            ]
+              .filter(Boolean)
+              .join(' • ')}
           </p>
         </div>
         <div className="text-right shrink-0">
@@ -177,18 +209,20 @@ export default function AgendarClient({ token }: { token: string }) {
           )}
         </div>
       </div>
-      <p className="mt-3 text-[11px] text-slate-500 bg-slate-50 rounded-lg px-3 py-2">
-        Condição: sinal de 20% na confirmação e 80% restantes na entrega após testes.
-      </p>
+      {isHvac && (
+        <p className="mt-3 text-[11px] text-slate-500 bg-slate-50 rounded-lg px-3 py-2">
+          Condição: sinal de 20% na confirmação e 80% restantes na entrega após testes.
+        </p>
+      )}
     </div>
   );
 
   // ---------- CONFIRMAÇÃO ----------
   if (showConfirmation && scheduled) {
     const p = periodInfo(scheduled.period);
-    const notifyUrl = `https://wa.me/${COMPANY_WHATSAPP}?text=${encodeURIComponent(
+    const notifyUrl = waHref(
       msgClientBooked({ quoteNumber: quote.quote_number, date: scheduled.date, period: scheduled.period })
-    )}`;
+    );
     return (
       <div className="min-h-screen bg-slate-100 pb-10">
         {header}
@@ -204,11 +238,12 @@ export default function AgendarClient({ token }: { token: string }) {
                 {p.label} ({p.hours})
               </p>
               {workOrder?.technician_name && (
-                <p className="text-xs text-slate-500 mt-1">Técnico: {workOrder.technician_name}</p>
+                <p className="text-xs text-slate-500 mt-1">Profissional: {workOrder.technician_name}</p>
               )}
             </div>
             <p className="text-xs text-slate-500">
-              Nossa equipe confirma pelo WhatsApp. No dia, você acompanha o técnico a caminho.
+              {companyName ? `A equipe da ${companyName}` : 'Nossa equipe'} confirma pelo WhatsApp.
+              {isHvac ? ' No dia, você acompanha o técnico a caminho.' : ''}
             </p>
             <div className="grid gap-2 pt-1">
               <a
@@ -217,7 +252,7 @@ export default function AgendarClient({ token }: { token: string }) {
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm"
               >
-                <MessageSquare className="w-4 h-4" /> Avisar a W.A. no WhatsApp
+                <MessageSquare className="w-4 h-4" /> {companyName ? `Avisar ${companyName} no WhatsApp` : 'Avisar no WhatsApp'}
               </a>
               {workOrder?.share_token && (
                 <Link
@@ -257,8 +292,8 @@ export default function AgendarClient({ token }: { token: string }) {
           </p>
           <p className="text-sm text-slate-500">
             {quote.status === 'Aprovado'
-              ? 'Seu orçamento está aprovado. Escolha quando quer receber o técnico.'
-              : 'Escolha quando quer receber o técnico. Ao confirmar, seu orçamento fica aprovado.'}
+              ? 'Seu orçamento está aprovado. Escolha o melhor dia e horário para o atendimento.'
+              : 'Escolha o melhor dia e horário para o atendimento. Ao confirmar, seu orçamento fica aprovado.'}
           </p>
         </div>
 

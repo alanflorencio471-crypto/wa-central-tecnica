@@ -59,15 +59,9 @@ export default async function LaudoPage({
         <div className="bg-slate-800 text-white p-8 rounded-2xl max-w-md w-full text-center border border-slate-700">
           <Snowflake className="w-12 h-12 text-sky-400 mx-auto mb-4 animate-pulse" />
           <h1 className="text-xl font-bold mb-2">Laudo Não Encontrado</h1>
-          <p className="text-slate-400 text-sm mb-6">
-            O link de acesso ao laudo técnico é inválido ou incompleto.
+          <p className="text-slate-400 text-sm">
+            O link de acesso ao relatório é inválido ou incompleto. Verifique a mensagem enviada pela empresa que realizou o seu atendimento.
           </p>
-          <a
-            href="https://wa.me/5519971011131"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white transition text-sm"
-          >
-            Falar com a W.A. Climatização
-          </a>
         </div>
       </div>
     );
@@ -148,7 +142,16 @@ export default async function LaudoPage({
   const signedBy = checklistData.signed_by || order.customer_name;
   const signedAt = checklistData.signed_at || order.finished_at || order.updated_at;
 
-  const org = await getOrganizationSettings();
+  const org = await getOrganizationSettings(order.tenant_id || 'wa-climatizacao');
+  const isHvac = (org as any).segment === 'climatizacao' || !(org as any).segment;
+  const hasWarranty = isHvac && Number(org.warranty_days) > 0;
+  const orgInitials = (org.company_name || 'Empresa')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w: string) => w[0])
+    .join('')
+    .toUpperCase();
 
   const totalFinal = (order.total_service || 0) + (order.total_additionals || 0);
 
@@ -163,31 +166,49 @@ export default async function LaudoPage({
           {/* Cabeçalho Oficial da Empresa Prestadora */}
           <header className="border-b-2 border-slate-200 pb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-14 h-14 rounded-2xl bg-[#0B2545] text-white flex items-center justify-center font-black text-xl shadow-md uppercase">
-                {org.company_name.slice(0, 4)}
-              </div>
+              {org.logo_url ? (
+                <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shadow-sm">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={org.logo_url} alt={org.company_name} className="w-full h-full object-contain p-1.5" />
+                </div>
+              ) : (
+                <div
+                  className="w-14 h-14 rounded-2xl text-white flex items-center justify-center font-black text-xl shadow-md uppercase"
+                  style={{ backgroundColor: org.primary_color || '#0B2545' }}
+                >
+                  {orgInitials}
+                </div>
+              )}
               <div>
-                <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 block">
-                  Padrão Fabricante • Refrigeração & Climatização
-                </span>
+                {isHvac && (
+                  <span className="text-[11px] font-black uppercase tracking-wider text-sky-600 block">
+                    Padrão Fabricante • Refrigeração & Climatização
+                  </span>
+                )}
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
                   {org.company_name}
                 </h1>
                 <p className="text-xs text-slate-500">
-                  CNPJ: {org.cnpj} • {org.city} - {org.state} • {org.phone}
+                  {[
+                    org.cnpj ? `CNPJ: ${org.cnpj}` : null,
+                    [org.city, org.state].filter(Boolean).join(' - ') || null,
+                    org.phone || org.whatsapp || null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
                 </p>
               </div>
             </div>
 
             <div className="text-left sm:text-right bg-slate-50 print:bg-transparent p-3 rounded-2xl border border-slate-200 sm:border-none">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                Laudo Técnico Fotográfico
+                {isHvac ? 'Laudo Técnico Fotográfico' : 'Relatório de Atendimento'}
               </span>
               <span className="text-xl font-black text-slate-900 block font-mono">
                 {order.order_number}
               </span>
               <span className="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full inline-block mt-1">
-                Serviço Concluído & Garantido
+                {hasWarranty ? 'Serviço Concluído & Garantido' : 'Atendimento Concluído'}
               </span>
             </div>
           </header>
@@ -209,24 +230,26 @@ export default async function LaudoPage({
               {order.customer_address && (
                 <div className="flex items-start gap-2 text-slate-600">
                   <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                  <span>{order.customer_address} - {order.customer_city || 'Indaiatuba'}</span>
+                  <span>{[order.customer_address, order.customer_city].filter(Boolean).join(' - ')}</span>
                 </div>
               )}
             </div>
 
             <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2">
               <span className="font-bold text-slate-400 uppercase tracking-wider text-[10px] block">
-                Equipamento & Atendimento
+                {isHvac ? 'Equipamento & Atendimento' : 'Atendimento'}
               </span>
-              <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-                <Wrench className="w-4 h-4 text-sky-600 shrink-0" />
-                <span>
-                  {order.equipment_brand || 'Ar-Condicionado'} {order.equipment_model ? `• ${order.equipment_model}` : ''}
-                </span>
-              </div>
+              {isHvac && (
+                <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
+                  <Wrench className="w-4 h-4 text-sky-600 shrink-0" />
+                  <span>
+                    {order.equipment_brand || 'Ar-Condicionado'} {order.equipment_model ? `• ${order.equipment_model}` : ''}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center gap-2 text-slate-600">
                 <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span className="capitalize">Tipo: {order.service_type || 'Instalação Técnica'}</span>
+                <span className="capitalize">Tipo: {order.service_type || (isHvac ? 'Instalação Técnica' : 'Atendimento')}</span>
               </div>
               <div className="flex items-center gap-2 text-slate-600">
                 <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -234,12 +257,15 @@ export default async function LaudoPage({
               </div>
               {order.technician_name && (
                 <div className="text-slate-500 text-[11px]">
-                  Técnico Responsável: <strong className="text-slate-700">{order.technician_name}</strong>
+                  {isHvac ? 'Técnico Responsável' : 'Profissional Responsável'}:{' '}
+                  <strong className="text-slate-700">{order.technician_name}</strong>
                 </div>
               )}
-              <div className="pt-1 text-[10px] text-slate-500">
-                <strong className="text-slate-700">Conformidade & Segurança:</strong> Equipe certificada NR-01 • NR-06 • NR-10 • NR-11 • NR-18 • NR-33 • NR-35
-              </div>
+              {isHvac && (
+                <div className="pt-1 text-[10px] text-slate-500">
+                  <strong className="text-slate-700">Conformidade & Segurança:</strong> Equipe certificada NR-01 • NR-06 • NR-10 • NR-11 • NR-18 • NR-33 • NR-35
+                </div>
+              )}
             </div>
           </section>
 
@@ -372,10 +398,20 @@ export default async function LaudoPage({
               <Award className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-sm font-black text-slate-900 uppercase">
-                  Termo de Aceite & Certificado de Garantia {org.company_name}
+                  {hasWarranty
+                    ? `Termo de Aceite & Certificado de Garantia ${org.company_name}`
+                    : `Termo de Aceite — ${org.company_name}`}
                 </h3>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  O cliente declara que o serviço acima discriminado foi executado a contento, em pleno funcionamento, sem vícios aparentes, ativando a <strong>Garantia Técnica {org.company_name} de {org.warranty_days} dias</strong> sobre a mão de obra, conforme o Código de Defesa do Consumidor (Art. 26, Lei 8.078/90).
+                  {hasWarranty ? (
+                    <>
+                      O cliente declara que o serviço acima discriminado foi executado a contento, em pleno funcionamento, sem vícios aparentes, ativando a <strong>Garantia Técnica {org.company_name} de {org.warranty_days} dias</strong> sobre a mão de obra, conforme o Código de Defesa do Consumidor (Art. 26, Lei 8.078/90).
+                    </>
+                  ) : (
+                    <>
+                      O cliente/responsável declara ciência dos registros e da conclusão do atendimento realizado pela <strong>{org.company_name}</strong>.
+                    </>
+                  )}
                 </p>
               </div>
             </div>

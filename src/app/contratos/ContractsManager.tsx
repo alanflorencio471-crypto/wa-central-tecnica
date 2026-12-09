@@ -854,7 +854,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
                             <input
                               value={visitForm.technicians}
                               onChange={(e) => setVisitForm({ ...visitForm, technicians: e.target.value })}
-                              placeholder="Ex.: William + Alan"
+                              placeholder="Ex.: Nome do responsável"
                               className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
                             />
                           </div>
