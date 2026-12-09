@@ -10,9 +10,9 @@ import { TenantProvider } from '@/components/tenant/TenantProvider';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Central Técnica & ERP | Gestão Inteligente para Climatização',
+  title: 'Central ERP | Gestão Inteligente',
   description:
-    'Plataforma integrada de gestão empresarial (ERP), orçamentos, ordens de serviço de campo, estoque auditável e inteligência técnica HVAC.',
+    'Plataforma ERP multi-empresa para gestão de clientes, agenda, atendimentos, cobranças PIX/Asaas e emissão de NFS-e.',
   manifest: '/manual/manifest.json',
   icons: {
     icon: [

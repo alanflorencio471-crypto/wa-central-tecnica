@@ -87,6 +87,12 @@ const nextConfig = {
         destination: '/manual/campo',
         permanent: false,
       },
+      {
+        source: '/evolucao',
+        basePath: false,
+        destination: '/manual/evolucao',
+        permanent: false,
+      },
     ];
   },
   images: {

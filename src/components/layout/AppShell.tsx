@@ -20,6 +20,9 @@ import {
   Camera,
   Bot,
   Calendar,
+  Users,
+  Wallet,
+  FileCheck2,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
@@ -63,31 +66,63 @@ const AREAS: AreaGroup[] = [
     tabs: [],
   },
   {
+    id: 'clientes',
+    label: 'Clientes',
+    href: '/clientes',
+    icon: Users,
+    roles: ['admin', 'commercial'],
+    moduleKey: 'clientes',
+    tabs: [],
+  },
+  {
     id: 'comercial',
     label: 'Comercial',
     href: '/orcamentos',
     icon: Briefcase,
     roles: ['admin', 'commercial'],
     tabs: [
-      { href: '/clientes', label: 'Portfólio de Clientes', roles: ['admin', 'commercial'], moduleKey: 'clientes' },
       { href: '/orcamentos', label: 'Orçamentos', roles: ['admin', 'commercial'], moduleKey: 'comercial' },
-      { href: '/portfolio', label: 'Visão Funil', roles: ['admin', 'commercial'], moduleKey: 'comercial' },
-      { href: '/marketing', label: 'Marketing & Campanhas', roles: ['admin', 'commercial'], moduleKey: 'marketing' },
       { href: '/precos', label: 'Tabela de Preços', roles: ['admin', 'commercial'], moduleKey: 'comercial' },
-      { href: '/apresentacao', label: 'Apresentação', roles: ['admin', 'commercial', 'client'], moduleKey: 'comercial' },
+      { href: '/marketing', label: 'Marketing & Campanhas', roles: ['admin', 'commercial'], moduleKey: 'marketing' },
     ],
   },
   {
-    id: 'operacao',
-    label: 'Operação',
+    id: 'agenda',
+    label: 'Agenda',
     href: '/agenda',
     icon: CalendarClock,
     roles: ['admin', 'commercial', 'technician'],
+    moduleKey: 'agenda',
+    tabs: [],
+  },
+  {
+    id: 'atendimentos',
+    label: 'Atendimentos',
+    href: '/ordens-servico',
+    icon: ClipboardList,
+    roles: ['admin', 'technician'],
+    moduleKey: 'ordens_servico',
+    tabs: [],
+  },
+  {
+    id: 'financeiro',
+    label: 'Financeiro',
+    href: '/financeiro',
+    icon: Wallet,
+    roles: ['admin'],
+    moduleKey: 'financeiro',
+    tabs: [],
+  },
+  {
+    id: 'contratos',
+    label: 'Contratos',
+    href: '/contratos',
+    icon: FileCheck2,
+    roles: ['admin', 'commercial', 'technician'],
+    moduleKey: 'contratos',
     tabs: [
-      { href: '/agenda', label: 'Agenda & Escala', roles: ['admin', 'commercial', 'technician'], moduleKey: 'agenda' },
-      { href: '/ordens-servico', label: 'Ordens de Serviço', roles: ['admin', 'technician'], moduleKey: 'ordens_servico' },
       { href: '/contratos', label: 'Contratos Corporativos', roles: ['admin', 'commercial', 'technician'], moduleKey: 'contratos' },
-      { href: '/estoque', label: 'Minha Van / Estoque', roles: ['technician'], moduleKey: 'estoque' },
+      { href: '/pmoc', label: 'Contratos PMOC', roles: ['admin'], moduleKey: 'contratos' },
     ],
   },
   {
@@ -100,27 +135,21 @@ const AREAS: AreaGroup[] = [
     tabs: [
       { href: '/assistente', label: 'IA Técnica', roles: ['admin', 'technician'] },
       { href: '/scanner', label: 'Ler Etiqueta', roles: ['admin', 'technician'] },
-      { href: '/busca', label: 'Busca Geral', roles: ['admin', 'commercial', 'technician'] },
       { href: '/equipamentos', label: 'Equipamentos', roles: ['admin', 'commercial', 'technician'] },
       { href: '/manuais', label: 'Manuais', roles: ['admin', 'commercial', 'technician'] },
       { href: '/erros', label: 'Códigos de Erro', roles: ['admin', 'commercial', 'technician'] },
-      { href: '/procedimentos', label: 'Procedimentos', roles: ['admin', 'technician'] },
-      { href: '/favoritos', label: 'Favoritos', roles: ['admin', 'technician'] },
     ],
   },
   {
-    id: 'gestao',
-    label: 'Gestão',
+    id: 'configuracoes',
+    label: 'Configurações',
     href: '/configuracoes',
     icon: Settings,
-    roles: ['admin'],
+    roles: ['admin', 'technician'],
     tabs: [
-      { href: '/financeiro', label: 'Financeiro', roles: ['admin'], moduleKey: 'financeiro' },
       { href: '/configuracoes', label: 'Minha Empresa', roles: ['admin'] },
-      { href: '/admin', label: 'Equipe & Cadastros', roles: ['admin'] },
-      { href: '/estoque', label: 'Estoque', roles: ['admin'], moduleKey: 'estoque' },
-      { href: '/contratos', label: 'Contratos Corporativos', roles: ['admin'], moduleKey: 'contratos' },
-      { href: '/pmoc', label: 'Contratos PMOC', roles: ['admin'], moduleKey: 'contratos' },
+      { href: '/admin', label: 'Equipe', roles: ['admin'] },
+      { href: '/estoque', label: 'Estoque', roles: ['admin', 'technician'], moduleKey: 'estoque' },
     ],
   },
 ];
@@ -168,26 +197,25 @@ export function AppShell({ children, userName, role }: AppShellProps) {
     return true;
   })
     .map((area) => {
-      const allowedTabs = area.tabs
-        .filter((t) => {
-          if (!t.roles.includes(menuRole)) return false;
-          if (t.moduleKey && !isModuleEnabled(enabledModules, t.moduleKey)) return false;
-          if (t.href === '/pmoc' && !segmentCfg.showPmoc) return false;
-          return true;
-        })
-        .map((t) => {
-          if (t.href === '/clientes') return { ...t, label: businessSkill.labels.portfolioTitle };
-          if (t.href === '/agenda') return { ...t, label: businessSkill.labels.agendaTitle };
-          if (t.href === '/ordens-servico') return { ...t, label: businessSkill.labels.orders };
-          return t;
-        });
+      const allowedTabs = area.tabs.filter((t) => {
+        if (!t.roles.includes(menuRole)) return false;
+        if (t.moduleKey && !isModuleEnabled(enabledModules, t.moduleKey)) return false;
+        if (t.href === '/pmoc' && !segmentCfg.showPmoc) return false;
+        return true;
+      });
       const defaultHref =
         area.id === 'base-tecnica' && menuRole === 'commercial'
           ? '/equipamentos'
           : allowedTabs[0]?.href || area.href;
-      return { ...area, href: defaultHref, tabs: allowedTabs };
+
+      let dynamicLabel = area.label;
+      if (area.id === 'clientes') dynamicLabel = businessSkill.labels.customers;
+      else if (area.id === 'agenda') dynamicLabel = businessSkill.labels.agendaTitle;
+      else if (area.id === 'atendimentos') dynamicLabel = businessSkill.labels.orders;
+
+      return { ...area, label: dynamicLabel, href: defaultHref, tabs: allowedTabs };
     })
-    .filter((area) => area.id === 'hoje' || area.tabs.length > 0);
+    .filter((area) => area.tabs.length > 0 || ['hoje', 'clientes', 'agenda', 'atendimentos', 'financeiro'].includes(area.id));
 
   const activeArea = visibleAreas.find((area) => {
     if (pathname === area.href || pathname.startsWith(`${area.href}/`)) return true;
