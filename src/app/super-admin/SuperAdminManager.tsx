@@ -15,7 +15,10 @@ import {
   Globe,
   Trash2,
   CreditCard,
+  MessageSquare,
+  ExternalLink,
 } from 'lucide-react';
+import { waLinkToCustomer } from '@/lib/agenda';
 import { TENANT_SEGMENT_LIST } from '@/lib/segments';
 import {
   ALL_MODULE_KEYS,
@@ -253,6 +256,13 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
 
   const activeCount = tenants.filter((t) => t.status === 'active' || t.status === 'trialing').length;
   const suspendedCount = tenants.filter((t) => t.status === 'suspended' || t.status === 'past_due').length;
+  const mrrCents = tenants
+    .filter((t) => t.status === 'active' && !t.slug.startsWith('demo-'))
+    .reduce((sum, t) => sum + (t.plans?.price_monthly_cents || 0), 0);
+  const mrrFormatted = (mrrCents / 100).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  });
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -270,13 +280,24 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
         </div>
 
         {migrated && isPlatformAdmin && (
-          <button
-            onClick={() => setShowCreate(true)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
-          >
-            <Plus className="w-4 h-4" />
-            Nova Empresa
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/manual/plataforma"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Página de Vendas
+            </a>
+            <button
+              onClick={() => setShowCreate(true)}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
+            >
+              <Plus className="w-4 h-4" />
+              Nova Empresa
+            </button>
+          </div>
         )}
       </div>
 
@@ -309,8 +330,8 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
           <p className="text-2xl font-bold text-amber-600 mt-1">{suspendedCount}</p>
         </div>
         <div className="bg-white border border-slate-200/90 rounded-xl p-4">
-          <p className="text-[11px] font-medium text-slate-500">Planos Configurados</p>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{plans.length}</p>
+          <p className="text-[11px] font-medium text-slate-500">Receita Mensal (MRR Ativo)</p>
+          <p className="text-2xl font-bold text-indigo-700 mt-1">{mrrFormatted}</p>
         </div>
       </div>
 
@@ -381,6 +402,37 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
                               >
                                 <Globe className="w-2.5 h-2.5" /> + Domínio
                               </button>
+                              {!t.slug.startsWith('demo-') && (
+                                <a
+                                  href={
+                                    (t.whatsapp
+                                      ? waLinkToCustomer(
+                                          t.whatsapp,
+                                          `Olá ${t.company_name}! Passando para enviar o lembrete da mensalidade do plano *${
+                                            t.plans?.name || 'Starter'
+                                          }* (${((t.plans?.price_monthly_cents || 14900) / 100).toLocaleString(
+                                            'pt-BR',
+                                            { style: 'currency', currency: 'BRL' }
+                                          )}) da Central Operacional. Segue a chave PIX para pagamento.`
+                                        )
+                                      : null) ||
+                                    `https://api.whatsapp.com/send?text=${encodeURIComponent(
+                                      `Olá ${t.company_name}! Lembrete da mensalidade do plano ${
+                                        t.plans?.name || 'Starter'
+                                      } (${((t.plans?.price_monthly_cents || 14900) / 100).toLocaleString(
+                                        'pt-BR',
+                                        { style: 'currency', currency: 'BRL' }
+                                      )}) da Central Operacional.`
+                                    )}`
+                                  }
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold"
+                                  title="Enviar cobrança da mensalidade no WhatsApp"
+                                >
+                                  <MessageSquare className="w-2.5 h-2.5" /> Cobrar Mensalidade
+                                </a>
+                              )}
                               <button
                                 type="button"
                                 onClick={() =>
