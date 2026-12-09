@@ -58,8 +58,8 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="W.A. Central Técnica"
-      subtitle="Entre com seu e-mail corporativo para acessar o sistema"
+      title="Central Operacional"
+      subtitle="Entre com seu e-mail para acessar sua plataforma"
     >
       <form onSubmit={handleLogin} className="space-y-4">
         {errorMsg && (

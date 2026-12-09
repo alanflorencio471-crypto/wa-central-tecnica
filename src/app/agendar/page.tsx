@@ -1,7 +1,7 @@
 import AgendarClient from './AgendarClient';
 
 export const metadata = {
-  title: 'Agendar Atendimento | W.A. Climatização',
+  title: 'Agendar Atendimento | Central Operacional',
   description: 'Escolha o dia e o período do seu atendimento.',
   robots: { index: false, follow: false },
 };

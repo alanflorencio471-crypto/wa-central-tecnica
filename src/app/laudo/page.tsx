@@ -19,8 +19,8 @@ import {
 import LaudoPrintClient from './LaudoPrintClient';
 
 export const metadata: Metadata = {
-  title: 'Laudo Técnico Fotográfico & Termo de Garantia | W.A. Climatização',
-  description: 'Documento técnico comprobatório de serviços de instalação e manutenção de ar-condicionado.',
+  title: 'Relatório & Laudo de Atendimento | Central Operacional',
+  description: 'Documento comprobatório de atendimento e registros fotográficos.',
 };
 
 export const dynamic = 'force-dynamic';

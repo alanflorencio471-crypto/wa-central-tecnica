@@ -21,8 +21,8 @@ import {
 import PropostaClientActions from './PropostaClientActions';
 
 export const metadata: Metadata = {
-  title: 'Proposta Comercial | W.A. Climatização',
-  description: 'Visualização da proposta técnica e orçamento de climatização da W.A.',
+  title: 'Proposta Comercial | Central Operacional',
+  description: 'Visualização da proposta comercial e orçamento.',
 };
 
 export const dynamic = 'force-dynamic';

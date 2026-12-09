@@ -90,7 +90,7 @@ export default function RedefinirSenhaPage() {
   return (
     <AuthShell
       title="Redefinir Senha"
-      subtitle="Defina sua nova senha de acesso à Central W.A."
+      subtitle="Defina sua nova senha de acesso à plataforma"
     >
       {checking ? (
         <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-500">

@@ -5,8 +5,8 @@ import { LayoutGrid } from 'lucide-react';
 import PortfolioBoard, { PortfolioItem, PortfolioStage } from './PortfolioBoard';
 
 export const metadata = {
-  title: 'Portfólio de Pedidos | W.A. ERP & Central Técnica',
-  description: 'Visão consolidada do funil completo de pedidos: lead, orçamento, aprovação, agenda, campo e conclusão.',
+  title: 'Funil de Pedidos | Central Operacional',
+  description: 'Visão consolidada do funil completo de pedidos: lead, orçamento, aprovação, agenda e conclusão.',
 };
 
 export const dynamic = 'force-dynamic';

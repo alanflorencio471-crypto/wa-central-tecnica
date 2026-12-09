@@ -6,8 +6,8 @@ import { AppShell } from '@/components/layout/AppShell';
 import PricingManager from './PricingManager';
 
 export const metadata = {
-  title: 'Tabela de Preços | W.A. ERP & Central Técnica',
-  description: 'Defina os valores de mão de obra, materiais, parte elétrica e extras usados nos orçamentos.',
+  title: 'Tabela de Preços & Catálogo | Central Operacional',
+  description: 'Defina os valores de serviços, pacotes e itens usados nos orçamentos.',
 };
 
 export const dynamic = 'force-dynamic';

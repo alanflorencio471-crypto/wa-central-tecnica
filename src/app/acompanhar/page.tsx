@@ -18,8 +18,8 @@ import {
 import AcompanharLiveClient from './AcompanharLiveClient';
 
 export const metadata: Metadata = {
-  title: 'Acompanhamento em Tempo Real | W.A. Climatização',
-  description: 'Acompanhe a execução do seu serviço, fotos de antes/depois e aprove adicionais em tempo real.',
+  title: 'Acompanhamento em Tempo Real | Central Operacional',
+  description: 'Acompanhe a execução do seu atendimento, registros e atualizações em tempo real.',
 };
 
 export const dynamic = 'force-dynamic';
