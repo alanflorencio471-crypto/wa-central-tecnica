@@ -49,6 +49,7 @@ export default async function SolicitarOrcamentoPage({
       phone={org.phone}
       whatsapp={org.whatsapp}
       serviceRegions={org.service_regions || []}
+      segment={org.segment}
       serviceOptions={skill.labels.publicServiceOptions}
       subtitle={skill.labels.publicFormSubtitle}
       itemLabel={skill.labels.itemLabel}

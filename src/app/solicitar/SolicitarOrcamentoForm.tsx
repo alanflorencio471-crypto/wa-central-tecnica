@@ -23,6 +23,7 @@ interface Props {
   phone?: string;
   whatsapp?: string;
   serviceRegions?: string[];
+  segment?: string;
   serviceOptions?: string[];
   subtitle?: string;
   itemLabel?: string;
@@ -49,11 +50,49 @@ export function SolicitarOrcamentoForm({
   phone,
   whatsapp,
   serviceRegions = [],
+  segment,
   serviceOptions,
   subtitle,
   itemLabel,
   itemPlaceholder,
 }: Props) {
+  const isEdu = segment === 'educacao';
+  const isHealth = segment === 'saude_estetica';
+  const isAdega = tenantSlug.includes('adega') || tenantSlug.includes('delivery');
+
+  const localFieldLabel = isEdu || isHealth ? 'Modalidade' : isAdega ? 'Entrega' : 'Local';
+  const localOptions = isEdu
+    ? ['Presencial', 'Online', 'Em domicílio']
+    : isHealth
+    ? ['Presencial', 'Online']
+    : isAdega
+    ? ['Entrega (Delivery)', 'Retirada no Balcão']
+    : ['Residencial', 'Comercial / Empresa', 'Industrial / Corporativo'];
+
+  const qtyFieldLabel = isEdu ? 'Aulas / Sem.' : isHealth ? 'Sessões' : isAdega ? 'Qtd. Itens' : 'Qtd. Pontos';
+  const extraFieldLabel = isEdu ? 'Matéria / Série' : isHealth ? 'Convênio / Obs.' : isAdega ? 'Bebida / Combo' : 'Marca / Tipo';
+  const extraFieldPlaceholder = isEdu
+    ? 'Ex: Mat. 7º ano'
+    : isHealth
+    ? 'Particular / Conv.'
+    : isAdega
+    ? 'Ex: Heineken + Gelo'
+    : 'Opcional';
+  const detailsPlaceholder = isEdu
+    ? 'Ex.: Gostaria de reforço de Matemática e Português para meu filho (6º ano), 2x por semana no período da tarde...'
+    : isHealth
+    ? 'Ex.: Gostaria de agendar minha primeira sessão, preferência no período da noite...'
+    : isAdega
+    ? 'Ex.: Quero 2 fardos de Heineken gelada + 1 Gin + gelo para entrega no endereço...'
+    : itemPlaceholder || 'Ex.: Descreva o serviço desejado e sua preferência de horário...';
+  const submitLabel = isEdu
+    ? 'Solicitar Horário / Informações'
+    : isHealth
+    ? 'Solicitar Agendamento'
+    : isAdega
+    ? 'Enviar Pedido'
+    : 'Solicitar Orçamento Grátis';
+
   const optionsList =
     serviceOptions && serviceOptions.length > 0 ? serviceOptions : DEFAULT_SERVICE_OPTIONS;
   const SERVICE_OPTIONS = optionsList.map((label) => ({
@@ -64,7 +103,7 @@ export function SolicitarOrcamentoForm({
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
   const [cidade, setCidade] = useState(city || '');
-  const [tipoLocal, setTipoLocal] = useState('Residencial');
+  const [tipoLocal, setTipoLocal] = useState(localOptions[0]);
   const [servico, setServico] = useState(SERVICE_OPTIONS[0]?.id || 'manutencao');
   const [quantidade, setQuantidade] = useState('1');
   const [marca, setMarca] = useState('');
@@ -325,22 +364,22 @@ export function SolicitarOrcamentoForm({
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Local
+                    {localFieldLabel}
                   </label>
                   <select
                     value={tipoLocal}
                     onChange={(e) => setTipoLocal(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 px-2.5 py-2.5 text-xs bg-white text-slate-900"
                   >
-                    <option value="Residencial">Residencial</option>
-                    <option value="Comercial / Empresa">Comercial</option>
-                    <option value="Industrial / Corporativo">Industrial</option>
+                    {localOptions.map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Qtd. Pontos
+                    {qtyFieldLabel}
                   </label>
                   <input
                     type="number"
@@ -354,12 +393,12 @@ export function SolicitarOrcamentoForm({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Marca / Tipo
+                    {extraFieldLabel}
                   </label>
                   <input
                     value={marca}
                     onChange={(e) => setMarca(e.target.value)}
-                    placeholder="Opcional"
+                    placeholder={extraFieldPlaceholder}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
                   />
                 </div>
@@ -373,7 +412,7 @@ export function SolicitarOrcamentoForm({
                   rows={3}
                   value={detalhes}
                   onChange={(e) => setDetalhes(e.target.value)}
-                  placeholder="Ex.: Preciso de manutenção em 2 equipamentos no escritório, preferência no período da tarde..."
+                  placeholder={detailsPlaceholder}
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                 />
               </div>
