@@ -39,9 +39,9 @@ export default function PropostaClientActions({
   status: initialStatus,
   total,
   totalPix,
-  pixKey = '54.075.847/0001-64',
-  pixReceiver = 'William Andrade Mata',
-  whatsapp = '5519971011131',
+  pixKey = '',
+  pixReceiver = '',
+  whatsapp = '',
 }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);

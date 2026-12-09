@@ -44,9 +44,9 @@ export const BLANK_ORGANIZATION: OrganizationSettings = {
   pix_key_type: 'CNPJ',
   pix_receiver: '',
   pix_bank: '',
-  warranty_days: 90,
+  warranty_days: 0,
   primary_color: '#0B2545',
-  warranty_terms: 'Garantia legal de 90 dias sobre os serviços prestados.',
+  warranty_terms: '',
   enabled_modules: null,
 };
 

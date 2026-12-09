@@ -423,17 +423,17 @@ export default async function AdminPage({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="font-medium text-slate-700 block mb-1">Nome Completo *</label>
-                      <input name="full_name" required placeholder="Ex: William Andrade" className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500" />
+                      <input name="full_name" required placeholder="Ex: Nome completo do colaborador" className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500" />
                     </div>
                     <div>
-                      <label className="font-medium text-slate-700 block mb-1">WhatsApp (para receber OS)</label>
+                      <label className="font-medium text-slate-700 block mb-1">WhatsApp</label>
                       <input type="tel" name="phone" placeholder="Ex: (19) 99999-9999" className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500" />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="font-medium text-slate-700 block mb-1">E-mail de Acesso *</label>
-                      <input type="email" name="email" required placeholder="william@waarcondicionado.com.br" className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500" />
+                      <input type="email" name="email" required placeholder="colaborador@suaempresa.com.br" className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500" />
                     </div>
                     <div>
                       <label className="font-medium text-slate-700 block mb-1">Senha Inicial *</label>

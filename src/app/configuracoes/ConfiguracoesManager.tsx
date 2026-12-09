@@ -560,7 +560,7 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
                 type="text"
                 value={formData.pix_receiver}
                 onChange={(e) => handleChange('pix_receiver', e.target.value)}
-                placeholder="Ex: William Andrade Mata"
+                placeholder="Ex: Nome da Empresa ou Titular"
                 className={inputCls}
               />
             </div>
