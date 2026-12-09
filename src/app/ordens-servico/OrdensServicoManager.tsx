@@ -444,7 +444,7 @@ export default function OrdensServicoManager({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar OS, cliente ou aparelho..."
+              placeholder={`Buscar ${skill.labels.order.toLowerCase()} ou ${skill.labels.customer.toLowerCase()}...`}
               className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
             />
           </div>
@@ -478,7 +478,7 @@ export default function OrdensServicoManager({
       {filtered.length === 0 ? (
         <EmptyState
           icon={<Wrench className="w-5 h-5" />}
-          title="Nenhuma ordem de serviço encontrada"
+          title={`Nenhum registro em ${skill.labels.orders}`}
           description="Ajuste o status ou a busca para visualizar os atendimentos."
         />
       ) : (

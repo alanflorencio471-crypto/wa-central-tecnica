@@ -3,6 +3,8 @@ import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase
 import { isStaffRole } from '@/lib/security';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { getOrganizationSettings } from '@/lib/organization';
+import { getBusinessSkill } from '@/lib/business-skills';
 import OrdensServicoManager from './OrdensServicoManager';
 
 export const metadata = {
@@ -46,13 +48,20 @@ export default async function OrdensServicoPage() {
 
   const allOrders = workOrders || [];
   const allEvents = workOrderEvents || [];
+  const org = await getOrganizationSettings(tenantId);
+  const skill = getBusinessSkill(org.segment, org.slug);
+  const isHvac = !org.segment || org.segment === 'climatizacao';
 
   return (
     <AppShell userName={profile.full_name} role={role}>
       <div className="space-y-4">
         <PageHeader
-          title="Ordens de Serviço"
-          description="Atendimentos em campo, registro fotográfico antes/depois, adicionais e assinatura."
+          title={skill.labels.orders}
+          description={
+            isHvac
+              ? 'Atendimentos em campo, registro fotográfico antes/depois, adicionais e assinatura.'
+              : `Acompanhamento de ${skill.labels.orders.toLowerCase()}, status em tempo real e registros.`
+          }
         />
 
         <OrdensServicoManager

@@ -7,8 +7,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import OrcamentosManager from './OrcamentosManager';
 
 export const metadata = {
-  title: 'Gestão de Orçamentos | WA Central Técnica',
-  description: 'Controle comercial, orçamentos inteligentes e conversão em Ordens de Serviço.',
+  title: 'Orçamentos & Propostas | Central ERP',
+  description: 'Controle comercial, propostas e acompanhamento de aprovações.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -18,14 +18,15 @@ export default async function OrcamentosPage() {
   if (!ctx) redirect('/login');
   if (!isAdminOrCommercial(ctx.role)) redirect('/dashboard');
 
-  const { supabase, profile, role } = ctx;
+  const { supabase, profile, role, tenantId } = ctx;
 
   const [{ data: quotes }, pricing] = await Promise.all([
     supabase
       .from('quotes')
       .select('*, work_orders(id, order_number, scheduled_for, technician_name, status)')
+      .eq('tenant_id', tenantId)
       .order('created_at', { ascending: false }),
-    getPricingTable(supabase),
+    getPricingTable(supabase, tenantId),
   ]);
 
   const allQuotes = quotes || [];
