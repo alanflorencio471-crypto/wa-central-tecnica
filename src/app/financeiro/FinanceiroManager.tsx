@@ -358,6 +358,62 @@ export function FinanceiroManager() {
 
   const unbilledSources = sources.filter((s) => !s.alreadyBilled);
 
+  function handleExportCsv() {
+    const csvEscape = (v: unknown) => {
+      const s = String(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const header = [
+      'Tipo',
+      'Data Vencimento',
+      'Categoria',
+      'Descrição',
+      'Cliente / Fornecedor',
+      'Forma Pagamento',
+      'Status',
+      'Valor (R$)',
+      'Nota Fiscal',
+    ];
+    let totalRec = 0;
+    let totalDesp = 0;
+    const rows = entries.map((e) => {
+      const val = Number(e.amount) || 0;
+      if (e.entry_type === 'receita') totalRec += val;
+      else totalDesp += val;
+      const st = effectiveEntryStatus(e);
+      return [
+        e.entry_type === 'receita' ? 'Receita' : 'Despesa',
+        formatDateBr(e.due_date),
+        e.category || '',
+        e.description || '',
+        e.counterparty || '',
+        e.payment_method || '',
+        st,
+        val.toFixed(2).replace('.', ','),
+        (e as any).nfse_number || (e as any).nfse_status || '',
+      ]
+        .map(csvEscape)
+        .join(';');
+    });
+
+    rows.push('');
+    rows.push(['RESUMO', '', '', 'Total Receitas', '', '', '', totalRec.toFixed(2).replace('.', ','), ''].map(csvEscape).join(';'));
+    rows.push(['RESUMO', '', '', 'Total Despesas', '', '', '', totalDesp.toFixed(2).replace('.', ','), ''].map(csvEscape).join(';'));
+    rows.push(['RESUMO', '', '', 'Saldo Líquido', '', '', '', (totalRec - totalDesp).toFixed(2).replace('.', ','), ''].map(csvEscape).join(';'));
+
+    const csv = '\uFEFF' + [header.map(csvEscape).join(';'), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const slug = tenant?.slug || 'empresa';
+    a.download = `fechamento-financeiro-${slug}-${showAllMonths ? 'todos' : month}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-5">
       {/* Cabeçalho */}
@@ -417,6 +473,16 @@ export function FinanceiroManager() {
                   className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700"
                 />
               )}
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={entries.length === 0}
+                className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                title="Baixar planilha CSV compatível com Excel para enviar ao contador"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                Exportar Excel
+              </button>
             </>
           )}
           <button

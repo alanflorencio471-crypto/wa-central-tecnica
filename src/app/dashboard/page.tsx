@@ -5,7 +5,10 @@ import { AppShell } from '@/components/layout/AppShell';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { DashboardCommercialCard } from './DashboardCommercialCard';
-import { scheduleLabel } from '@/lib/agenda';
+import { DashboardOnboardingCard } from './DashboardOnboardingCard';
+import { scheduleLabel, waLinkToCustomer } from '@/lib/agenda';
+import { getOrganizationSettings } from '@/lib/organization';
+import { getBusinessSkill } from '@/lib/business-skills';
 import {
   ArrowRight,
   Bot,
@@ -22,6 +25,8 @@ import {
   TrendingUp,
   Clock,
   UserX,
+  Package,
+  MessageSquare,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -39,7 +44,7 @@ export default async function DashboardPage() {
     role === 'owner' || role === 'admin' || role === 'manager' || role === 'commercial';
   const isClient = role === 'client';
 
-  const [{ data: quotes }, { data: workOrders }] = await Promise.all([
+  const [{ data: quotes }, { data: workOrders }, { data: customers }, org] = await Promise.all([
     isManager
       ? supabase
           .from('quotes')
@@ -61,7 +66,47 @@ export default async function DashboardPage() {
           .order('scheduled_for', { ascending: true, nullsFirst: true })
           .limit(200)
       : Promise.resolve({ data: [] as any[] }),
+    isManager
+      ? supabase
+          .from('customers')
+          .select('id, name, phone, metadata')
+          .eq('tenant_id', tenantId)
+          .limit(300)
+      : Promise.resolve({ data: [] as any[] }),
+    getOrganizationSettings(tenantId),
   ]);
+
+  const skill = getBusinessSkill(org.segment, org.slug);
+  const allCustomers = customers || [];
+  const expiringPackages = allCustomers
+    .map((c: any) => {
+      const pkg = c?.metadata?.active_package;
+      if (!pkg || !pkg.total_sessions) return null;
+      const total = Math.max(1, Number(pkg.total_sessions) || 1);
+      const used = Math.min(total, Math.max(0, Number(pkg.used_sessions) || 0));
+      const remaining = Math.max(0, total - used);
+      if (remaining > 1) return null;
+      return {
+        customerId: c.id,
+        customerName: c.name,
+        phone: c.phone || '',
+        packageName: pkg.name || 'Pacote',
+        used,
+        total,
+        remaining,
+      };
+    })
+    .filter(Boolean) as Array<{
+    customerId: string;
+    customerName: string;
+    phone: string;
+    packageName: string;
+    used: number;
+    total: number;
+    remaining: number;
+  }>;
+  const isEdu = org.segment === 'educacao';
+  const unitLabel = isEdu ? 'aulas' : 'sessões';
 
   const allQuotes = quotes || [];
   const allWOsRaw = (workOrders || []).filter((wo: any) =>
@@ -169,6 +214,97 @@ export default async function DashboardPage() {
             )}
           </div>
         </div>
+
+        {/* ONBOARDING GUIADO (primeiros passos para empresas novas) */}
+        {isManager && (
+          <DashboardOnboardingCard
+            tenantId={tenantId}
+            tenantSlug={org.slug}
+            tenantName={org.company_name || 'Sua Empresa'}
+            hasLogoOrWhatsapp={Boolean(org.logo_url || org.whatsapp)}
+            hasCustomers={allCustomers.length > 0}
+            customerLabel={skill.labels.customers}
+          />
+        )}
+
+        {/* ALERTAS DE PACOTES A VENCER (Educação, Clínicas, Bem-Estar) */}
+        {isManager && expiringPackages.length > 0 && (
+          <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <Package className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-indigo-950">
+                    {expiringPackages.length}{' '}
+                    {expiringPackages.length === 1 ? 'pacote acabando' : 'pacotes acabando'} — Hora de renovar
+                  </h2>
+                  <p className="text-[11px] text-indigo-800/80">
+                    Envie a mensagem de renovação pelo WhatsApp em 1 clique.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/clientes"
+                className="text-xs font-semibold text-indigo-700 hover:text-indigo-900 inline-flex items-center gap-1"
+              >
+                Ver portfólio <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {expiringPackages.slice(0, 6).map((item) => {
+                const renewUrl = item.phone
+                  ? waLinkToCustomer(
+                      item.phone,
+                      `Olá! Passando para avisar que o *${item.packageName}* de ${item.customerName} está ${
+                        item.remaining === 0 ? 'concluído' : `na última ${isEdu ? 'aula' : 'sessão'}`
+                      } (${item.used}/${item.total} ${unitLabel}). Podemos renovar o pacote para o próximo ciclo?`
+                    )
+                  : null;
+                return (
+                  <div
+                    key={item.customerId}
+                    className="bg-white rounded-xl border border-indigo-200/80 p-3 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">{item.customerName}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{item.packageName}</p>
+                      <span
+                        className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          item.remaining === 0
+                            ? 'bg-rose-100 text-rose-700'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {item.used}/{item.total} {unitLabel} ·{' '}
+                        {item.remaining === 0 ? 'Encerrado' : 'Última unidade'}
+                      </span>
+                    </div>
+                    {renewUrl ? (
+                      <a
+                        href={renewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" /> Renovar
+                      </a>
+                    ) : (
+                      <Link
+                        href="/clientes"
+                        className="h-8 px-2.5 rounded-lg border border-slate-200 text-slate-700 text-[11px] font-medium inline-flex items-center shrink-0"
+                      >
+                        Abrir
+                      </Link>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* FAIXA DE ATENÇÃO IMEDIATA (chama o olho para o que está travado agora) */}
         {isManager && totalUrgent > 0 && (
