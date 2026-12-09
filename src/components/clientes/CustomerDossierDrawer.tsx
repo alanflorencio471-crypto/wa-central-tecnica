@@ -12,8 +12,19 @@ import {
   Eye,
   EyeOff,
   Sparkles,
+  Package,
+  AlertTriangle,
 } from 'lucide-react';
 import { waLinkToCustomer } from '@/lib/agenda';
+
+export interface ActivePackage {
+  name: string;
+  total_sessions: number;
+  used_sessions: number;
+  price: number;
+  status: 'ativo' | 'concluido';
+  created_at?: string;
+}
 
 interface CustomerRecord {
   id: string;
@@ -35,9 +46,11 @@ interface Props {
     cpf_cnpj?: string;
     notes?: string;
     share_token?: string | null;
+    metadata?: Record<string, any>;
   };
   segment?: string;
   onClose: () => void;
+  onPackageUpdated?: (pkg: ActivePackage) => void;
 }
 
 const STATUS_BADGE = {
@@ -46,9 +59,25 @@ const STATUS_BADGE = {
   atencao: { label: 'Ponto de Atenção', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
 };
 
-export function CustomerDossierDrawer({ customer, segment, onClose }: Props) {
+export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpdated }: Props) {
   const isEdu = segment === 'educacao';
   const isHealth = segment === 'saude_estetica';
+  const isWellness = segment === 'beleza_bem_estar';
+  const supportsPackages = isEdu || isHealth || isWellness || Boolean(customer.metadata?.active_package);
+  const unitLabel = isEdu ? 'aulas' : 'sessões';
+
+  const [activePackage, setActivePackage] = useState<ActivePackage | null>(
+    (customer.metadata?.active_package as ActivePackage) || null
+  );
+  const [showPkgForm, setShowPkgForm] = useState(false);
+  const [savingPkg, setSavingPkg] = useState(false);
+  const [pkgFeedback, setPkgFeedback] = useState<string | null>(null);
+  const [pkgForm, setPkgForm] = useState({
+    name: isEdu ? 'Pacote Mensal — 8 Aulas' : isHealth ? 'Pacote 4 Sessões' : 'Pacote 5 Sessões',
+    total_sessions: isEdu ? '8' : '4',
+    price: isEdu ? '640' : '600',
+    create_financial_entry: true,
+  });
 
   const typeOptions = isEdu
     ? ['Reforço Escolar', 'Aula Particular', 'Simulado / Prova', 'Avaliação Diagnóstica', 'Mentoria']
@@ -107,6 +136,17 @@ export function CustomerDossierDrawer({ customer, segment, onClose }: Props) {
         setError(data?.error || 'Erro ao salvar registro.');
       } else if (data.record) {
         setRecords((prev) => [data.record, ...prev]);
+        // Atualiza o saldo do pacote localmente para refletir o desconto automático do backend
+        if (activePackage && activePackage.status !== 'concluido') {
+          const nextUsed = Math.min(activePackage.total_sessions, (activePackage.used_sessions || 0) + 1);
+          const updatedPkg: ActivePackage = {
+            ...activePackage,
+            used_sessions: nextUsed,
+            status: nextUsed >= activePackage.total_sessions ? 'concluido' : 'ativo',
+          };
+          setActivePackage(updatedPkg);
+          onPackageUpdated?.(updatedPkg);
+        }
         setForm({
           record_date: new Date().toISOString().slice(0, 10),
           record_type: typeOptions[0],
@@ -120,6 +160,40 @@ export function CustomerDossierDrawer({ customer, segment, onClose }: Props) {
       }
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSavePackage(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPkg(true);
+    setPkgFeedback(null);
+    try {
+      const res = await fetch('/manual/api/customers/package', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerId: customer.id,
+          name: pkgForm.name,
+          total_sessions: Number(pkgForm.total_sessions) || 4,
+          price: Number(pkgForm.price) || 0,
+          create_financial_entry: pkgForm.create_financial_entry,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPkgFeedback(data?.error || 'Erro ao salvar pacote.');
+      } else if (data.package) {
+        setActivePackage(data.package);
+        onPackageUpdated?.(data.package);
+        setShowPkgForm(false);
+        setPkgFeedback(
+          data.financialEntryCreated
+            ? 'Pacote ativado e receita lançada no Financeiro!'
+            : 'Pacote ativado com sucesso!'
+        );
+      }
+    } finally {
+      setSavingPkg(false);
     }
   }
 
@@ -191,6 +265,185 @@ export function CustomerDossierDrawer({ customer, segment, onClose }: Props) {
                 Perfil / Observações
               </strong>
               {customer.notes}
+            </div>
+          )}
+
+          {/* Controle de Pacotes de Aulas / Sessões (Educação, Clínicas, Bem-Estar) */}
+          {supportsPackages && (
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-indigo-950 font-semibold">
+                  <Package className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <span>{isEdu ? 'Pacote de Aulas' : 'Pacote de Sessões'}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPkgForm((v) => !v);
+                    setPkgFeedback(null);
+                  }}
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                >
+                  {activePackage ? 'Renovar / Novo Pacote' : '+ Vender Pacote'}
+                </button>
+              </div>
+
+              {pkgFeedback && (
+                <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] text-emerald-800 font-medium">
+                  {pkgFeedback}
+                </div>
+              )}
+
+              {activePackage ? (() => {
+                const total = Math.max(1, Number(activePackage.total_sessions) || 1);
+                const used = Math.min(total, Math.max(0, Number(activePackage.used_sessions) || 0));
+                const remaining = Math.max(0, total - used);
+                const pct = Math.min(100, Math.round((used / total) * 100));
+                const isLow = remaining <= 1;
+                const renewWaUrl = customer.phone
+                  ? waLinkToCustomer(
+                      customer.phone,
+                      `Olá! Passando para avisar que o *${activePackage.name}* de ${customer.name} está ${
+                        remaining === 0 ? 'concluído' : `na última ${isEdu ? 'aula' : 'sessão'}`
+                      } (${used}/${total} ${unitLabel}). Podemos renovar o pacote para o próximo ciclo?`
+                    )
+                  : null;
+
+                return (
+                  <div className="space-y-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-semibold text-slate-900">{activePackage.name}</span>
+                      <span className="text-[11px] font-bold text-indigo-700">
+                        {used} / {total} {unitLabel}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-indigo-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          remaining === 0 ? 'bg-amber-500' : isLow ? 'bg-amber-400' : 'bg-indigo-600'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-600">
+                      <span>
+                        {remaining === 0
+                          ? `Pacote encerrado`
+                          : `Restam ${remaining} ${remaining === 1 ? (isEdu ? 'aula' : 'sessão') : unitLabel}`}
+                      </span>
+                      {Number(activePackage.price) > 0 && (
+                        <span className="font-medium text-slate-700">
+                          {Number(activePackage.price).toLocaleString('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          })}
+                        </span>
+                      )}
+                    </div>
+
+                    {isLow && (
+                      <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-amber-900 text-[11px] font-medium">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>
+                            {remaining === 0 ? 'Pacote finalizado!' : 'Última unidade do pacote!'}
+                          </span>
+                        </div>
+                        {renewWaUrl && (
+                          <a
+                            href={renewWaUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shrink-0"
+                          >
+                            Renovar no WhatsApp
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })() : (
+                !showPkgForm && (
+                  <p className="text-[11px] text-slate-500">
+                    Nenhum pacote ativo. Ao vender um pacote, cada registro de {isEdu ? 'aula' : 'sessão'} desconta automaticamente do saldo.
+                  </p>
+                )
+              )}
+
+              {showPkgForm && (
+                <form
+                  onSubmit={handleSavePackage}
+                  className="rounded-lg bg-white border border-indigo-200 p-3 space-y-2.5 mt-2"
+                >
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Nome do Pacote</label>
+                    <input
+                      required
+                      value={pkgForm.name}
+                      onChange={(e) => setPkgForm({ ...pkgForm, name: e.target.value })}
+                      placeholder={isEdu ? 'Ex: Pacote Mensal 8 Aulas' : 'Ex: Pacote 4 Sessões'}
+                      className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">
+                        Qtd. de {unitLabel}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={200}
+                        required
+                        value={pkgForm.total_sessions}
+                        onChange={(e) => setPkgForm({ ...pkgForm, total_sessions: e.target.value })}
+                        className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Valor (R$)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        required
+                        value={pkgForm.price}
+                        onChange={(e) => setPkgForm({ ...pkgForm, price: e.target.value })}
+                        className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pkgForm.create_financial_entry}
+                      onChange={(e) =>
+                        setPkgForm({ ...pkgForm, create_financial_entry: e.target.checked })
+                      }
+                      className="rounded border-slate-300"
+                    />
+                    Lançar receita automaticamente no Financeiro
+                  </label>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowPkgForm(false)}
+                      className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 font-medium"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingPkg}
+                      className="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {savingPkg && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      Salvar Pacote
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           )}
 

@@ -70,6 +70,7 @@ export default async function ClientesPage() {
       email: c.email || '',
       notes: c.notes || '',
       share_token: c.share_token || null,
+      metadata: c.metadata || {},
       created_at: c.created_at,
       quotesCount: relQuotes.length,
       workOrdersCount: relWOs.length,

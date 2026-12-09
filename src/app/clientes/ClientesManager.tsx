@@ -30,6 +30,7 @@ export interface CustomerPortfolioItem {
   email?: string;
   notes?: string;
   share_token?: string | null;
+  metadata?: Record<string, any>;
   created_at?: string;
   quotesCount: number;
   workOrdersCount: number;
@@ -407,6 +408,20 @@ export function ClientesManager({
           customer={dossierCustomer}
           segment={segment}
           onClose={() => setDossierCustomer(null)}
+          onPackageUpdated={(pkg) => {
+            setCustomers((prev) =>
+              prev.map((item) =>
+                item.id === dossierCustomer.id
+                  ? { ...item, metadata: { ...(item.metadata || {}), active_package: pkg } }
+                  : item
+              )
+            );
+            setDossierCustomer((prev) =>
+              prev
+                ? { ...prev, metadata: { ...(prev.metadata || {}), active_package: pkg } }
+                : prev
+            );
+          }}
         />
       )}
     </div>

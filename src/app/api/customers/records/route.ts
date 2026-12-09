@@ -68,6 +68,34 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // Se o cliente tiver um pacote ativo em customers.metadata, abate automaticamente 1 aula/sessão
+    try {
+      const { data: cust } = await admin
+        .from('customers')
+        .select('metadata')
+        .eq('id', customerId)
+        .eq('tenant_id', ctx.tenantId)
+        .maybeSingle();
+      const pkg = cust?.metadata?.active_package;
+      if (pkg && typeof pkg.total_sessions === 'number') {
+        const nextUsed = Math.min(pkg.total_sessions, (Number(pkg.used_sessions) || 0) + 1);
+        await admin
+          .from('customers')
+          .update({
+            metadata: {
+              ...cust.metadata,
+              active_package: { ...pkg, used_sessions: nextUsed },
+            },
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', customerId)
+          .eq('tenant_id', ctx.tenantId);
+      }
+    } catch {
+      // Não bloqueia o registro caso metadata ainda não exista
+    }
+
     return NextResponse.json({ success: true, record: data });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'Erro ao salvar registro.' }, { status: 500 });
