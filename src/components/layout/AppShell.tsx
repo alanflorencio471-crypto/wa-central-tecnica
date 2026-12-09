@@ -278,8 +278,10 @@ export function AppShell({ children, userName, role }: AppShellProps) {
         <div className="px-4 py-3 border-b border-slate-100 space-y-2">
           <div className="flex items-center gap-2.5">
             <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 overflow-hidden"
-              style={{ backgroundColor: tenant.primary_color || '#0B2545' }}
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden ${
+                tenant.logo_url ? 'bg-white border border-slate-200 shadow-xs' : ''
+              }`}
+              style={tenant.logo_url ? undefined : { backgroundColor: tenant.primary_color || '#0B2545' }}
             >
               {tenant.logo_url ? (
                 <img

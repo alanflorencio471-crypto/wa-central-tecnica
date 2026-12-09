@@ -113,6 +113,10 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
     }
   }
 
+  const isServiceWarrantySegment =
+    !formData.segment ||
+    ['climatizacao', 'eletrica', 'energia_solar', 'facilities', 'servicos_gerais'].includes(formData.segment);
+
   const inputCls =
     'w-full h-9 px-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition';
   const labelCls = 'block text-xs font-medium text-slate-700 mb-1.5';
@@ -127,7 +131,9 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
             Configurações da Empresa
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Aplicadas automaticamente nas propostas comerciais, acompanhamento ao vivo e laudos PDF.
+            {isServiceWarrantySegment
+              ? 'Aplicadas automaticamente nas propostas comerciais, acompanhamento ao vivo e laudos PDF.'
+              : 'Aplicadas automaticamente na sua página pública, relatórios de acompanhamento e cobranças PIX.'}
           </p>
         </div>
 
@@ -180,34 +186,37 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
 
           <div className="lg:col-span-2 space-y-4">
             <div
-              className="rounded-xl p-4 text-white flex items-center justify-between gap-3 shadow-xs"
+              className="rounded-2xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
               style={{ backgroundColor: formData.primary_color || '#0B2545' }}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden shrink-0">
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="h-16 min-w-[64px] max-w-[160px] px-2 rounded-xl bg-white shadow-sm flex items-center justify-center overflow-hidden shrink-0">
                   {formData.logo_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={formData.logo_url}
                       alt={formData.company_name}
-                      className="w-full h-full object-contain p-1"
+                      className="h-14 w-auto max-w-[144px] object-contain"
                     />
                   ) : (
-                    <span className="text-xs font-bold text-white/80">LOGO</span>
+                    <span className="text-xs font-bold text-slate-400 px-2">SEU LOGO</span>
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold truncate">{formData.company_name || 'Sua Empresa'}</p>
-                  <p className="text-[11px] text-white/75 truncate">
-                    {formData.trade_name || 'Prévia da identidade visual'}
+                  <p className="text-base font-bold truncate">{formData.company_name || 'Sua Empresa'}</p>
+                  {formData.trade_name && formData.trade_name !== formData.company_name && (
+                    <p className="text-xs text-white/80 truncate">{formData.trade_name}</p>
+                  )}
+                  <p className="text-[11px] text-white/65 mt-0.5">
+                    Prévia real do cabeçalho da sua marca
                   </p>
                 </div>
               </div>
               <span
-                className="text-[11px] font-bold px-2.5 py-1 rounded-full text-white shrink-0"
+                className="text-xs font-bold px-3 py-1.5 rounded-full text-white shrink-0 self-start sm:self-center shadow-xs"
                 style={{ backgroundColor: formData.accent_color || '#0EA5E9' }}
               >
-                Cor Destaque
+                Botão Destaque
               </span>
             </div>
 
@@ -472,12 +481,16 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
           </div>
         </section>
 
-        {/* Seção 3: Cobrança PIX & Garantia */}
+        {/* Seção 3: Cobrança PIX & Política / Garantia */}
         <section className="py-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="space-y-1">
-            <h2 className="text-sm font-semibold text-slate-900">PIX & Termo de Garantia</h2>
+            <h2 className="text-sm font-semibold text-slate-900">
+              {isServiceWarrantySegment ? 'PIX & Termo de Garantia' : 'PIX & Regras de Atendimento'}
+            </h2>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Chave PIX exibida no bloco de pagamento das propostas e cláusula impressa nos laudos.
+              {isServiceWarrantySegment
+                ? 'Chave PIX exibida nas cobranças e cláusula de garantia impressa nos laudos.'
+                : 'Chave PIX para recebimentos com taxa zero e política opcional de reagendamento/cancelamento.'}
             </p>
           </div>
 
@@ -524,30 +537,39 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
               />
             </div>
 
-            <div>
-              <label htmlFor="cfg-warranty-days" className={labelCls}>
-                Garantia padrão (dias)
-              </label>
-              <input
-                id="cfg-warranty-days"
-                type="number"
-                value={formData.warranty_days}
-                onChange={(e) => handleChange('warranty_days', Number(e.target.value))}
-                min={30}
-                max={730}
-                className={inputCls}
-              />
-            </div>
+            {isServiceWarrantySegment && (
+              <div>
+                <label htmlFor="cfg-warranty-days" className={labelCls}>
+                  Garantia padrão (dias)
+                </label>
+                <input
+                  id="cfg-warranty-days"
+                  type="number"
+                  value={formData.warranty_days}
+                  onChange={(e) => handleChange('warranty_days', Number(e.target.value))}
+                  min={30}
+                  max={730}
+                  className={inputCls}
+                />
+              </div>
+            )}
 
             <div className="sm:col-span-2">
               <label htmlFor="cfg-warranty-terms" className={labelCls}>
-                Texto do Termo de Garantia
+                {isServiceWarrantySegment
+                  ? 'Texto do Termo de Garantia'
+                  : 'Política de Reagendamento / Cancelamento (opcional)'}
               </label>
               <textarea
                 id="cfg-warranty-terms"
                 value={formData.warranty_terms}
                 onChange={(e) => handleChange('warranty_terms', e.target.value)}
                 rows={3}
+                placeholder={
+                  isServiceWarrantySegment
+                    ? 'Cláusula de garantia...'
+                    : 'Ex: Reagendamentos devem ser avisados com 24h de antecedência.'
+                }
                 className="w-full p-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 leading-relaxed"
               />
             </div>

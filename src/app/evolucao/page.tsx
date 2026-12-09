@@ -64,9 +64,9 @@ export default async function EvolucaoPublicPage({
       <header className="px-4 py-6 text-white shadow-sm" style={{ backgroundColor: primaryColor }}>
         <div className="max-w-2xl mx-auto flex items-center gap-3.5">
           {org.logo_url && (
-            <div className="w-12 h-12 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden shrink-0">
+            <div className="h-14 min-w-[56px] max-w-[140px] px-2 rounded-xl bg-white shadow-sm flex items-center justify-center overflow-hidden shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={org.logo_url} alt={org.company_name} className="w-full h-full object-contain p-1" />
+              <img src={org.logo_url} alt={org.company_name} className="h-12 w-auto max-w-[124px] object-contain" />
             </div>
           )}
           <div className="min-w-0">
