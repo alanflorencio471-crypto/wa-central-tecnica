@@ -18,8 +18,10 @@ import {
   Megaphone,
   CreditCard,
   FileText,
+  Users,
 } from 'lucide-react';
 import { ChargeAndNfseModal } from '@/components/payments/ChargeAndNfseModal';
+import { RepasseEquipePanel } from './RepasseEquipePanel';
 import { useTenant } from '@/components/tenant/TenantProvider';
 import { getBusinessSkill } from '@/lib/business-skills';
 import {
@@ -51,7 +53,7 @@ export function FinanceiroManager() {
   const skill = getBusinessSkill(tenant?.segment, tenant?.slug);
   const receitaCats = skill.revenueCategories.length > 0 ? skill.revenueCategories : [...RECEITA_CATEGORIES];
   const despesaCats = skill.expenseCategories.length > 0 ? skill.expenseCategories : [...DESPESA_CATEGORIES];
-  const [activeTab, setActiveTab] = useState<'fluxo' | 'participacao'>('fluxo');
+  const [activeTab, setActiveTab] = useState<'fluxo' | 'repasse' | 'participacao'>('fluxo');
   const [month, setMonth] = useState(currentFinancialMonth());
   const [showAllMonths, setShowAllMonths] = useState(false);
   const [commissionPct, setCommissionPct] = useState<number>(15);
@@ -440,6 +442,18 @@ export function FinanceiroManager() {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab('repasse')}
+              className={`px-3 py-1.5 rounded-md transition inline-flex items-center gap-1.5 ${
+                activeTab === 'repasse'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              Repasse Equipe
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('participacao')}
               className={`px-3 py-1.5 rounded-md transition inline-flex items-center gap-1.5 ${
                 activeTab === 'participacao'
@@ -523,7 +537,9 @@ export function FinanceiroManager() {
         </div>
       )}
 
-      {activeTab === 'fluxo' ? (
+      {activeTab === 'repasse' ? (
+        <RepasseEquipePanel month={month} onExpenseCreated={() => loadData(month)} />
+      ) : activeTab === 'fluxo' ? (
         <>
           {/* 4 Cards Executivos */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
