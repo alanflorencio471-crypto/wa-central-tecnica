@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
-import { Save, Loader2, Check, Upload, Palette, Trash2 } from 'lucide-react';
+import { Save, Loader2, Check, Upload, Palette, Trash2, Copy, ExternalLink } from 'lucide-react';
 import { OrganizationSettings } from '@/lib/organization';
 import { InlineAlert } from '@/components/ui/InlineAlert';
 import { PaymentNfseConfigCard } from '@/components/payments/PaymentNfseConfigCard';
@@ -32,7 +32,13 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [copiedPublicLink, setCopiedPublicLink] = useState(false);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const publicFormUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/manual/solicitar?empresa=${formData.slug || 'empresa'}`
+      : `https://waarcondicionado.com.br/manual/solicitar?empresa=${formData.slug || 'empresa'}`;
 
   async function handleLogoUpload(file: File | null) {
     if (!file) return;
@@ -304,6 +310,42 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
                   {p.label}
                 </button>
               ))}
+            </div>
+
+            {/* Link Público White-Label para Bio do Instagram / Facebook / WhatsApp */}
+            <div className="rounded-xl bg-sky-50/70 border border-sky-200 p-3.5 space-y-2">
+              <p className="text-xs font-semibold text-sky-950">
+                Seu Link Público (coloque na Bio do Instagram, Facebook e WhatsApp)
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  readOnly
+                  value={publicFormUrl}
+                  className="flex-1 min-w-[200px] h-8 px-2.5 rounded-lg border border-sky-200 bg-white font-mono text-[11px] text-slate-700"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(publicFormUrl);
+                      setCopiedPublicLink(true);
+                      setTimeout(() => setCopiedPublicLink(false), 2000);
+                    } catch {}
+                  }}
+                  className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  {copiedPublicLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedPublicLink ? 'Copiado!' : 'Copiar Link'}
+                </button>
+                <a
+                  href={publicFormUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-8 px-2.5 rounded-lg border border-sky-200 bg-white hover:bg-sky-50 text-sky-800 text-xs font-medium inline-flex items-center gap-1"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Abrir
+                </a>
+              </div>
             </div>
           </div>
         </section>

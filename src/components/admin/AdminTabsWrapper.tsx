@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Users, BookOpen, Wrench } from 'lucide-react';
+import { useTenant } from '@/components/tenant/TenantProvider';
+import { getSegmentConfig } from '@/lib/segments';
 
 interface AdminTabsWrapperProps {
   teamPanel: React.ReactNode;
@@ -18,15 +20,25 @@ export function AdminTabsWrapper({
   teamCount,
   manualsCount,
 }: AdminTabsWrapperProps) {
+  const { tenant } = useTenant();
+  const showHvacTabs = getSegmentConfig(tenant?.segment).showHvacKnowledgeBase;
   const [tab, setTab] = useState<'team' | 'manuals' | 'catalog'>('team');
 
   useEffect(() => {
+    if (!showHvacTabs) {
+      setTab('team');
+      return;
+    }
     const params = new URLSearchParams(window.location.search);
     const t = params.get('tab');
     if (t === 'team' || t === 'manuals' || t === 'catalog') {
       setTab(t);
     }
-  }, []);
+  }, [showHvacTabs]);
+
+  if (!showHvacTabs) {
+    return <div className="space-y-4">{teamPanel}</div>;
+  }
 
   function selectTab(next: 'team' | 'manuals' | 'catalog') {
     setTab(next);
