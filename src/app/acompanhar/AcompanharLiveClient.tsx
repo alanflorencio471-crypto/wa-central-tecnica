@@ -240,70 +240,83 @@ export default function AcompanharLiveClient({
           )}
         </div>
 
-        {/* Barra Visual de Progresso (4 Etapas) */}
-        <div className="mt-6 pt-2">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-4">
-            Status do Atendimento
-          </span>
+        {/* Barra Visual de Progresso (4 Etapas adaptadas ao segmento) */}
+        {(() => {
+          const slug = String((org as any)?.slug || '');
+          const seg = String((org as any)?.segment || '');
+          const isDelivery = slug.includes('adega') || slug.includes('delivery');
+          const isAuto = slug.includes('estetica-automotiva') || slug.includes('auto');
+          const isEduSeg = seg === 'educacao';
+          const stageLabels: [string, string, string, string] = isDelivery
+            ? ['1. Recebido', '2. Saiu p/ Entrega', '3. Chegando', '4. Entregue']
+            : isAuto
+            ? ['1. Check-in', '2. Preparação', '3. Em Execução', '4. Pronto']
+            : isEduSeg
+            ? ['1. Agendada', '2. Confirmada', '3. Em Aula', '4. Concluída']
+            : ['1. Agendado', '2. A Caminho', '3. Em Execução', '4. Concluído'];
 
-          <div className="grid grid-cols-4 gap-2 text-center text-[11px] sm:text-xs">
-            {/* Etapa 1 */}
-            <div className="space-y-2">
-              <div
-                className={`w-10 h-10 mx-auto rounded-full flex items-center justify-center transition ${
-                  currentStage >= 1 ? 'bg-sky-600 text-white shadow-md shadow-sky-600/30' : 'bg-slate-100 text-slate-400'
-                }`}
-              >
-                <Clock className="w-5 h-5" />
-              </div>
-              <span className={`font-bold block ${currentStage >= 1 ? 'text-slate-900' : 'text-slate-400'}`}>
-                1. Agendado
+          return (
+            <div className="mt-6 pt-2">
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-4">
+                {isDelivery ? 'Status do Pedido' : isAuto ? 'Status do Veículo' : 'Status do Atendimento'}
               </span>
-            </div>
 
-            {/* Etapa 2 */}
-            <div className="space-y-2">
-              <div
-                className={`w-10 h-10 mx-auto rounded-full flex items-center justify-center transition ${
-                  currentStage >= 2 ? 'bg-sky-600 text-white shadow-md shadow-sky-600/30' : 'bg-slate-100 text-slate-400'
-                }`}
-              >
-                <Truck className="w-5 h-5" />
-              </div>
-              <span className={`font-bold block ${currentStage >= 2 ? 'text-slate-900' : 'text-slate-400'}`}>
-                2. A Caminho
-              </span>
-            </div>
+              <div className="grid grid-cols-4 gap-2 text-center text-[11px] sm:text-xs">
+                <div className="space-y-2">
+                  <div
+                    className={`w-10 h-10 mx-auto rounded-full flex items-center justify-center transition ${
+                      currentStage >= 1 ? 'bg-sky-600 text-white shadow-md shadow-sky-600/30' : 'bg-slate-100 text-slate-400'
+                    }`}
+                  >
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <span className={`font-bold block ${currentStage >= 1 ? 'text-slate-900' : 'text-slate-400'}`}>
+                    {stageLabels[0]}
+                  </span>
+                </div>
 
-            {/* Etapa 3 */}
-            <div className="space-y-2">
-              <div
-                className={`w-10 h-10 mx-auto rounded-full flex items-center justify-center transition ${
-                  currentStage >= 3 ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30' : 'bg-slate-100 text-slate-400'
-                }`}
-              >
-                <Wrench className="w-5 h-5" />
-              </div>
-              <span className={`font-bold block ${currentStage >= 3 ? 'text-slate-900' : 'text-slate-400'}`}>
-                3. Em Execução
-              </span>
-            </div>
+                <div className="space-y-2">
+                  <div
+                    className={`w-10 h-10 mx-auto rounded-full flex items-center justify-center transition ${
+                      currentStage >= 2 ? 'bg-sky-600 text-white shadow-md shadow-sky-600/30' : 'bg-slate-100 text-slate-400'
+                    }`}
+                  >
+                    <Truck className="w-5 h-5" />
+                  </div>
+                  <span className={`font-bold block ${currentStage >= 2 ? 'text-slate-900' : 'text-slate-400'}`}>
+                    {stageLabels[1]}
+                  </span>
+                </div>
 
-            {/* Etapa 4 */}
-            <div className="space-y-2">
-              <div
-                className={`w-10 h-10 mx-auto rounded-full flex items-center justify-center transition ${
-                  currentStage >= 4 ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30' : 'bg-slate-100 text-slate-400'
-                }`}
-              >
-                <CheckCircle2 className="w-5 h-5" />
+                <div className="space-y-2">
+                  <div
+                    className={`w-10 h-10 mx-auto rounded-full flex items-center justify-center transition ${
+                      currentStage >= 3 ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30' : 'bg-slate-100 text-slate-400'
+                    }`}
+                  >
+                    <Wrench className="w-5 h-5" />
+                  </div>
+                  <span className={`font-bold block ${currentStage >= 3 ? 'text-slate-900' : 'text-slate-400'}`}>
+                    {stageLabels[2]}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  <div
+                    className={`w-10 h-10 mx-auto rounded-full flex items-center justify-center transition ${
+                      currentStage >= 4 ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30' : 'bg-slate-100 text-slate-400'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                  <span className={`font-bold block ${currentStage >= 4 ? 'text-slate-900' : 'text-slate-400'}`}>
+                    {stageLabels[3]}
+                  </span>
+                </div>
               </div>
-              <span className={`font-bold block ${currentStage >= 4 ? 'text-slate-900' : 'text-slate-400'}`}>
-                4. Concluído
-              </span>
             </div>
-          </div>
-        </div>
+          );
+        })()}
 
         {/* Resumo Financeiro ao Vivo */}
         <div className="mt-6 bg-[#0B2545] text-white rounded-2xl p-5 flex items-center justify-between">

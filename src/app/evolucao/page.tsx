@@ -1,6 +1,6 @@
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { getOrganizationSettings } from '@/lib/organization';
-import { BookOpen, CheckCircle2, Calendar, Package } from 'lucide-react';
+import { BookOpen, CheckCircle2, Calendar, Package, MessageSquare, ShieldCheck } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,8 +58,18 @@ export default async function EvolucaoPublicPage({
 
   const primaryColor = org.primary_color || '#0B2545';
   const isEdu = org.segment === 'educacao';
+  const isHealth = org.segment === 'saude_estetica';
   const unitLabel = isEdu ? 'aulas' : 'sessões';
   const activePkg = (customer as any)?.metadata?.active_package || null;
+  const orgWaDigits = String(org.whatsapp || org.phone || '').replace(/\D/g, '');
+  const orgWa = orgWaDigits ? (orgWaDigits.startsWith('55') ? orgWaDigits : `55${orgWaDigits}`) : '';
+  const waHref = orgWa
+    ? `https://wa.me/${orgWa}?text=${encodeURIComponent(
+        isHealth
+          ? `Olá ${org.company_name}! Gostaria de falar sobre o meu acompanhamento ou solicitar recibo/NF.`
+          : `Olá ${org.company_name}! Vi o relatório de acompanhamento de ${customer.name} e gostaria de falar com vocês.`
+      )}`
+    : null;
 
   return (
     <div className="min-h-screen bg-slate-100 pb-12">
@@ -165,6 +175,33 @@ export default async function EvolucaoPublicPage({
               </article>
             );
           })
+        )}
+
+        {isHealth && (
+          <div className="rounded-xl bg-slate-200/70 px-4 py-3 text-[11px] text-slate-600 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span>
+              Ambiente confidencial protegido por link exclusivo. Apenas registros liberados pelo profissional são exibidos aqui.
+            </span>
+          </div>
+        )}
+
+        {waHref && (
+          <div className="pt-2 text-center">
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
+            >
+              <MessageSquare className="w-4 h-4" />
+              {isHealth
+                ? 'Falar no WhatsApp / Solicitar Recibo ou NF'
+                : isEdu
+                ? 'Falar com a Coordenação / Renovar Pacote'
+                : `Falar com ${org.company_name} no WhatsApp`}
+            </a>
+          </div>
         )}
       </main>
     </div>
