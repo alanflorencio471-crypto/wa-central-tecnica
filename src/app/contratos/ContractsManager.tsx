@@ -154,7 +154,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await fetch('/manual/api/contracts', {
+      const res = await fetch('/api/contracts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -180,7 +180,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
     if (!selected) return;
     setSaving(true);
     try {
-      const res = await fetch('/manual/api/contracts', {
+      const res = await fetch('/api/contracts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -208,7 +208,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
     if (!selected) return;
     setSaving(true);
     try {
-      const res = await fetch('/manual/api/contracts', {
+      const res = await fetch('/api/contracts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -237,7 +237,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
     if (!selected) return;
     setSaving(true);
     try {
-      const res = await fetch('/manual/api/contracts', {
+      const res = await fetch('/api/contracts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -264,7 +264,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
     if (!selected) return;
     setSaving(true);
     try {
-      const res = await fetch('/manual/api/contracts', {
+      const res = await fetch('/api/contracts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'apply_library_clauses', id: selected.id }),
@@ -285,7 +285,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
     if (!selected) return;
     setSaving(true);
     try {
-      const res = await fetch('/manual/api/contracts', {
+      const res = await fetch('/api/contracts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'approve_exception', id: selected.id, issueId, justification }),
@@ -306,7 +306,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
     if (!selected) return;
     setSaving(true);
     try {
-      const res = await fetch('/manual/api/contracts', {
+      const res = await fetch('/api/contracts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'lock_signed', id: selected.id, targetStatus }),
@@ -329,7 +329,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
 
   function handleCopyPublicReport() {
     if (!selected) return;
-    const url = `${window.location.origin}/manual/contratos/relatorio?token=${selected.share_token}&mes=${selectedMonth}`;
+    const url = `${window.location.origin}/contratos/relatorio?token=${selected.share_token}&mes=${selectedMonth}`;
     navigator.clipboard.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2200);
@@ -519,7 +519,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <a
-                    href={`/manual/contratos/documento?id=${selected.id}&format=resumo`}
+                    href={`/contratos/documento?id=${selected.id}&format=resumo`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B2545] text-white text-xs font-semibold hover:bg-[#133563]"
@@ -530,7 +530,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
                     <ExternalLink className="w-3 h-3 opacity-70" />
                   </a>
                   <a
-                    href={`/manual/contratos/documento?id=${selected.id}&format=completo`}
+                    href={`/contratos/documento?id=${selected.id}&format=completo`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50"
@@ -550,7 +550,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
                     Enviar WhatsApp
                   </button>
                   <a
-                    href={`/manual/contratos/relatorio?id=${selected.id}&mes=${selectedMonth}`}
+                    href={`/contratos/relatorio?id=${selected.id}&mes=${selectedMonth}`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50"

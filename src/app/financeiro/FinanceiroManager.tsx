@@ -85,7 +85,7 @@ export function FinanceiroManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/manual/api/financial?month=${encodeURIComponent(targetMonth)}`, {
+      const res = await fetch(`/api/financial?month=${encodeURIComponent(targetMonth)}`, {
         cache: 'no-store',
       });
       const data = await res.json();
@@ -230,7 +230,7 @@ export function FinanceiroManager() {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch('/manual/api/financial', {
+      const res = await fetch('/api/financial', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -273,7 +273,7 @@ export function FinanceiroManager() {
           : src.source_type === 'pmoc_contract'
           ? 'Contrato PMOC'
           : 'Serviços Técnicos / OS';
-      const res = await fetch('/manual/api/financial', {
+      const res = await fetch('/api/financial', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -305,7 +305,7 @@ export function FinanceiroManager() {
     setBusyId(entry.id);
     try {
       const nextStatus = entry.status === 'pago' ? 'pendente' : 'pago';
-      await fetch('/manual/api/financial', {
+      await fetch('/api/financial', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: entry.id, status: nextStatus }),
@@ -334,7 +334,7 @@ export function FinanceiroManager() {
     setBusyId(entry.id);
     setError(null);
     try {
-      const res = await fetch('/manual/api/financial', {
+      const res = await fetch('/api/financial', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: entry.id, addPartialAmount: val }),
@@ -351,7 +351,7 @@ export function FinanceiroManager() {
     if (!window.confirm('Excluir este lançamento financeiro?')) return;
     setBusyId(id);
     try {
-      await fetch(`/manual/api/financial?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await fetch(`/api/financial?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       await loadData(month);
     } finally {
       setBusyId(null);

@@ -161,7 +161,7 @@ export function PublishedManualsManager({
     setReprocessingId(doc.id);
 
     try {
-      const res = await fetch('/manual/api/documents/process', {
+      const res = await fetch('/api/documents/process', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documentId: doc.id }),

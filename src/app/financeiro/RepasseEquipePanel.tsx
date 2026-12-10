@@ -34,7 +34,7 @@ export function RepasseEquipePanel({
     let active = true;
     setLoading(true);
     setFeedback(null);
-    fetch(`/manual/api/financial/commissions?month=${encodeURIComponent(month)}`, {
+    fetch(`/api/financial/commissions?month=${encodeURIComponent(month)}`, {
       cache: 'no-store',
     })
       .then((r) => r.json())
@@ -67,7 +67,7 @@ export function RepasseEquipePanel({
     setLaunching(item.professional);
     setFeedback(null);
     try {
-      const res = await fetch('/manual/api/financial', {
+      const res = await fetch('/api/financial', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

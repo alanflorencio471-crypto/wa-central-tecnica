@@ -170,7 +170,7 @@ export function DocumentToolbar({
       <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-2.5">
           <a
-            href="/manual/contratos"
+            href="/contratos"
             className="text-xs font-semibold text-slate-600 hover:text-slate-900"
           >
             ← Voltar

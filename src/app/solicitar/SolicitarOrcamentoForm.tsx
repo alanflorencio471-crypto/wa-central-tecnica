@@ -143,7 +143,7 @@ export function SolicitarOrcamentoForm({
           }
         : undefined;
 
-      const res = await fetch('/manual/api/public/solicitar', {
+      const res = await fetch('/api/public/solicitar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

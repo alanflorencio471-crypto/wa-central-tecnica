@@ -609,7 +609,7 @@ export default function OrcamentosManager({
         observacoes: finalNotes,
       };
 
-      const res = await fetch('/manual/api/public/quotes', {
+      const res = await fetch('/api/public/quotes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -689,7 +689,7 @@ export default function OrcamentosManager({
     setUiError(null);
     setRejectionError(null);
     try {
-      const res = await fetch('/manual/api/public/quotes/whatsapp-reply', {
+      const res = await fetch('/api/public/quotes/whatsapp-reply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -755,7 +755,7 @@ export default function OrcamentosManager({
     setNewLeadSaving(true);
     try {
       const cleanBtus = newLeadForm.btus.replace(/\D/g, '');
-      const res = await fetch('/manual/api/public/leads', {
+      const res = await fetch('/api/public/leads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -798,7 +798,7 @@ export default function OrcamentosManager({
   }
 
   const proposalUrl = refiningQuote
-    ? `/manual/proposta?${refiningQuote.share_token ? `token=${refiningQuote.share_token}` : `numero=${refiningQuote.quote_number}`}`
+    ? `/proposta?${refiningQuote.share_token ? `token=${refiningQuote.share_token}` : `numero=${refiningQuote.quote_number}`}`
     : '';
 
   const fullProposalUrl =

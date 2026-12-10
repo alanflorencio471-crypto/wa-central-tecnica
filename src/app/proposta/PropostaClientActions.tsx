@@ -67,7 +67,7 @@ export default function PropostaClientActions({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/manual/api/public/quotes/status', {
+      const res = await fetch('/api/public/quotes/status', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ quoteId, shareToken, status: 'Aprovado' }),

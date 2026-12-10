@@ -50,12 +50,12 @@ export function PaymentNfseConfigCard() {
 
   const webhookUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/manual/api/webhooks/asaas`
-      : 'https://www.sfsolution.com.br/manual/api/webhooks/asaas';
+      ? `${window.location.origin}/api/webhooks/asaas`
+      : 'https://www.sfsolution.com.br/api/webhooks/asaas';
 
   useEffect(() => {
     let active = true;
-    fetch('/manual/api/payments/config')
+    fetch('/api/payments/config')
       .then((r) => r.json())
       .then((d) => {
         if (!active) return;
@@ -94,7 +94,7 @@ export function PaymentNfseConfigCard() {
     setSaving(true);
     setFeedback(null);
     try {
-      const res = await fetch('/manual/api/payments/config', {
+      const res = await fetch('/api/payments/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -146,7 +146,7 @@ export function PaymentNfseConfigCard() {
       const fd = new FormData();
       fd.append('file', certFile);
       fd.append('password', certPassword.trim());
-      const res = await fetch('/manual/api/payments/nfse/certificate', {
+      const res = await fetch('/api/payments/nfse/certificate', {
         method: 'POST',
         body: fd,
       });

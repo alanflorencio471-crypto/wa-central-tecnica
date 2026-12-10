@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
-      path: '/manual',
+      path: '/',
       maxAge: CONTRACT_ACCESS_TTL_SECONDS,
     });
 

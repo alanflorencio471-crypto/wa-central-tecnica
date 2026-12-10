@@ -110,7 +110,7 @@ export default function AcompanharLiveClient({
   async function handleAprovarAdicional(eventId: string) {
     setApprovingId(eventId);
     try {
-      const res = await fetch('/manual/api/public/events/approve', {
+      const res = await fetch('/api/public/events/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ eventId, shareToken: order.share_token, approved: true }),
@@ -355,7 +355,7 @@ export default function AcompanharLiveClient({
           </p>
           <div className="flex flex-col sm:flex-row gap-2.5">
             <a
-              href={`/manual/laudo?token=${order.share_token}`}
+              href={`/laudo?token=${order.share_token}`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 font-medium text-xs text-white text-center transition flex items-center justify-center gap-2"

@@ -74,7 +74,7 @@ export function ModelSearchAutocomplete({
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        const res = await fetch(`/manual/api/equipment/suggest?q=${encodeURIComponent(val.trim())}`, {
+        const res = await fetch(`/api/equipment/suggest?q=${encodeURIComponent(val.trim())}`, {
           signal: controller.signal,
         });
         const data = await res.json();

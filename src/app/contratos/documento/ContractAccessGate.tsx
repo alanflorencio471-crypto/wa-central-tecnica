@@ -49,7 +49,7 @@ export function ContractAccessGate({
     setError(null);
 
     try {
-      const res = await fetch('/manual/api/contracts/verify-access', {
+      const res = await fetch('/api/contracts/verify-access', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, pin }),

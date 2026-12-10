@@ -54,7 +54,7 @@ export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: P
 
   useEffect(() => {
     let active = true;
-    fetch('/manual/api/organization')
+    fetch('/api/organization')
       .then((r) => r.json())
       .then((d) => {
         if (active && d?.organization) setOrgPix(d.organization);
@@ -93,7 +93,7 @@ export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: P
     setError(null);
     setOkMsg(null);
     try {
-      const res = await fetch('/manual/api/payments/charge', {
+      const res = await fetch('/api/payments/charge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -125,7 +125,7 @@ export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: P
     setError(null);
     setOkMsg(null);
     try {
-      const res = await fetch('/manual/api/payments/nfse', {
+      const res = await fetch('/api/payments/nfse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -154,7 +154,7 @@ export function ChargeAndNfseModal({ entry, initialMode, onClose, onUpdated }: P
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/manual/api/payments/nfse?entryId=${encodeURIComponent(current.id)}`);
+      const res = await fetch(`/api/payments/nfse?entryId=${encodeURIComponent(current.id)}`);
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Erro ao atualizar status da NFS-e.');

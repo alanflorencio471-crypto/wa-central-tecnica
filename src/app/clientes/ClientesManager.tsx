@@ -112,7 +112,7 @@ export function ClientesManager({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch('/manual/api/customers', {
+      const res = await fetch('/api/customers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: editingId, ...form }),
@@ -143,7 +143,7 @@ export function ClientesManager({
 
   async function handleDelete(id: string) {
     if (!window.confirm('Excluir este cliente do portfólio?')) return;
-    const res = await fetch(`/manual/api/customers?id=${encodeURIComponent(id)}`, {
+    const res = await fetch(`/api/customers?id=${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
     if (res.ok) {

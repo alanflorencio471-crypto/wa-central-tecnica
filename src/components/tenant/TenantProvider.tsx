@@ -38,7 +38,7 @@ export function TenantProvider({
   }, [tenant.primary_color, tenant.accent_color]);
 
   async function switchTenant(tenantId: string) {
-    const res = await fetch('/manual/api/tenants/switch', {
+    const res = await fetch('/api/tenants/switch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tenantId }),

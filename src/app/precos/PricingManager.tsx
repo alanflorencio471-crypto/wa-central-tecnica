@@ -93,7 +93,7 @@ export default function PricingManager({ initialPricing }: { initialPricing: Pri
     setSavedMsg(null);
     setErrorMsg(null);
     try {
-      const res = await fetch('/manual/api/pricing', {
+      const res = await fetch('/api/pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pricing }),

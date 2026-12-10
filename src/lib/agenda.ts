@@ -16,7 +16,7 @@ export const SLOT_CAPACITY = 2;
 export const BOOKING_DAYS_AHEAD = 10;
 
 export const PUBLIC_BASE_URL = (
-  process.env.NEXT_PUBLIC_APP_URL || 'https://www.sfsolution.com.br/manual'
+  process.env.NEXT_PUBLIC_APP_URL || 'https://www.sfsolution.com.br'
 ).replace(/\/$/, '');
 
 const TZ = 'America/Sao_Paulo';

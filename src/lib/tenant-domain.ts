@@ -107,7 +107,7 @@ export async function resolveTenantByHost(
 /**
  * Retorna a URL pública base de um tenant específico (para links de WhatsApp, propostas e contratos).
  * Se o tenant tiver um domínio cadastrado em `tenant_domains`, usa-o automaticamente;
- * caso contrário usa PUBLIC_BASE_URL (temporariamente `https://waarcondicionado.com.br/manual`).
+ * caso contrário usa PUBLIC_BASE_URL (temporariamente `https://www.sfsolution.com.br`).
  */
 export async function getTenantPublicBaseUrl(tenantId?: string | null): Promise<string> {
   if (!tenantId) return PUBLIC_BASE_URL;
@@ -122,7 +122,7 @@ export async function getTenantPublicBaseUrl(tenantId?: string | null): Promise<
       .maybeSingle();
 
     if (data?.domain) {
-      return `https://${data.domain}/manual`;
+      return `https://${data.domain}`;
     }
   } catch {
     // Fallback seguro

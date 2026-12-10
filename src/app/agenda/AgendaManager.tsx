@@ -204,7 +204,7 @@ export default function AgendaManager({
     setAssigningId(orderId);
     setUiNotice(null);
     try {
-      const res = await fetch('/manual/api/work-orders/assign', {
+      const res = await fetch('/api/work-orders/assign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -243,7 +243,7 @@ export default function AgendaManager({
     setSavingSchedule(true);
     setUiNotice(null);
     try {
-      const res = await fetch('/manual/api/public/agenda', {
+      const res = await fetch('/api/public/agenda', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -262,7 +262,7 @@ export default function AgendaManager({
 
       if (canManage && pickTechId !== (schedulingOrder.technician_id || '')) {
         const tech = technicians.find((t) => t.id === pickTechId);
-        const assignRes = await fetch('/manual/api/work-orders/assign', {
+        const assignRes = await fetch('/api/work-orders/assign', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

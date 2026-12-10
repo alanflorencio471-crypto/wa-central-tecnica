@@ -67,11 +67,11 @@ export async function GET(req: NextRequest) {
       const statusInfo = await getNuvemFiscalNfseStatus(config as NuvemFiscalConfig, entry.nfse_id);
       const pdfUrl =
         statusInfo.status === 'emitida'
-          ? `/manual/api/payments/nfse/document?entryId=${entry.id}&format=pdf`
+          ? `/api/payments/nfse/document?entryId=${entry.id}&format=pdf`
           : entry.nfse_pdf_url;
       const xmlUrl =
         statusInfo.status === 'emitida'
-          ? `/manual/api/payments/nfse/document?entryId=${entry.id}&format=xml`
+          ? `/api/payments/nfse/document?entryId=${entry.id}&format=xml`
           : entry.nfse_xml_url;
 
       const { data: updated } = await admin
@@ -224,11 +224,11 @@ export async function POST(req: NextRequest) {
 
       const pdfUrl =
         nfse.status === 'emitida'
-          ? `/manual/api/payments/nfse/document?entryId=${entry.id}&format=pdf`
+          ? `/api/payments/nfse/document?entryId=${entry.id}&format=pdf`
           : null;
       const xmlUrl =
         nfse.status === 'emitida'
-          ? `/manual/api/payments/nfse/document?entryId=${entry.id}&format=xml`
+          ? `/api/payments/nfse/document?entryId=${entry.id}&format=xml`
           : null;
 
       const { data: updated, error: updErr } = await admin

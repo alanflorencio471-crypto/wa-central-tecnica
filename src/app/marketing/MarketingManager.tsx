@@ -72,7 +72,7 @@ export function MarketingManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/manual/api/marketing', { cache: 'no-store' });
+      const res = await fetch('/api/marketing', { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) {
         setError(data?.error || 'Erro ao carregar campanhas.');
@@ -112,7 +112,7 @@ export function MarketingManager() {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch('/manual/api/marketing', {
+      const res = await fetch('/api/marketing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'sync_api' }),
@@ -134,7 +134,7 @@ export function MarketingManager() {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch('/manual/api/marketing', {
+      const res = await fetch('/api/marketing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -174,7 +174,7 @@ export function MarketingManager() {
     ) {
       return;
     }
-    const res = await fetch('/manual/api/financial', {
+    const res = await fetch('/api/financial', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -199,7 +199,7 @@ export function MarketingManager() {
 
   async function handleDelete(id: string) {
     if (!window.confirm('Remover esta campanha?')) return;
-    await fetch(`/manual/api/marketing?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await fetch(`/api/marketing?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
     await loadData();
   }
 

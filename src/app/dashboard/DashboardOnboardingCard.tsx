@@ -44,8 +44,8 @@ export function DashboardOnboardingCard({
 
   const publicUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/manual/solicitar?empresa=${encodeURIComponent(tenantSlug)}`
-      : `https://waarcondicionado.com.br/manual/solicitar?empresa=${encodeURIComponent(tenantSlug)}`;
+      ? `${window.location.origin}/solicitar?empresa=${encodeURIComponent(tenantSlug)}`
+      : `https://www.sfsolution.com.br/solicitar?empresa=${encodeURIComponent(tenantSlug)}`;
 
   function handleCopyLink() {
     navigator.clipboard?.writeText(publicUrl).catch(() => {});

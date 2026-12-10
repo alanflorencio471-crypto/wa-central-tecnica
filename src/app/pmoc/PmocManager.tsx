@@ -106,7 +106,7 @@ export function PmocManager({ initialContracts }: Props) {
 
     setIsSaving(true);
     try {
-      const res = await fetch('/manual/api/pmoc', {
+      const res = await fetch('/api/pmoc', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -156,7 +156,7 @@ export function PmocManager({ initialContracts }: Props) {
 
     setGeneratingOsId(contract.id);
     try {
-      const res = await fetch('/manual/api/pmoc', {
+      const res = await fetch('/api/pmoc', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -274,7 +274,7 @@ export function PmocManager({ initialContracts }: Props) {
           {filteredContracts.map((contract) => {
             const isExpanded = expandedContractId === contract.id;
             const certPath = `/pmoc/certificado?token=${contract.share_token}`;
-            const certFullUrl = `/manual${certPath}`;
+            const certFullUrl = certPath;
             const whatsUrl = contract.customer_phone
               ? `https://wa.me/${contract.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(
                   `Olá, equipe ${contract.customer_name}! Segue o link do Certificado e Livro de Registros do PMOC atualizado da sua empresa:\n\n${typeof window !== 'undefined' ? window.location.origin : ''}${certFullUrl}`

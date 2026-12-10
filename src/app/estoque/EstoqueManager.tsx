@@ -81,7 +81,7 @@ export default function EstoqueManager({
     const isTransfer = modalType === 'transfer';
 
     try {
-      const res = await fetch('/manual/api/inventory', {
+      const res = await fetch('/api/inventory', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

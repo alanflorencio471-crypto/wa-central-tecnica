@@ -106,8 +106,8 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
     setError(null);
     try {
       const [res, domRes] = await Promise.all([
-        fetch('/manual/api/super-admin/tenants', { cache: 'no-store' }),
-        fetch('/manual/api/super-admin/domains', { cache: 'no-store' }),
+        fetch('/api/super-admin/tenants', { cache: 'no-store' }),
+        fetch('/api/super-admin/domains', { cache: 'no-store' }),
       ]);
       const data = await res.json();
       const domData = domRes.ok ? await domRes.json() : { domains: [] };
@@ -133,7 +133,7 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
       `Informe o domínio ou subdomínio para ${companyName} (ex.: wa.suamarca.com.br ou erp.cliente.com.br):`
     );
     if (!input || !input.trim()) return;
-    const res = await fetch('/manual/api/super-admin/domains', {
+    const res = await fetch('/api/super-admin/domains', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tenant_id: tenantId, domain: input.trim(), is_primary: true }),
@@ -148,14 +148,14 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
 
   async function handleDeleteDomain(domainId: string) {
     if (!window.confirm('Remover este domínio vinculado?')) return;
-    await fetch(`/manual/api/super-admin/domains?id=${encodeURIComponent(domainId)}`, {
+    await fetch(`/api/super-admin/domains?id=${encodeURIComponent(domainId)}`, {
       method: 'DELETE',
     });
     loadData();
   }
 
   async function handleSegmentChange(tenantId: string, segment: string) {
-    const res = await fetch('/manual/api/super-admin/tenants', {
+    const res = await fetch('/api/super-admin/tenants', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'change_segment', tenantId, segment }),
@@ -176,7 +176,7 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
     ) {
       return;
     }
-    const res = await fetch('/manual/api/super-admin/billing', {
+    const res = await fetch('/api/super-admin/billing', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tenantId }),
@@ -204,7 +204,7 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch('/manual/api/super-admin/tenants', {
+      const res = await fetch('/api/super-admin/tenants', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'create_tenant', ...form }),
@@ -237,7 +237,7 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
   }
 
   async function handleStatusChange(tenantId: string, status: string) {
-    const res = await fetch('/manual/api/super-admin/tenants', {
+    const res = await fetch('/api/super-admin/tenants', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'update_status', tenantId, status }),
@@ -246,7 +246,7 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
   }
 
   async function handlePlanChange(tenantId: string, planId: string) {
-    const res = await fetch('/manual/api/super-admin/tenants', {
+    const res = await fetch('/api/super-admin/tenants', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'change_plan', tenantId, planId }),
@@ -282,7 +282,7 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
         {migrated && isPlatformAdmin && (
           <div className="flex flex-wrap items-center gap-2">
             <a
-              href="/manual/plataforma"
+              href="/plataforma"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"
@@ -465,7 +465,7 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
                                       )
                                     )
                                       return;
-                                    const res = await fetch('/manual/api/super-admin/tenants', {
+                                    const res = await fetch('/api/super-admin/tenants', {
                                       method: 'POST',
                                       headers: { 'Content-Type': 'application/json' },
                                       body: JSON.stringify({
@@ -770,7 +770,7 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
                   onClick={async () => {
                     setSavingModules(true);
                     try {
-                      const res = await fetch('/manual/api/super-admin/tenants', {
+                      const res = await fetch('/api/super-admin/tenants', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({

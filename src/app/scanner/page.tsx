@@ -86,7 +86,7 @@ export default function ScannerPage() {
     setError(null);
 
     try {
-      const res = await fetch('/manual/api/ai/scan-label', {
+      const res = await fetch('/api/ai/scan-label', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imageBase64: preview, mimeType }),
@@ -117,7 +117,7 @@ export default function ScannerPage() {
 
     try {
       const res = await fetch(
-        `/manual/api/equipment/lookup?code=${encodeURIComponent(suggestion.model_code)}&brand=${encodeURIComponent(suggestion.brand || '')}`
+        `/api/equipment/lookup?code=${encodeURIComponent(suggestion.model_code)}&brand=${encodeURIComponent(suggestion.brand || '')}`
       );
       const data = await res.json();
 

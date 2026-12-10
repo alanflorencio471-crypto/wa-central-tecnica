@@ -20,7 +20,7 @@ export default function RecuperarSenhaPage() {
 
     try {
       const supabase = createClient();
-      const redirectTo = `${window.location.origin}/manual/redefinir-senha`;
+      const redirectTo = `${window.location.origin}/redefinir-senha`;
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo,
       });

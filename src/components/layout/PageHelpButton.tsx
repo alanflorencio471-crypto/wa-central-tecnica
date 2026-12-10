@@ -49,7 +49,7 @@ const PAGE_GUIDES: Array<{ match: string; guide: PageGuide }> = [
         'Quando o cliente aprovar, altere para "Aprovado" (gera automaticamente a Ordem de Serviço na Agenda).',
         'Se o cliente recusar, registre o motivo obrigatório para melhorar suas próximas propostas.',
       ],
-      tip: 'Use o link público /manual/solicitar?empresa=SEU-SLUG nos anúncios para capturar leads com UTM automático.',
+      tip: 'Use o link público /solicitar?empresa=SEU-SLUG nos anúncios para capturar leads com UTM automático.',
     },
   },
   {

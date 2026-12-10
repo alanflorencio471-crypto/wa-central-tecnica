@@ -144,7 +144,7 @@ export default function AvailabilityCalendarEditor({
     setSaving(true);
     setSavedMsg(null);
     try {
-      const res = await fetch('/manual/api/agenda-config', {
+      const res = await fetch('/api/agenda-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ config: cfg }),

@@ -236,7 +236,7 @@ export async function POST(request: Request) {
       savedQuote = data;
     }
 
-    const shareUrl = `https://waarcondicionado.com.br/manual/proposta?token=${savedQuote.share_token}`;
+    const shareUrl = `https://www.sfsolution.com.br/proposta?token=${savedQuote.share_token}`;
 
     return NextResponse.json(
       {

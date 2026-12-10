@@ -95,7 +95,7 @@ export function CampoClient({
     setBusyStatus(true);
     setFeedback(null);
     try {
-      const res = await fetch('/manual/api/work-orders/status', {
+      const res = await fetch('/api/work-orders/status', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -151,7 +151,7 @@ export function CampoClient({
         fd.append('description', caption.trim());
         fd.append('file', compressed);
 
-        const res = await fetch('/manual/api/work-orders/upload', {
+        const res = await fetch('/api/work-orders/upload', {
           method: 'POST',
           body: fd,
         });
@@ -197,7 +197,7 @@ export function CampoClient({
       fd.append('description', impDesc.trim());
       fd.append('additionalAmount', String(Number(impAmount.replace(',', '.')) || 0));
 
-      const res = await fetch('/manual/api/work-orders/upload', {
+      const res = await fetch('/api/work-orders/upload', {
         method: 'POST',
         body: fd,
       });
@@ -268,7 +268,7 @@ export function CampoClient({
         hasDrawnRef.current && canvasRef.current
           ? canvasRef.current.toDataURL('image/png')
           : undefined;
-      const res = await fetch('/manual/api/work-orders/status', {
+      const res = await fetch('/api/work-orders/status', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

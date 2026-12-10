@@ -25,7 +25,7 @@ export function InstallAppButton({ variant = 'sidebar' }: Props) {
     // 1. Registra o Service Worker minimalista (obrigatório para instalação nativa no Android Chrome)
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
-        .register('/manual/sw.js', { scope: '/manual/' })
+        .register('/sw.js', { scope: '/' })
         .catch(() => {});
     }
 

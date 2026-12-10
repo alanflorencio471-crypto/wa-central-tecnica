@@ -105,7 +105,7 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetch(`/manual/api/customers/records?customerId=${encodeURIComponent(customer.id)}`)
+    fetch(`/api/customers/records?customerId=${encodeURIComponent(customer.id)}`)
       .then((r) => r.json())
       .then((d) => {
         if (!active) return;
@@ -126,7 +126,7 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch('/manual/api/customers/records', {
+      const res = await fetch('/api/customers/records', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ customerId: customer.id, ...form }),
@@ -168,7 +168,7 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
     setSavingPkg(true);
     setPkgFeedback(null);
     try {
-      const res = await fetch('/manual/api/customers/package', {
+      const res = await fetch('/api/customers/package', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -199,7 +199,7 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
 
   async function handleDelete(id: string) {
     if (!window.confirm('Excluir este registro do dossiê?')) return;
-    const res = await fetch(`/manual/api/customers/records?id=${encodeURIComponent(id)}`, {
+    const res = await fetch(`/api/customers/records?id=${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
     if (res.ok) {
@@ -208,7 +208,7 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
   }
 
   const publicUrl = customer.share_token
-    ? `${typeof window !== 'undefined' ? window.location.origin : 'https://waarcondicionado.com.br'}/manual/evolucao?token=${customer.share_token}`
+    ? `${typeof window !== 'undefined' ? window.location.origin : 'https://waarcondicionado.com.br'}/evolucao?token=${customer.share_token}`
     : null;
 
   const waShareUrl =

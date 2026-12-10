@@ -37,8 +37,8 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
 
   const publicFormUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/manual/solicitar?empresa=${formData.slug || 'empresa'}`
-      : `https://waarcondicionado.com.br/manual/solicitar?empresa=${formData.slug || 'empresa'}`;
+      ? `${window.location.origin}/solicitar?empresa=${formData.slug || 'empresa'}`
+      : `https://www.sfsolution.com.br/solicitar?empresa=${formData.slug || 'empresa'}`;
 
   async function handleLogoUpload(file: File | null) {
     if (!file) return;
@@ -47,7 +47,7 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/manual/api/organization/logo', {
+      const res = await fetch('/api/organization/logo', {
         method: 'POST',
         body: fd,
       });
@@ -97,7 +97,7 @@ export function ConfiguracoesManager({ initialSettings }: ConfiguracoesManagerPr
         service_regions: regionsArray,
       };
 
-      const res = await fetch('/manual/api/organization', {
+      const res = await fetch('/api/organization', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

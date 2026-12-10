@@ -65,7 +65,7 @@ export default function AgendarClient({ token }: { token: string }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/manual/api/public/agenda?token=${encodeURIComponent(token)}`, { cache: 'no-store' });
+      const res = await fetch(`/api/public/agenda?token=${encodeURIComponent(token)}`, { cache: 'no-store' });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Não foi possível carregar a agenda.');
       setQuote(json.quote);
@@ -102,7 +102,7 @@ export default function AgendarClient({ token }: { token: string }) {
     setSaving(true);
     setSaveError(null);
     try {
-      const res = await fetch('/manual/api/public/agenda', {
+      const res = await fetch('/api/public/agenda', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, date, period, address: address.trim(), source: 'cliente' }),

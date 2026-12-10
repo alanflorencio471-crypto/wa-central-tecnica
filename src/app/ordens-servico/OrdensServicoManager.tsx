@@ -264,7 +264,7 @@ export default function OrdensServicoManager({
     setStatusUpdating(true);
     setFeedback(null);
     try {
-      const res = await fetch('/manual/api/work-orders/status', {
+      const res = await fetch('/api/work-orders/status', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ workOrderId, status: novoStatus }),
@@ -314,7 +314,7 @@ export default function OrdensServicoManager({
           formData.append('file', compressedFile);
         }
 
-        const res = await fetch('/manual/api/work-orders/upload', {
+        const res = await fetch('/api/work-orders/upload', {
           method: 'POST',
           body: formData,
         });
@@ -362,7 +362,7 @@ export default function OrdensServicoManager({
         const compressedFile = await compressImage(uploadFiles[i]);
         formData.append('file', compressedFile);
 
-        const res = await fetch('/manual/api/work-orders/upload', {
+        const res = await fetch('/api/work-orders/upload', {
           method: 'POST',
           body: formData,
         });

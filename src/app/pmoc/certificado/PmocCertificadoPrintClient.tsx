@@ -19,7 +19,7 @@ export default function PmocCertificadoPrintClient({
   }
 
   function handleShareWhatsApp() {
-    const url = `${window.location.origin}/manual/pmoc/certificado?token=${shareToken}`;
+    const url = `${window.location.origin}/pmoc/certificado?token=${shareToken}`;
     const text = encodeURIComponent(
       `Olá! Segue o Certificado Oficial de Conformidade do PMOC (Lei 13.589/2018) referente ao Contrato ${contractNumber}:\n\n${url}`
     );
@@ -33,7 +33,7 @@ export default function PmocCertificadoPrintClient({
           {showBackToPanel && (
             <>
               <a
-                href="/manual/pmoc"
+                href="/pmoc"
                 className="inline-flex items-center gap-1.5 font-medium text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition"
               >
                 <ArrowLeft className="w-3.5 h-3.5" /> Painel PMOC

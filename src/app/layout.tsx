@@ -13,13 +13,13 @@ export const metadata: Metadata = {
   title: 'Central ERP | Gestão Inteligente',
   description:
     'Plataforma ERP multi-empresa para gestão de clientes, agenda, atendimentos, cobranças PIX/Asaas e emissão de NFS-e.',
-  manifest: '/manual/manifest.json',
+  manifest: '/manifest.json',
   icons: {
     icon: [
-      { url: '/manual/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/manual/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
     ],
-    apple: [{ url: '/manual/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   appleWebApp: {
     capable: true,

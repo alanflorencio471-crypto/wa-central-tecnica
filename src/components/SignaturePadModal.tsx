@@ -156,7 +156,7 @@ export function SignaturePadModal({
 
     setIsSubmitting(true);
     try {
-      const res = await fetch('/manual/api/work-orders/status', {
+      const res = await fetch('/api/work-orders/status', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -69,7 +69,7 @@ export async function POST(request: Request) {
           {
             found: true,
             type: 'proposta',
-            url: `/manual/proposta?token=${quote.share_token}`,
+            url: `/proposta?token=${quote.share_token}`,
             customer_name: quote.customer_name,
           },
           { status: 200, headers: CORS_HEADERS }
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       {
         found: true,
         type: 'work_order',
-        url: `/manual/acompanhar?token=${wo.share_token}`,
+        url: `/acompanhar?token=${wo.share_token}`,
         order_number: wo.order_number,
         customer_name: wo.customer_name,
         status: wo.status,
