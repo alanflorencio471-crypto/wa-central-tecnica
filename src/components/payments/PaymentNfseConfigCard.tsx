@@ -51,7 +51,7 @@ export function PaymentNfseConfigCard() {
   const webhookUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/manual/api/webhooks/asaas`
-      : 'https://waarcondicionado.com.br/manual/api/webhooks/asaas';
+      : 'https://www.sfsolution.com.br/manual/api/webhooks/asaas';
 
   useEffect(() => {
     let active = true;

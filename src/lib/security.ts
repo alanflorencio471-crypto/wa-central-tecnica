@@ -5,6 +5,8 @@
 import type { UserRole } from '@/modules/iam/types';
 
 const DEFAULT_ALLOWED_ORIGINS = [
+  'https://www.sfsolution.com.br',
+  'https://sfsolution.com.br',
   'https://waarcondicionado.com.br',
   'https://www.waarcondicionado.com.br',
   'http://localhost:3000',
