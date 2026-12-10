@@ -3,6 +3,18 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        source: '/manual',
+        has: [{ type: 'host', value: '(?:www\\.)?waarcondicionado\\.com\\.br' }],
+        destination: 'https://www.sfsolution.com.br/dashboard',
+        permanent: false,
+      },
+      {
+        source: '/manual/:path*',
+        has: [{ type: 'host', value: '(?:www\\.)?waarcondicionado\\.com\\.br' }],
+        destination: 'https://www.sfsolution.com.br/:path*',
+        permanent: true,
+      },
+      {
         source: '/',
         destination: '/dashboard',
         permanent: false,
