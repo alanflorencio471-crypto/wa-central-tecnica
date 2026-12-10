@@ -53,6 +53,7 @@ export function BatchManualUploader({
   const [successMsg, setSuccessMsg] = useState('');
   const [logs, setLogs] = useState<ProcessLogItem[]>([]);
   const [stats, setStats] = useState<{ total: number; pending: number } | null>(null);
+  const [economyMode, setEconomyMode] = useState(true);
 
   async function refreshIndexStats() {
     const supabase = createClient();
@@ -152,7 +153,7 @@ export function BatchManualUploader({
       const res = await fetch('/manual/api/documents/process', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ documentId }),
+        body: JSON.stringify({ documentId, discardPdfAfterExtract: economyMode }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -382,6 +383,17 @@ export function BatchManualUploader({
         <p className="text-[10px] text-slate-500">
           Padrão aplicado automaticamente: <strong>MARCA | Equipamento / Modelo | Potência | Tipo</strong>
         </p>
+        <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={economyMode}
+            onChange={(e) => setEconomyMode(e.target.checked)}
+            className="rounded border-slate-300"
+          />
+          <span>
+            <strong>Modo Econômico (0 MB no Storage):</strong> extrair todo o texto e códigos para a IA e remover o PDF pesado do armazenamento após indexar.
+          </span>
+        </label>
       </div>
 
       <form onSubmit={handleBatchUpload} className="space-y-3">

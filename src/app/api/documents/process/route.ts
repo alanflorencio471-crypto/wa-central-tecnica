@@ -171,6 +171,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     documentId = String(body?.documentId || '').trim();
+    const discardPdfAfterExtract = Boolean(body?.discardPdfAfterExtract);
     if (!documentId) {
       return NextResponse.json({ error: 'documentId é obrigatório.' }, { status: 400 });
     }
@@ -392,20 +393,32 @@ REGRAS:
       throw new Error(`Erro ao gravar manual_pages: ${pagesErr.message}`);
     }
 
+    const updatePayload: Record<string, any> = {
+      name: taxonomyName,
+      manufacturer_id: finalManufacturerId,
+      document_type: finalDocType,
+      related_models_text: modelsText || null,
+      description: summary
+        ? `${summary}${refrigerant && refrigerant !== 'Não informado' ? ` (Fluido: ${refrigerant})` : ''}`
+        : null,
+      total_pages: pagesToInsert.length,
+      processing_status: 'completed',
+      processing_error: null,
+    };
+
+    let pdfRemovedFromStorage = false;
+    if (discardPdfAfterExtract && doc.storage_path) {
+      const { error: rmErr } = await db.storage.from('technical-manuals').remove([doc.storage_path]);
+      if (!rmErr) {
+        pdfRemovedFromStorage = true;
+        updatePayload.allow_download = false;
+        updatePayload.storage_path = '';
+      }
+    }
+
     const { error: updateErr } = await db
       .from('documents')
-      .update({
-        name: taxonomyName,
-        manufacturer_id: finalManufacturerId,
-        document_type: finalDocType,
-        related_models_text: modelsText || null,
-        description: summary
-          ? `${summary}${refrigerant && refrigerant !== 'Não informado' ? ` (Fluido: ${refrigerant})` : ''}`
-          : null,
-        total_pages: pagesToInsert.length,
-        processing_status: 'completed',
-        processing_error: null,
-      })
+      .update(updatePayload)
       .eq('id', documentId);
 
     if (updateErr) {
@@ -421,6 +434,7 @@ REGRAS:
       powerCapacity: powerPart,
       sectionsSaved: pagesToInsert.length,
       modelUsed: aiRes.model,
+      pdfRemovedFromStorage,
     });
   } catch (error: any) {
     if (documentId) {
