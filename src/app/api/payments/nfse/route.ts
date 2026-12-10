@@ -12,6 +12,7 @@ import {
   getNuvemFiscalNfseStatus,
   issueNuvemFiscalNfse,
 } from '@/lib/nuvem-fiscal-client';
+import { getNotaasNfseStatus, issueNotaasNfse } from '@/lib/notaas-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +44,25 @@ export async function GET(req: NextRequest) {
   const nfseProvider = config?.nfse_provider || 'asaas';
 
   try {
+    if (nfseProvider === 'notaas' || (nfseProvider === 'nuvem_fiscal' && process.env.NOTAAS_API_KEY && !config?.nuvem_fiscal_client_id)) {
+      const statusInfo = await getNotaasNfseStatus(entry.nfse_id);
+      const { data: updated } = await admin
+        .from('financial_entries')
+        .update({
+          nfse_status: statusInfo.status,
+          nfse_number: statusInfo.number || entry.nfse_number,
+          nfse_pdf_url: statusInfo.pdfUrl || entry.nfse_pdf_url,
+          nfse_xml_url: statusInfo.xmlUrl || entry.nfse_xml_url,
+          nfse_error: statusInfo.status === 'erro' ? statusInfo.errorMessage : null,
+        })
+        .eq('id', entry.id)
+        .eq('tenant_id', ctx.tenantId)
+        .select('*')
+        .single();
+
+      return NextResponse.json({ success: true, entry: updated || entry, statusInfo });
+    }
+
     if (nfseProvider === 'nuvem_fiscal') {
       const statusInfo = await getNuvemFiscalNfseStatus(config as NuvemFiscalConfig, entry.nfse_id);
       const pdfUrl =
@@ -133,7 +153,49 @@ export async function POST(req: NextRequest) {
     const nfseProvider = config?.nfse_provider || 'asaas';
 
     // =========================================================================
-    // PROVEDOR 1: NUVEM FISCAL (EMISSOR NACIONAL MEI / PREFEITURAS)
+    // PROVEDOR 0: NOTAAS (PADRÃO NACIONAL MEI / PREFEITURAS MULTI-CNPJ)
+    // =========================================================================
+    if (nfseProvider === 'notaas' || (nfseProvider === 'nuvem_fiscal' && process.env.NOTAAS_API_KEY && !config?.nuvem_fiscal_client_id)) {
+      const fallbackDocMatch = `${entry.counterparty || ''} ${entry.notes || ''}`.match(
+        /\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|\d{3}\.?\d{3}\.?\d{3}-?\d{2}/
+      );
+      const finalDoc = customerCpfCnpj || (fallbackDocMatch ? fallbackDocMatch[0] : '');
+
+      const nfse = await issueNotaasNfse({
+        providerCnpj: org?.cnpj || '',
+        customerName: (entry.counterparty || entry.description || 'Cliente').replace(/\s*\([\d./-]+\)\s*$/, ''),
+        customerCpfCnpj: finalDoc,
+        customerEmail: customerEmail || null,
+        serviceDescription:
+          serviceDescription || `${entry.description} — Cliente: ${entry.counterparty || 'Consumidor'}`,
+        issRate: config?.nfse_iss_rate ?? 2,
+        value: Number(entry.amount || 0),
+        reference: entry.id,
+      });
+
+      const { data: updated, error: updErr } = await admin
+        .from('financial_entries')
+        .update({
+          nfse_id: nfse.nfseId,
+          nfse_status: nfse.status,
+          nfse_number: nfse.number,
+          nfse_pdf_url: nfse.pdfUrl,
+          nfse_xml_url: nfse.xmlUrl,
+          nfse_error: null,
+        })
+        .eq('id', entry.id)
+        .eq('tenant_id', ctx.tenantId)
+        .select('*')
+        .single();
+
+      if (updErr) {
+        return NextResponse.json({ error: updErr.message }, { status: 500 });
+      }
+      return NextResponse.json({ success: true, entry: updated, nfse });
+    }
+
+    // =========================================================================
+    // PROVEDOR 1: NUVEM FISCAL (LEGADO)
     // =========================================================================
     if (nfseProvider === 'nuvem_fiscal') {
       if (!config?.nuvem_fiscal_client_id || !config?.nuvem_fiscal_client_secret) {

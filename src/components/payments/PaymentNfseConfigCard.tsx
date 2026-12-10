@@ -25,8 +25,8 @@ export function PaymentNfseConfigCard() {
   const [apiKeyMasked, setApiKeyMasked] = useState('');
   const [webhookToken, setWebhookToken] = useState('');
 
-  // Emissor NFS-e (Asaas / Nuvem Fiscal / Manual MEI)
-  const [nfseProvider, setNfseProvider] = useState<'asaas' | 'nuvem_fiscal' | 'manual_mei'>('asaas');
+  // Emissor NFS-e (Notaas Integrado / Asaas / Nuvem Fiscal / Manual MEI)
+  const [nfseProvider, setNfseProvider] = useState<'notaas' | 'asaas' | 'nuvem_fiscal' | 'manual_mei'>('notaas');
   const [nfEnv, setNfEnv] = useState<'sandbox' | 'production'>('sandbox');
   const [nfClientId, setNfClientId] = useState('');
   const [nfClientSecretInput, setNfClientSecretInput] = useState('');
@@ -237,9 +237,10 @@ export function PaymentNfseConfigCard() {
                     onChange={(e) => setNfseProvider(e.target.value as any)}
                     className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-slate-900"
                   >
-                    <option value="nuvem_fiscal">Nuvem Fiscal — Emissor Nacional (MEI / Prefeituras)</option>
+                    <option value="notaas">Emissor Nacional Integrado (MEI / Prefeituras — Recomendado)</option>
                     <option value="asaas">Asaas NFS-e (Unificado com cobranças)</option>
                     <option value="manual_mei">Emissor Nacional Manual (MEI via Gov.br)</option>
+                    <option value="nuvem_fiscal">Nuvem Fiscal (Legado)</option>
                   </select>
                 </div>
 
@@ -257,20 +258,9 @@ export function PaymentNfseConfigCard() {
                 </div>
               </div>
 
-              {nfseProvider === 'nuvem_fiscal' && (
+              {(nfseProvider === 'notaas' || nfseProvider === 'nuvem_fiscal') && (
                 <div className="rounded-xl border border-sky-200 bg-sky-50/40 p-4 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block font-medium text-slate-700 mb-1">Ambiente Nuvem Fiscal</label>
-                      <select
-                        value={nfEnv}
-                        onChange={(e) => setNfEnv(e.target.value as any)}
-                        className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white"
-                      >
-                        <option value="sandbox">Homologação (Testes)</option>
-                        <option value="production">Produção (Validade fiscal)</option>
-                      </select>
-                    </div>
                     <div>
                       <label className="block font-medium text-slate-700 mb-1">Código Tributação Nacional (cTribNac)</label>
                       <input
@@ -291,11 +281,23 @@ export function PaymentNfseConfigCard() {
                         className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white"
                       />
                     </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Alíquota ISS (%)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={issRate}
+                        onChange={(e) => setIssRate(e.target.value)}
+                        placeholder="2"
+                        className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
                   </div>
 
+                  {nfseProvider === 'nuvem_fiscal' && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-medium text-slate-700 mb-1">Client ID (console.nuvemfiscal.com.br)</label>
+                      <label className="block font-medium text-slate-700 mb-1">Client ID (Legado)</label>
                       <input
                         type="text"
                         value={nfClientId}
@@ -317,6 +319,7 @@ export function PaymentNfseConfigCard() {
                       />
                     </div>
                   </div>
+                  )}
 
                   {/* Upload Certificado Digital A1 */}
                   <div className="pt-2 border-t border-sky-200/70 space-y-2">

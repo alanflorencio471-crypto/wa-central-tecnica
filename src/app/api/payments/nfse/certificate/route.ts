@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { isAdminRole } from '@/lib/security';
 import { NuvemFiscalConfig, uploadNuvemFiscalCertificate } from '@/lib/nuvem-fiscal-client';
+import { uploadNotaasCertificate } from '@/lib/notaas-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,19 +31,27 @@ export async function POST(req: NextRequest) {
       admin.from('organization_settings').select('cnpj').eq('tenant_id', ctx.tenantId).maybeSingle(),
     ]);
 
-    if (!config?.nuvem_fiscal_client_id || !config?.nuvem_fiscal_client_secret) {
+    const pfxBase64 = Buffer.from(await file.arrayBuffer()).toString('base64');
+    let result: { validUntil: string | null };
+
+    if (process.env.NOTAAS_API_KEY && (config?.nfse_provider === 'notaas' || !config?.nuvem_fiscal_client_id)) {
+      result = await uploadNotaasCertificate({
+        cnpj: org?.cnpj || '',
+        pfxBase64,
+        password,
+      });
+    } else if (config?.nuvem_fiscal_client_id && config?.nuvem_fiscal_client_secret) {
+      result = await uploadNuvemFiscalCertificate(config as NuvemFiscalConfig, {
+        cnpj: org?.cnpj || '',
+        pfxBase64,
+        password,
+      });
+    } else {
       return NextResponse.json(
-        { error: 'Salve o Client ID e Client Secret da Nuvem Fiscal antes de enviar o Certificado A1.' },
+        { error: 'Chave da API Notaas (NOTAAS_API_KEY) não configurada na plataforma.' },
         { status: 400 }
       );
     }
-
-    const pfxBase64 = Buffer.from(await file.arrayBuffer()).toString('base64');
-    const result = await uploadNuvemFiscalCertificate(config as NuvemFiscalConfig, {
-      cnpj: org?.cnpj || '',
-      pfxBase64,
-      password,
-    });
 
     const nowIso = new Date().toISOString();
     await admin
