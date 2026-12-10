@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Central Operacional ERP | Plataforma Multi-Segmento para Prestadores, Clínicas e Escolas',
+  title: 'SF Solution | Plataforma ERP Multi-Segmento para Prestadores, Clínicas e Escolas',
   description:
     'Organize agenda, clientes, pacotes de aulas ou sessões, cobranças PIX taxa zero, emissão de NFS-e e atendimento pelo WhatsApp em um só lugar.',
 };
@@ -139,7 +139,7 @@ const PLANS = [
 
 export default function PlataformaLandingPage() {
   const waContactUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(
-    'Olá! Vi a página da Central Operacional ERP e gostaria de agendar uma demonstração para a minha empresa.'
+    'Olá! Vi a página da SF Solution e gostaria de agendar uma demonstração para a minha empresa.'
   )}`;
 
   return (
@@ -153,7 +153,7 @@ export default function PlataformaLandingPage() {
             </div>
             <div>
               <span className="text-sm font-bold tracking-tight block leading-none">
-                Central Operacional
+                SF Solution
               </span>
               <span className="text-[11px] text-slate-500">ERP Inteligente Multi-Segmento</span>
             </div>
@@ -354,7 +354,7 @@ export default function PlataformaLandingPage() {
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white py-8">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <span>© {new Date().getFullYear()} Central Operacional ERP · Todos os direitos reservados.</span>
+          <span>© {new Date().getFullYear()} SF Solution ERP · Todos os direitos reservados.</span>
           <div className="flex items-center gap-4">
             <Link href="/login" className="hover:text-slate-900 font-medium">
               Acesso do Cliente

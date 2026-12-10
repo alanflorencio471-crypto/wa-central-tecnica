@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -16,6 +16,31 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [brand, setBrand] = useState<{
+    name: string;
+    logoUrl: string | null;
+    primaryColor: string;
+  } | null>(null);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const slug = (params.get('empresa') || params.get('tenant') || '').trim();
+      if (!slug) return;
+      fetch(`/api/organization?slug=${encodeURIComponent(slug)}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (d?.company_name) {
+            setBrand({
+              name: d.company_name,
+              logoUrl: d.logo_url || null,
+              primaryColor: d.primary_color || '#0F172A',
+            });
+          }
+        })
+        .catch(() => {});
+    } catch {}
+  }, []);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -30,7 +55,7 @@ export default function LoginPage() {
       });
 
       if (error || !data.user) {
-        setErrorMsg('E-mail ou senha invÃ¡lidos. Verifique suas credenciais.');
+        setErrorMsg('E-mail ou senha inválidos. Verifique suas credenciais.');
         setLoading(false);
         return;
       }
@@ -43,7 +68,7 @@ export default function LoginPage() {
 
       if (!profile || profile.status === 'blocked') {
         await supabase.auth.signOut();
-        setErrorMsg('Acesso bloqueado ou pendente de ativaÃ§Ã£o pelo administrador.');
+        setErrorMsg('Acesso bloqueado ou pendente de ativação pelo administrador.');
         setLoading(false);
         return;
       }
@@ -51,15 +76,22 @@ export default function LoginPage() {
       router.push('/dashboard');
       router.refresh();
     } catch {
-      setErrorMsg('Erro de conexÃ£o ao entrar. Tente novamente.');
+      setErrorMsg('Erro de conexão ao entrar. Tente novamente.');
       setLoading(false);
     }
   }
 
   return (
     <AuthShell
-      title="Central Operacional"
+      title={brand?.name || 'SF Solution'}
       subtitle="Entre com seu e-mail para acessar sua plataforma"
+      logoUrl={brand?.logoUrl}
+      primaryColor={brand?.primaryColor}
+      footerText={
+        brand?.name
+          ? `${brand.name} • Tecnologia SF Solution`
+          : 'SF Solution • Acesso restrito a usuários autorizados'
+      }
     >
       <form onSubmit={handleLogin} className="space-y-4">
         {errorMsg && (

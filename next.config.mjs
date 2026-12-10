@@ -1,5 +1,15 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: '/manual/api/:path*',
+          destination: '/api/:path*',
+        },
+      ],
+    };
+  },
   async redirects() {
     return [
       {
@@ -13,11 +23,6 @@ const nextConfig = {
         has: [{ type: 'host', value: '(?:www\\.)?waarcondicionado\\.com\\.br' }],
         destination: 'https://www.sfsolution.com.br/:path*',
         permanent: true,
-      },
-      {
-        source: '/',
-        destination: '/dashboard',
-        permanent: false,
       },
       {
         source: '/manual',

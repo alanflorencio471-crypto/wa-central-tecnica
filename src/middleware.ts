@@ -43,6 +43,14 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
+
+  // Raiz "/" mostra a vitrine da SF Solution para visitantes e o painel para quem já está logado
+  if (pathname === '/') {
+    const targetUrl = request.nextUrl.clone();
+    targetUrl.pathname = user ? '/dashboard' : '/plataforma';
+    return NextResponse.redirect(targetUrl);
+  }
+
   const isPublicAuthPage =
     pathname === '/login' || pathname === '/recuperar-senha';
   const isPublicClientPage =
