@@ -6,7 +6,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { DashboardCommercialCard } from './DashboardCommercialCard';
 import { DashboardOnboardingCard } from './DashboardOnboardingCard';
-import { scheduleLabel, waLinkToCustomer } from '@/lib/agenda';
+import { scheduleLabel, waLinkToCustomer, fromScheduledIso } from '@/lib/agenda';
+import { msgConfirmation } from '@/lib/whatsapp-messages';
 import { getOrganizationSettings } from '@/lib/organization';
 import { getBusinessSkill } from '@/lib/business-skills';
 import {
@@ -59,7 +60,7 @@ export default async function DashboardPage() {
       ? supabase
           .from('work_orders')
           .select(
-            'id, order_number, customer_name, customer_city, customer_address, equipment_brand, equipment_model, status, scheduled_for, technician_id, technician_name, total_service, total_additionals, created_at'
+            'id, order_number, customer_name, customer_phone, customer_city, customer_address, service_type, equipment_brand, equipment_model, status, scheduled_for, technician_id, technician_name, share_token, total_service, total_additionals, created_at'
           )
           .eq('tenant_id', tenantId)
           .neq('status', 'cancelada')
@@ -106,7 +107,12 @@ export default async function DashboardPage() {
     remaining: number;
   }>;
   const isEdu = org.segment === 'educacao';
+  const isHealth = org.segment === 'saude_estetica';
+  const isAgendaFirstVertical =
+    isEdu || isHealth || org.segment === 'beleza_bem_estar';
   const unitLabel = isEdu ? 'aulas' : 'sessões';
+  const sessionNoun = isEdu ? 'Aula' : isHealth ? 'Sessão' : 'Atendimento';
+  const todayBr = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
   const allQuotes = quotes || [];
   const allWOsRaw = (workOrders || []).filter((wo: any) =>
@@ -144,6 +150,14 @@ export default async function DashboardPage() {
   ];
 
   const totalUrgent = pendingLeads.length + unscheduledWOs.length + unassignedWOs.length;
+  const todayWOs = openWOs.filter((wo: any) => {
+    const slot = fromScheduledIso(wo.scheduled_for);
+    return slot?.date === todayBr;
+  });
+  const upcomingWOs = openWOs.filter((wo: any) => {
+    const slot = fromScheduledIso(wo.scheduled_for);
+    return Boolean(slot && slot.date >= todayBr);
+  });
   const firstName = (profile.full_name || 'Equipe').split(' ')[0];
 
   if (isClient) {
@@ -175,27 +189,46 @@ export default async function DashboardPage() {
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
               {isManager
-                ? 'Acompanhe valores em aberto, aprovações e o que exige sua ação imediata.'
+                ? isAgendaFirstVertical
+                  ? `Sua agenda de hoje, confirmações de presença, pacotes e novos contatos.`
+                  : 'Acompanhe valores em aberto, aprovações e o que exige sua ação imediata.'
                 : 'Seus atendimentos ativos e ferramentas técnicas de campo.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {isManager ? (
-              <>
-                <Link
-                  href="/orcamentos"
-                  className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition"
-                >
-                  <FileText className="w-3.5 h-3.5" /> Orçamentos
-                </Link>
-                <Link
-                  href="/agenda"
-                  className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
-                >
-                  <Calendar className="w-3.5 h-3.5" /> Agenda
-                </Link>
-              </>
+              isAgendaFirstVertical ? (
+                <>
+                  <Link
+                    href="/agenda"
+                    className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition"
+                  >
+                    <Calendar className="w-3.5 h-3.5" /> Ver Agenda & Horários
+                  </Link>
+                  <Link
+                    href="/clientes"
+                    className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" /> {skill.labels.customers}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/orcamentos"
+                    className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition"
+                  >
+                    <FileText className="w-3.5 h-3.5" /> Orçamentos
+                  </Link>
+                  <Link
+                    href="/agenda"
+                    className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
+                  >
+                    <Calendar className="w-3.5 h-3.5" /> Agenda
+                  </Link>
+                </>
+              )
             ) : (
               <>
                 <Link
@@ -306,8 +339,8 @@ export default async function DashboardPage() {
           </div>
         )}
 
-        {/* FAIXA DE ATENÇÃO IMEDIATA (chama o olho para o que está travado agora) */}
-        {isManager && totalUrgent > 0 && (
+        {/* FAIXA DE ATENÇÃO IMEDIATA (apenas para Serviços/Comercial) */}
+        {isManager && !isAgendaFirstVertical && totalUrgent > 0 && (
           <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start sm:items-center gap-2.5 text-xs text-amber-950">
               <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
@@ -356,8 +389,87 @@ export default async function DashboardPage() {
           </div>
         )}
 
-        {/* 4 KPIs EXECUTIVOS COM VALORES EM R$ E DESTAQUE SEMÂNTICO */}
+        {/* 4 KPIs EXECUTIVOS — ADAPTADOS AO SEGMENTO */}
         {isManager ? (
+          isAgendaFirstVertical ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <Link
+                href="/agenda"
+                className="bg-white border border-slate-200 hover:border-sky-300 rounded-xl p-4 transition block border-l-4 border-l-sky-600"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-600">
+                    {isEdu ? 'Aulas hoje' : 'Consultas hoje'}
+                  </span>
+                  <Calendar className="w-4 h-4 text-sky-600" />
+                </div>
+                <p className="text-2xl font-bold text-slate-900 tabular-nums mt-2">
+                  {todayWOs.length}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {todayWOs.length === 0 ? 'Agenda livre hoje' : 'Agendamentos para hoje'}
+                </p>
+              </Link>
+
+              <Link
+                href="/agenda"
+                className="bg-white border border-slate-200 hover:border-emerald-300 rounded-xl p-4 transition block border-l-4 border-l-emerald-500"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-600">Próximos horários</span>
+                  <Clock className="w-4 h-4 text-emerald-600" />
+                </div>
+                <p className="text-2xl font-bold text-emerald-700 tabular-nums mt-2">
+                  {upcomingWOs.length}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {unscheduledWOs.length > 0
+                    ? `${unscheduledWOs.length} aguardando horário`
+                    : 'Todos com horário definido'}
+                </p>
+              </Link>
+
+              <Link
+                href="/clientes"
+                className={`rounded-xl p-4 border transition block border-l-4 ${
+                  expiringPackages.length > 0
+                    ? 'bg-indigo-50/70 border-indigo-300 border-l-indigo-600 hover:border-indigo-400'
+                    : 'bg-white border-slate-200 border-l-slate-300 hover:border-slate-300'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-600">Pacotes a renovar</span>
+                  <Package className={`w-4 h-4 ${expiringPackages.length > 0 ? 'text-indigo-600' : 'text-slate-400'}`} />
+                </div>
+                <p className="text-2xl font-bold text-indigo-700 tabular-nums mt-2">
+                  {expiringPackages.length}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {expiringPackages.length > 0 ? 'Última unidade ou encerrado' : 'Todos os pacotes em dia'}
+                </p>
+              </Link>
+
+              <Link
+                href="/orcamentos"
+                className={`rounded-xl p-4 border transition block ${
+                  openCommercialQuotes.length > 0
+                    ? 'bg-amber-50/70 border-amber-300 hover:border-amber-400'
+                    : 'bg-white border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-600">Novos pedidos / contatos</span>
+                  <MessageSquare className={`w-4 h-4 ${openCommercialQuotes.length > 0 ? 'text-amber-600' : 'text-slate-400'}`} />
+                </div>
+                <p className="text-2xl font-bold text-slate-900 tabular-nums mt-2">
+                  {openCommercialQuotes.length}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {openCommercialQuotes.length > 0 ? 'Aguardando resposta' : 'Nenhum pedido pendente'}
+                </p>
+              </Link>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {/* KPI 1: Aguardando Preço (URGENTE) */}
             <Link
@@ -442,6 +554,7 @@ export default async function DashboardPage() {
               </p>
             </Link>
           </div>
+          )
         ) : (
           /* KPIs do Técnico (sem preços) */
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -460,7 +573,108 @@ export default async function DashboardPage() {
           </div>
         )}
 
-        {/* 2 COLUNAS COM PRIORIDADE DE ESPAÇO (60% COMERCIAL / 40% OPERAÇÃO) */}
+        {/* CONTEÚDO PRINCIPAL — AGENDA EM DESTAQUE PARA EDUCAÇÃO/CLÍNICAS OU COMERCIAL PARA SERVIÇOS */}
+        {isManager && isAgendaFirstVertical ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* COLUNA PRINCIPAL (7 cols): AGENDA DE HOJE & PRÓXIMOS HORÁRIOS */}
+            <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-sky-600" />
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+                    {isEdu ? 'Agenda de Aulas · Hoje & Próximas' : 'Agenda de Sessões · Hoje & Próximas'}
+                  </h2>
+                </div>
+                <Link
+                  href="/agenda"
+                  className="text-xs font-medium text-sky-700 hover:underline inline-flex items-center gap-1"
+                >
+                  Ver horários livres <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+
+              {upcomingWOs.length === 0 && unscheduledWOs.length === 0 ? (
+                <div className="p-8 text-center space-y-2">
+                  <Calendar className="w-6 h-6 text-slate-300 mx-auto" />
+                  <p className="text-xs font-semibold text-slate-700">
+                    Nenhum horário marcado ainda
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Acesse a Agenda para visualizar horários disponíveis ou confirmar novas solicitações.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {[...upcomingWOs, ...unscheduledWOs].slice(0, 8).map((wo: any) => {
+                    const slot = fromScheduledIso(wo.scheduled_for);
+                    const isToday = slot?.date === todayBr;
+                    const confirmUrl =
+                      wo.scheduled_for && wo.customer_phone
+                        ? waLinkToCustomer(
+                            wo.customer_phone,
+                            msgConfirmation({
+                              customerName: wo.customer_name,
+                              scheduledFor: wo.scheduled_for,
+                              technicianName: wo.technician_name || org.company_name || skill.labels.professional,
+                              address: wo.customer_address || wo.customer_city || undefined,
+                              workOrderToken: wo.share_token || wo.id,
+                            })
+                          )
+                        : null;
+                    return (
+                      <div key={wo.id} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-bold text-slate-900 truncate">
+                              {wo.customer_name}
+                            </span>
+                            {isToday ? (
+                              <StatusBadge label="Hoje" tone="info" />
+                            ) : !wo.scheduled_for ? (
+                              <StatusBadge label="Sem data" tone="warning" />
+                            ) : null}
+                            {wo.status === 'a_caminho' && <StatusBadge label="Confirmado" tone="info" />}
+                            {wo.status === 'em_execucao' && (
+                              <StatusBadge label={isEdu ? 'Em Aula' : 'Em Sessão'} tone="success" />
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                            {wo.scheduled_for ? scheduleLabel(wo.scheduled_for) : `${sessionNoun} aguardando agendamento`}
+                            {wo.technician_name ? ` · ${wo.technician_name}` : ''}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {confirmUrl && (
+                            <a
+                              href={confirmUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="h-8 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-[11px] font-semibold inline-flex items-center gap-1"
+                            >
+                              <MessageSquare className="w-3 h-3" /> Confirmar
+                            </a>
+                          )}
+                          <Link
+                            href="/agenda"
+                            className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium inline-flex items-center"
+                          >
+                            Agenda
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* COLUNA LATERAL (5 cols): NOVOS CONTATOS & PEDIDOS */}
+            <div className="lg:col-span-5">
+              <DashboardCommercialCard quotes={openCommercialQuotes} />
+            </div>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* COLUNA 1: COMERCIAL PRIORITÁRIO COM STATUS E FILTROS */}
           {isManager && (
@@ -576,38 +790,66 @@ export default async function DashboardPage() {
             )}
           </section>
         </div>
+        )}
 
         {/* Atalhos discretos */}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80 text-xs">
           <span className="text-slate-500 font-medium mr-1">Acesso rápido:</span>
-          {isManager && (
-            <Link
-              href="/precos"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
-            >
-              <DollarSign className="w-3.5 h-3.5 text-slate-400" /> Tabela de Preços
-            </Link>
+          {isAgendaFirstVertical ? (
+            <>
+              <Link
+                href="/agenda"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
+              >
+                <Calendar className="w-3.5 h-3.5 text-slate-400" /> Agenda Completa
+              </Link>
+              <Link
+                href="/clientes"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-slate-400" /> {skill.labels.portfolioTitle}
+              </Link>
+              {isManager && (
+                <Link
+                  href="/financeiro"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
+                >
+                  <DollarSign className="w-3.5 h-3.5 text-slate-400" /> Financeiro & Repasses
+                </Link>
+              )}
+            </>
+          ) : (
+            <>
+              {isManager && (
+                <Link
+                  href="/precos"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
+                >
+                  <DollarSign className="w-3.5 h-3.5 text-slate-400" /> Tabela de Preços
+                </Link>
+              )}
+              {(role === 'owner' || role === 'admin' || role === 'technician') && (
+                <Link
+                  href="/assistente"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
+                >
+                  <Bot className="w-3.5 h-3.5 text-slate-400" /> IA Técnica
+                </Link>
+              )}
+              <Link
+                href="/manuais"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-slate-400" /> Manuais
+              </Link>
+              <Link
+                href="/erros"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 text-slate-400" /> Códigos de Erro
+              </Link>
+            </>
           )}
-          {(role === 'owner' || role === 'admin' || role === 'technician') && (
-            <Link
-              href="/assistente"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
-            >
-              <Bot className="w-3.5 h-3.5 text-slate-400" /> IA Técnica
-            </Link>
-          )}
-          <Link
-            href="/manuais"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-slate-400" /> Manuais
-          </Link>
-          <Link
-            href="/erros"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-slate-300 font-medium transition"
-          >
-            <AlertTriangle className="w-3.5 h-3.5 text-slate-400" /> Códigos de Erro
-          </Link>
         </div>
       </div>
     </AppShell>
