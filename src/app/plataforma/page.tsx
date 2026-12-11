@@ -12,9 +12,6 @@ import {
   GraduationCap,
   HeartHandshake,
   Wrench,
-  Wine,
-  Zap,
-  Car,
   Package,
   Building2,
   BarChart3,
@@ -56,33 +53,18 @@ const WORKFLOW_STEPS = [
 const SEGMENTS = [
   {
     icon: Wrench,
-    name: 'Climatização & Assistência Técnica',
-    desc: 'Ordens de serviço em campo sem login, fotos antes/depois, laudo técnico com garantia e contratos PMOC.',
-  },
-  {
-    icon: Zap,
-    name: 'Elétrica, Engenharia & Manutenção',
-    desc: 'Orçamentos detalhados, controle de visitas técnicas, estoque de materiais e acompanhamento em tempo real.',
+    name: 'Serviços Técnicos & Manutenção',
+    desc: 'Ideal para climatização, elétrica e assistência técnica. Orçamentos detalhados, ordens de serviço em campo sem login, fotos antes/depois, laudos com garantia e contratos.',
   },
   {
     icon: GraduationCap,
-    name: 'Educação & Aulas Particulares',
-    desc: 'Dossiê pedagógico, controle de pacotes de aulas com baixa automática e relatório de evolução para os pais.',
+    name: 'Educação & Reforço Escolar',
+    desc: 'Feito para escolas de reforço, professores particulares e mentorias. Dossiê pedagógico do aluno, pacotes de aulas com baixa automática e relatório de evolução para os pais.',
   },
   {
     icon: HeartHandshake,
     name: 'Clínicas, Psicologia & Saúde',
-    desc: 'Agenda por profissional, registro confidencial de sessões, pacotes mensais e controle de repasses.',
-  },
-  {
-    icon: Car,
-    name: 'Estética Automotiva & Serviços',
-    desc: 'Check-in de veículos, pacotes recorrentes, registro fotográfico de resultado e aviso de entrega.',
-  },
-  {
-    icon: Wine,
-    name: 'Comércio & Operações de Entrega',
-    desc: 'Catálogo estruturado, fila de pedidos com status de entrega, cadastro de clientes recorrentes e caixa.',
+    desc: 'Para psicólogos, psiquiatras, terapeutas e consultórios. Agenda por profissional, prontuário confidencial de sessões, controle de pacotes mensais, repasses e NFS-e.',
   },
 ];
 
