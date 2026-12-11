@@ -696,10 +696,11 @@ export default function AgendaManager({
                                     href={waConfirmUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    title="Confirmar data com cliente no WhatsApp"
-                                    className="h-8 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-emerald-700 inline-flex items-center justify-center transition"
+                                    title="Confirmar presença/horário no WhatsApp"
+                                    className="h-8 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium inline-flex items-center justify-center gap-1 transition whitespace-nowrap"
                                   >
                                     <MessageSquare className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline">Confirmar</span>
                                   </a>
                                 )}
 

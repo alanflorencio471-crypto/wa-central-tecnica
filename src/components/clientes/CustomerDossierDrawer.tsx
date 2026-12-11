@@ -14,6 +14,8 @@ import {
   Sparkles,
   Package,
   AlertTriangle,
+  Stethoscope,
+  ShieldCheck,
 } from 'lucide-react';
 import { waLinkToCustomer } from '@/lib/agenda';
 
@@ -99,7 +101,19 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
     summary: '',
     next_steps: '',
     status_tag: 'evolucao' as 'excelente' | 'evolucao' | 'atencao',
-    visible_to_client: true,
+    // Em Clínicas / Saúde, registros nascem privados por padrão (sigilo médico/CFP)
+    visible_to_client: !isHealth,
+  });
+
+  const savedAnamnesis = (customer.metadata?.anamnesis as Record<string, any>) || null;
+  const [showAnamnesis, setShowAnamnesis] = useState(false);
+  const [savingAnamnesis, setSavingAnamnesis] = useState(false);
+  const [anamnesisFeedback, setAnamnesisFeedback] = useState<string | null>(null);
+  const [anamnesisForm, setAnamnesisForm] = useState({
+    main_complaint: String(savedAnamnesis?.main_complaint || ''),
+    medications: String(savedAnamnesis?.medications || ''),
+    allergies: String(savedAnamnesis?.allergies || ''),
+    emergency_contact: String(savedAnamnesis?.emergency_contact || ''),
   });
 
   useEffect(() => {
@@ -154,12 +168,34 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
           summary: '',
           next_steps: '',
           status_tag: 'evolucao',
-          visible_to_client: true,
+          visible_to_client: !isHealth,
         });
         setShowForm(false);
       }
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSaveAnamnesis(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingAnamnesis(true);
+    setAnamnesisFeedback(null);
+    try {
+      const res = await fetch('/api/customers/anamnesis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customerId: customer.id, ...anamnesisForm }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAnamnesisFeedback(data?.error || 'Erro ao salvar ficha clínica.');
+      } else {
+        setShowAnamnesis(false);
+        setAnamnesisFeedback('Ficha clínica atualizada com sigilo!');
+      }
+    } finally {
+      setSavingAnamnesis(false);
     }
   }
 
@@ -265,6 +301,134 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
                 Perfil / Observações
               </strong>
               {customer.notes}
+            </div>
+          )}
+
+          {/* Ficha Clínica / Anamnese (Clínicas, Psicologia & Saúde — Sigilo Interno) */}
+          {isHealth && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-emerald-950 font-semibold">
+                  <Stethoscope className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Ficha Clínica & Anamnese</span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                    <ShieldCheck className="w-3 h-3" /> Sigiloso
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAnamnesis((v) => !v);
+                    setAnamnesisFeedback(null);
+                  }}
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                >
+                  {showAnamnesis ? 'Fechar' : 'Editar Ficha'}
+                </button>
+              </div>
+
+              {anamnesisFeedback && (
+                <div className="rounded-lg bg-emerald-100/70 border border-emerald-200 px-2.5 py-1.5 text-[11px] text-emerald-900 font-medium">
+                  {anamnesisFeedback}
+                </div>
+              )}
+
+              {!showAnamnesis ? (
+                anamnesisForm.main_complaint ||
+                anamnesisForm.medications ||
+                anamnesisForm.allergies ||
+                anamnesisForm.emergency_contact ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-700">
+                    {anamnesisForm.main_complaint && (
+                      <div className="sm:col-span-2 bg-white rounded-lg border border-emerald-100 p-2">
+                        <strong className="text-slate-500 block text-[10px] uppercase">Queixa / Motivo</strong>
+                        {anamnesisForm.main_complaint}
+                      </div>
+                    )}
+                    {anamnesisForm.medications && (
+                      <div className="bg-white rounded-lg border border-emerald-100 p-2">
+                        <strong className="text-slate-500 block text-[10px] uppercase">Medicações</strong>
+                        {anamnesisForm.medications}
+                      </div>
+                    )}
+                    {anamnesisForm.allergies && (
+                      <div className="bg-white rounded-lg border border-emerald-100 p-2">
+                        <strong className="text-slate-500 block text-[10px] uppercase">Alergias / Alertas</strong>
+                        {anamnesisForm.allergies}
+                      </div>
+                    )}
+                    {anamnesisForm.emergency_contact && (
+                      <div className="sm:col-span-2 bg-white rounded-lg border border-emerald-100 p-2">
+                        <strong className="text-slate-500 block text-[10px] uppercase">Contato de Emergência</strong>
+                        {anamnesisForm.emergency_contact}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500">
+                    Nenhuma anamnese preenchida. Registre queixa principal, medicações em uso, alergias e contato de emergência (visível apenas para a clínica).
+                  </p>
+                )
+              ) : (
+                <form onSubmit={handleSaveAnamnesis} className="rounded-lg bg-white border border-emerald-200 p-3 space-y-2">
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Queixa Principal / Motivo</label>
+                    <textarea
+                      rows={2}
+                      value={anamnesisForm.main_complaint}
+                      onChange={(e) => setAnamnesisForm({ ...anamnesisForm, main_complaint: e.target.value })}
+                      placeholder="Ex: Ansiedade generalizada, encaminhamento médico..."
+                      className="w-full p-2 rounded-lg border border-slate-200 bg-white"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Medicações em uso</label>
+                      <input
+                        value={anamnesisForm.medications}
+                        onChange={(e) => setAnamnesisForm({ ...anamnesisForm, medications: e.target.value })}
+                        placeholder="Ex: Nenhuma / Sertralina 50mg"
+                        className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Alergias / Alertas</label>
+                      <input
+                        value={anamnesisForm.allergies}
+                        onChange={(e) => setAnamnesisForm({ ...anamnesisForm, allergies: e.target.value })}
+                        placeholder="Ex: Nenhuma conhecida"
+                        className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Contato de Emergência</label>
+                    <input
+                      value={anamnesisForm.emergency_contact}
+                      onChange={(e) => setAnamnesisForm({ ...anamnesisForm, emergency_contact: e.target.value })}
+                      placeholder="Ex: Maria (Mãe) — (19) 99999-9999"
+                      className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowAnamnesis(false)}
+                      className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 font-medium"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingAnamnesis}
+                      className="h-8 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {savingAnamnesis && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      Salvar Ficha
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           )}
 
@@ -590,7 +754,11 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
                     onChange={(e) => setForm({ ...form, visible_to_client: e.target.checked })}
                     className="rounded border-slate-300"
                   />
-                  {isEdu ? 'Visível para os Pais' : 'Visível no link público'}
+                  {isEdu
+                    ? 'Visível para os Pais'
+                    : isHealth
+                    ? 'Liberar no link do paciente (desmarcado = sigilo)'
+                    : 'Visível no link público'}
                 </label>
               </div>
 
