@@ -1,6 +1,18 @@
 import { NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
-import { buildSlots, capacityForDatePeriod, periodsForDate, SLOT_CAPACITY, toScheduledIso, todayIso, PeriodId, periodInfo, formatDateLong } from '@/lib/agenda';
+import {
+  buildSlots,
+  capacityForDatePeriod,
+  periodsForDate,
+  SLOT_CAPACITY,
+  toScheduledIso,
+  fromScheduledIso,
+  periodFromTime,
+  todayIso,
+  PeriodId,
+  periodInfo,
+  formatDateLong,
+} from '@/lib/agenda';
 import { ensureWorkOrderForQuote, getBookedCounts } from '@/lib/agenda-server';
 import { getAgendaConfig } from '@/lib/agenda-config-server';
 import { isAdminOrCommercial } from '@/lib/security';
@@ -91,16 +103,34 @@ export async function GET(request: Request) {
     }
 
     const resolvedTenantId = workOrder?.tenant_id || quote?.tenant_id || null;
-    const [counts, agendaCfg, org] = await Promise.all([
+    const [counts, agendaCfg, org, bookedRowsRes] = await Promise.all([
       getBookedCounts(supabase, workOrder?.id, resolvedTenantId),
       getAgendaConfig(supabase, resolvedTenantId),
       resolvedTenantId ? getOrganizationSettings(resolvedTenantId) : Promise.resolve(null),
+      resolvedTenantId
+        ? supabase
+            .from('work_orders')
+            .select('scheduled_for')
+            .eq('tenant_id', resolvedTenantId)
+            .neq('status', 'cancelada')
+            .not('scheduled_for', 'is', null)
+        : Promise.resolve({ data: [] as any[] }),
     ]);
+
+    const bookedTimes: Record<string, string[]> = {};
+    for (const row of bookedRowsRes?.data || []) {
+      const s = fromScheduledIso(row.scheduled_for);
+      if (!s) continue;
+      if (!bookedTimes[s.date]) bookedTimes[s.date] = [];
+      if (!bookedTimes[s.date].includes(s.time)) bookedTimes[s.date].push(s.time);
+    }
+
     return NextResponse.json(
       {
         quote: publicQuote(quote),
         workOrder: publicWorkOrder(workOrder),
         slots: buildSlots(counts, agendaCfg.daysAhead, agendaCfg),
+        bookedTimes,
         capacity: agendaCfg.capacityPerPeriod,
         org: org
           ? {
@@ -121,9 +151,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { token, workOrderId, date, period, address, source = 'cliente' } = await request.json();
-    if (!date || !period) {
-      return NextResponse.json({ error: 'Escolha o dia e o período.' }, { status: 400, headers: CORS_HEADERS });
+    const { token, workOrderId, date, period: rawPeriod, exactTime, address, source = 'cliente' } = await request.json();
+    const cleanExactTime =
+      typeof exactTime === 'string' && /^\d{2}:\d{2}$/.test(exactTime.trim()) ? exactTime.trim() : null;
+    const period: PeriodId = (rawPeriod as PeriodId) || (cleanExactTime ? periodFromTime(cleanExactTime) : 'tarde');
+    if (!date || (!period && !cleanExactTime)) {
+      return NextResponse.json({ error: 'Escolha o dia e o horário.' }, { status: 400, headers: CORS_HEADERS });
     }
 
     const authCtx = await getAuthenticatedUserContext();
@@ -180,9 +213,11 @@ export async function POST(request: Request) {
     }
 
     const info = periodInfo(period);
-    const scheduleNote = `Agendado por ${effectiveSource === 'cliente' ? 'cliente' : 'equipe'}: ${formatDateLong(date)} - ${info.label} (${info.hours}).`;
+    const scheduleNote = cleanExactTime
+      ? `Agendado por ${effectiveSource === 'cliente' ? 'cliente' : 'equipe'}: ${formatDateLong(date)} às ${cleanExactTime}.`
+      : `Agendado por ${effectiveSource === 'cliente' ? 'cliente' : 'equipe'}: ${formatDateLong(date)} - ${info.label} (${info.hours}).`;
     const update: any = {
-      scheduled_for: toScheduledIso(date, period as PeriodId),
+      scheduled_for: toScheduledIso(date, period, cleanExactTime),
       updated_at: new Date().toISOString(),
       technician_notes: [workOrder?.technician_notes, scheduleNote].filter(Boolean).join(' | '),
     };

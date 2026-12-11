@@ -25,13 +25,38 @@ export function periodInfo(id: string | null | undefined) {
   return PERIODS.find((p) => p.id === id) || PERIODS[1];
 }
 
-/** Converte data (YYYY-MM-DD) + período em ISO no fuso de Brasília. */
-export function toScheduledIso(date: string, period: PeriodId): string {
-  return new Date(`${date}T${periodInfo(period).startTime}-03:00`).toISOString();
+export const EXACT_TIME_SLOTS = [
+  '08:00',
+  '09:00',
+  '10:00',
+  '11:00',
+  '13:00',
+  '14:00',
+  '15:00',
+  '16:00',
+  '17:00',
+  '18:00',
+  '19:00',
+  '20:00',
+];
+
+export function periodFromTime(time: string): PeriodId {
+  const hour = parseInt(String(time || '14:00').split(':')[0], 10);
+  if (hour >= 18) return 'noite';
+  if (hour >= 12) return 'tarde';
+  return 'manha';
 }
 
-/** Extrai data (YYYY-MM-DD) e período de um scheduled_for salvo. */
-export function fromScheduledIso(iso: string | null | undefined): { date: string; period: PeriodId } | null {
+/** Converte data (YYYY-MM-DD) + período (ou horário exato HH:MM) em ISO no fuso de Brasília. */
+export function toScheduledIso(date: string, period: PeriodId, exactTime?: string | null): string {
+  const cleanTime = exactTime && /^\d{2}:\d{2}$/.test(exactTime.trim()) ? `${exactTime.trim()}:00` : null;
+  return new Date(`${date}T${cleanTime || periodInfo(period).startTime}-03:00`).toISOString();
+}
+
+/** Extrai data (YYYY-MM-DD), período e horário (HH:MM) de um scheduled_for salvo. */
+export function fromScheduledIso(
+  iso: string | null | undefined
+): { date: string; period: PeriodId; time: string } | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
@@ -41,12 +66,19 @@ export function fromScheduledIso(iso: string | null | undefined): { date: string
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
+    minute: '2-digit',
     hour12: false,
   }).formatToParts(d);
   const get = (t: string) => parts.find((p) => p.type === t)?.value || '';
-  const hour = parseInt(get('hour'), 10) % 24;
-  const period: PeriodId = hour >= 18 ? 'noite' : hour >= 13 ? 'tarde' : 'manha';
-  return { date: `${get('year')}-${get('month')}-${get('day')}`, period };
+  const hourNum = parseInt(get('hour'), 10) % 24;
+  const hourStr = String(hourNum).padStart(2, '0');
+  const minStr = get('minute') || '00';
+  const period: PeriodId = hourNum >= 18 ? 'noite' : hourNum >= 13 ? 'tarde' : 'manha';
+  return {
+    date: `${get('year')}-${get('month')}-${get('day')}`,
+    period,
+    time: `${hourStr}:${minStr}`,
+  };
 }
 
 /** Hoje (YYYY-MM-DD) no fuso de Brasília. */
@@ -317,9 +349,13 @@ export function buildSlots(
   return result;
 }
 
-export function scheduleLabel(iso: string | null | undefined): string | null {
+export function scheduleLabel(iso: string | null | undefined, exactTimeMode = false): string | null {
   const s = fromScheduledIso(iso);
   if (!s) return null;
+  const isDefaultPeriodStart = ['09:00', '14:00', '18:30'].includes(s.time);
+  if (exactTimeMode || !isDefaultPeriodStart) {
+    return `${formatDateLong(s.date)} • ${s.time}`;
+  }
   const p = periodInfo(s.period);
   return `${formatDateLong(s.date)} • ${p.label} (${p.hours})`;
 }

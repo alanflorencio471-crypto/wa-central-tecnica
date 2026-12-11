@@ -271,35 +271,56 @@ export function AppShell({ children, userName, role }: AppShellProps) {
     router.refresh();
   }
 
+  const isEdu = tenant?.segment === 'educacao';
+
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-slate-900">
+    <div
+      className={`min-h-screen flex flex-col lg:flex-row text-slate-900 ${
+        isEdu ? 'bg-[#FDFBFA]' : 'bg-[#F8FAFC]'
+      }`}
+    >
       {/* SIDEBAR DESKTOP MINIMALISTA (5 ÁREAS) */}
-      <aside className="hidden lg:flex lg:w-56 lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/90 z-30">
-        <div className="px-4 py-3 border-b border-slate-100 space-y-2">
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden ${
-                tenant.logo_url ? 'bg-white border border-slate-200 shadow-xs' : ''
-              }`}
-              style={tenant.logo_url ? undefined : { backgroundColor: tenant.primary_color || '#0B2545' }}
-            >
-              {tenant.logo_url ? (
+      <aside
+        className={`hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-r z-30 ${
+          isEdu
+            ? 'bg-gradient-to-b from-white via-white to-amber-50/30 border-amber-200/60'
+            : 'bg-white border-slate-200/90'
+        }`}
+      >
+        <div className="px-4 py-3.5 border-b border-slate-100 space-y-2.5">
+          {tenant.logo_url ? (
+            <div className="space-y-1.5">
+              <div className="w-full h-16 rounded-xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-center px-3 py-1.5 overflow-hidden">
                 <img
                   src={tenant.logo_url}
                   alt={tenant.company_name}
-                  className="w-full h-full object-contain p-1"
+                  className="max-h-12 w-auto max-w-full object-contain"
                 />
-              ) : (
-                <Snowflake className="w-4 h-4 text-sky-400" />
-              )}
+              </div>
+              <div className="px-0.5">
+                <span className="font-bold text-xs tracking-tight text-slate-900 block truncate">
+                  {tenant.company_name || 'Central Operacional'}
+                </span>
+              </div>
             </div>
-            <div className="min-w-0">
-              <span className="font-bold text-xs tracking-tight text-slate-900 block truncate">
-                {tenant.company_name || 'Central Operacional'}
-              </span>
-              <span className="text-[10px] text-slate-400 block truncate">Central Operacional</span>
+          ) : (
+            <div className="flex items-center gap-2.5">
+              <div
+                className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-xs"
+                style={{ backgroundColor: tenant.primary_color || '#0B2545' }}
+              >
+                <Snowflake className="w-5 h-5 text-sky-400" />
+              </div>
+              <div className="min-w-0">
+                <span className="font-bold text-xs tracking-tight text-slate-900 block truncate">
+                  {tenant.company_name || 'Central Operacional'}
+                </span>
+                <span className="text-[10px] text-slate-400 block truncate">
+                  {isEdu ? 'Gestão Pedagógica' : 'Central Operacional'}
+                </span>
+              </div>
             </div>
-          </div>
+          )}
           {memberships.length > 1 && (
             <select
               aria-label="Alternar empresa"
@@ -414,7 +435,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
       </header>
 
       {/* ÁREA PRINCIPAL */}
-      <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden lg:pl-56 pb-20 lg:pb-8">
+      <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden lg:pl-60 pb-20 lg:pb-8">
         {/* BARRA SUPERIOR CONTEXTUAL (SUB-ABAS + BOTÃO MANUAL DE AJUDA) */}
         <div className="bg-white border-b border-slate-200 lg:sticky lg:top-0 z-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-2 min-h-[44px]">

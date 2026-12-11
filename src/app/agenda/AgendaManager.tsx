@@ -21,9 +21,11 @@ import {
   AgendaAvailabilityConfig,
   DEFAULT_AGENDA_CONFIG,
   PERIODS,
+  EXACT_TIME_SLOTS,
   PeriodId,
   formatDateLong,
   fromScheduledIso,
+  periodFromTime,
   periodInfo,
   relativeDayLabel,
   todayIso,
@@ -81,16 +83,19 @@ export default function AgendaManager({
 }) {
   const { tenant } = useTenant();
   const skill = getBusinessSkill(tenant?.segment, tenant?.slug);
+  const isExactTimeSegment =
+    tenant?.segment === 'educacao' || tenant?.segment === 'saude_estetica';
   const [orders, setOrders] = useState<AgendaOrder[]>(initialOrders);
   const [view, setView] = useState<'escala' | 'concluidas' | 'disponibilidade'>('escala');
   const [mobilePane, setMobilePane] = useState<'aguardando' | 'confirmados'>(() =>
     initialOrders.some((o) => !o.scheduled_for && o.status !== 'concluida') ? 'aguardando' : 'confirmados'
   );
 
-  // Modal de agendamento (Data + Período + Endereço + Técnico opcional)
+  // Modal de agendamento (Data + Período/Horário Exato + Endereço + Técnico opcional)
   const [schedulingOrder, setSchedulingOrder] = useState<AgendaOrder | null>(null);
   const [pickDate, setPickDate] = useState<string>(todayIso());
   const [pickPeriod, setPickPeriod] = useState<PeriodId>('tarde');
+  const [pickExactTime, setPickExactTime] = useState<string>('14:00');
   const [pickAddress, setPickAddress] = useState<string>('');
   const [pickTechId, setPickTechId] = useState<string>('');
   const [savingSchedule, setSavingSchedule] = useState(false);
@@ -170,10 +175,21 @@ export default function AgendaManager({
     setSchedulingOrder(o);
     setPickDate(existing?.date || todayIso());
     setPickPeriod(existing?.period || 'tarde');
+    setPickExactTime(existing?.time || '14:00');
     setPickAddress(o.customer_address || '');
     setPickTechId(o.technician_id || '');
     setUiNotice(null);
   }
+
+  const bookedTimesOnPickDate = useMemo(() => {
+    const set = new Set<string>();
+    for (const o of orders) {
+      if (!o.scheduled_for || o.status === 'cancelada' || o.id === schedulingOrder?.id) continue;
+      const s = fromScheduledIso(o.scheduled_for);
+      if (s && s.date === pickDate) set.add(s.time);
+    }
+    return set;
+  }, [orders, pickDate, schedulingOrder?.id]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -249,7 +265,8 @@ export default function AgendaManager({
         body: JSON.stringify({
           workOrderId: schedulingOrder.id,
           date: pickDate,
-          period: pickPeriod,
+          period: isExactTimeSegment ? periodFromTime(pickExactTime) : pickPeriod,
+          exactTime: isExactTimeSegment ? pickExactTime : undefined,
           address: pickAddress,
           source: 'equipe',
         }),
@@ -616,15 +633,28 @@ export default function AgendaManager({
                                   : 'border-l-4 border-l-sky-500 hover:bg-slate-50/70'
                               }`}
                             >
-                              {/* Esquerda: Período + Dados essenciais */}
+                              {/* Esquerda: Período ou Horário Exato + Dados essenciais */}
                               <div className="flex items-start gap-3 min-w-0 flex-1">
                                 <div className="w-16 shrink-0 pt-0.5">
-                                  <span className="text-xs font-semibold text-slate-900 block">
-                                    {period?.label || 'Horário'}
-                                  </span>
-                                  <span className="text-[10px] text-slate-400 block">
-                                    {period?.hours || 'A combinar'}
-                                  </span>
+                                  {isExactTimeSegment && slot?.time ? (
+                                    <>
+                                      <span className="text-sm font-bold text-slate-900 block tabular-nums">
+                                        {slot.time}
+                                      </span>
+                                      <span className="text-[10px] text-slate-400 block">
+                                        {period?.label || 'Marcado'}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span className="text-xs font-semibold text-slate-900 block">
+                                        {period?.label || 'Horário'}
+                                      </span>
+                                      <span className="text-[10px] text-slate-400 block">
+                                        {period?.hours || 'A combinar'}
+                                      </span>
+                                    </>
+                                  )}
                                 </div>
 
                                 <div className="min-w-0 flex-1">
@@ -835,30 +865,72 @@ export default function AgendaManager({
             />
           </div>
 
-          <div>
-            <span className="block font-medium text-slate-700 mb-1.5">
-              Período <span className="text-rose-500">*</span>
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              {PERIODS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setPickPeriod(p.id)}
-                  className={`py-2.5 px-2 rounded-lg border text-center transition ${
-                    pickPeriod === p.id
-                      ? 'bg-slate-900 border-slate-900 text-white'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <span className="block font-semibold text-xs">{p.label}</span>
-                  <span className={`block text-[10px] mt-0.5 ${pickPeriod === p.id ? 'text-slate-300' : 'text-slate-400'}`}>
-                    {p.hours}
-                  </span>
-                </button>
-              ))}
+          {isExactTimeSegment ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="block font-medium text-slate-700">
+                  Horário exato <span className="text-rose-500">*</span>
+                </span>
+                <input
+                  type="time"
+                  value={pickExactTime}
+                  onChange={(e) => setPickExactTime(e.target.value)}
+                  className="h-7 px-2 rounded-md border border-slate-200 text-xs font-semibold text-slate-800"
+                />
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {EXACT_TIME_SLOTS.map((t) => {
+                  const occupied = bookedTimesOnPickDate.has(t);
+                  const active = pickExactTime === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setPickExactTime(t)}
+                      className={`py-2 px-1.5 rounded-lg border text-center transition ${
+                        active
+                          ? 'bg-slate-900 border-slate-900 text-white'
+                          : occupied
+                          ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                      title={occupied ? 'Já existe atendimento neste horário' : 'Horário livre'}
+                    >
+                      <span className="block font-semibold text-xs tabular-nums">{t}</span>
+                      <span className={`block text-[9px] ${active ? 'text-slate-300' : occupied ? 'text-amber-700' : 'text-emerald-600'}`}>
+                        {occupied ? 'Ocupado' : 'Livre'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div>
+              <span className="block font-medium text-slate-700 mb-1.5">
+                Período <span className="text-rose-500">*</span>
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {PERIODS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setPickPeriod(p.id)}
+                    className={`py-2.5 px-2 rounded-lg border text-center transition ${
+                      pickPeriod === p.id
+                        ? 'bg-slate-900 border-slate-900 text-white'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="block font-semibold text-xs">{p.label}</span>
+                    <span className={`block text-[10px] mt-0.5 ${pickPeriod === p.id ? 'text-slate-300' : 'text-slate-400'}`}>
+                      {p.hours}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {canManage && (
             <div>

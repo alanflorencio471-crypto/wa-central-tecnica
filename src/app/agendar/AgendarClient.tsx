@@ -16,11 +16,13 @@ import {
 } from 'lucide-react';
 import {
   PERIODS,
+  EXACT_TIME_SLOTS,
   PeriodId,
   DaySlots,
   formatDateShort,
   formatDateLong,
   fromScheduledIso,
+  periodFromTime,
   periodInfo,
   SLOT_CAPACITY,
 } from '@/lib/agenda';
@@ -53,10 +55,12 @@ export default function AgendarClient({ token }: { token: string }) {
   const [workOrder, setWorkOrder] = useState<any>(null);
   const [org, setOrg] = useState<PublicOrg | null>(null);
   const [slots, setSlots] = useState<DaySlots[]>([]);
+  const [bookedTimes, setBookedTimes] = useState<Record<string, string[]>>({});
   const [editing, setEditing] = useState(false);
 
   const [date, setDate] = useState<string>('');
   const [period, setPeriod] = useState<PeriodId | ''>('');
+  const [exactTime, setExactTime] = useState<string>('');
   const [address, setAddress] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -72,6 +76,7 @@ export default function AgendarClient({ token }: { token: string }) {
       setWorkOrder(json.workOrder);
       setOrg(json.org || null);
       setSlots(json.slots || []);
+      setBookedTimes(json.bookedTimes || {});
       setAddress(json.workOrder?.customer_address || json.quote?.customer_address || '');
     } catch (e: any) {
       setError(e.message);
@@ -93,8 +98,12 @@ export default function AgendarClient({ token }: { token: string }) {
   const scheduled = fromScheduledIso(workOrder?.scheduled_for);
   const showConfirmation = !!scheduled && !editing;
 
+  const isExactTimeSegment =
+    org?.segment === 'educacao' || org?.segment === 'saude_estetica';
+
   async function handleConfirm() {
-    if (!date || !period) return;
+    const effectivePeriod = isExactTimeSegment && exactTime ? periodFromTime(exactTime) : period;
+    if (!date || (!effectivePeriod && !exactTime)) return;
     if (!address.trim()) {
       setSaveError('Informe o endereço completo do atendimento antes de confirmar.');
       return;
@@ -105,7 +114,14 @@ export default function AgendarClient({ token }: { token: string }) {
       const res = await fetch('/api/public/agenda', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, date, period, address: address.trim(), source: 'cliente' }),
+        body: JSON.stringify({
+          token,
+          date,
+          period: effectivePeriod,
+          exactTime: isExactTimeSegment ? exactTime : undefined,
+          address: address.trim(),
+          source: 'cliente',
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Não foi possível agendar.');
@@ -315,6 +331,7 @@ export default function AgendarClient({ token }: { token: string }) {
                   onClick={() => {
                     setDate(d.date);
                     setPeriod('');
+                    setExactTime('');
                   }}
                   className={`rounded-xl border py-2.5 text-center transition ${
                     active
@@ -333,7 +350,45 @@ export default function AgendarClient({ token }: { token: string }) {
           </div>
         </div>
 
-        {/* Período */}
+        {/* Período ou Horário Exato */}
+        {isExactTimeSegment ? (
+          <div className={`bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3 ${!date ? 'opacity-50' : ''}`}>
+            <p className="text-sm font-bold text-slate-900">2. Escolha o horário disponível</p>
+            {!date ? (
+              <p className="text-xs text-slate-400">Selecione um dia primeiro.</p>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {EXACT_TIME_SLOTS.map((t) => {
+                  const occupied = (bookedTimes[date] || []).includes(t);
+                  const active = exactTime === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      disabled={occupied}
+                      onClick={() => {
+                        setExactTime(t);
+                        setPeriod(periodFromTime(t));
+                      }}
+                      className={`rounded-xl border py-2.5 text-center transition ${
+                        active
+                          ? 'bg-sky-600 border-sky-600 text-white'
+                          : occupied
+                          ? 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed line-through'
+                          : 'bg-white border-slate-200 text-slate-800 hover:border-sky-400'
+                      }`}
+                    >
+                      <span className="block text-sm font-bold tabular-nums">{t}</span>
+                      <span className={`block text-[10px] ${active ? 'text-sky-100' : occupied ? 'text-slate-300' : 'text-emerald-600'}`}>
+                        {occupied ? 'Ocupado' : 'Livre'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
         <div className={`bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3 ${!date ? 'opacity-50' : ''}`}>
           <p className="text-sm font-bold text-slate-900">2. Escolha o período</p>
           {!date && <p className="text-xs text-slate-400">Selecione um dia primeiro.</p>}
@@ -374,6 +429,7 @@ export default function AgendarClient({ token }: { token: string }) {
             })}
           </div>
         </div>
+        )}
 
         {/* Endereço */}
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-2">
@@ -400,19 +456,20 @@ export default function AgendarClient({ token }: { token: string }) {
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={!date || !period || saving}
+            disabled={!date || (isExactTimeSegment ? !exactTime : !period) || saving}
             className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-black text-sm flex items-center justify-center gap-2 transition"
           >
             {saving ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" /> Agendando...
               </>
-            ) : date && period ? (
+            ) : date && (isExactTimeSegment ? exactTime : period) ? (
               <>
-                <CheckCircle2 className="w-5 h-5" /> Confirmar {formatDateShort(date).dayMonth} • {periodInfo(period).label}
+                <CheckCircle2 className="w-5 h-5" /> Confirmar {formatDateShort(date).dayMonth} •{' '}
+                {isExactTimeSegment ? exactTime : periodInfo(period).label}
               </>
             ) : (
-              'Escolha o dia e o período'
+              isExactTimeSegment ? 'Escolha o dia e o horário' : 'Escolha o dia e o período'
             )}
           </button>
         </div>
