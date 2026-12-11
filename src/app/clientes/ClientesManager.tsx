@@ -14,6 +14,8 @@ import {
   Building2,
   Wrench,
   BookOpen,
+  Upload,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { waLinkToCustomer } from '@/lib/agenda';
 import { CustomerDossierDrawer } from '@/components/clientes/CustomerDossierDrawer';
@@ -53,6 +55,10 @@ export function ClientesManager({
   const [customers, setCustomers] = useState<CustomerPortfolioItem[]>(initialCustomers);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importFeedback, setImportFeedback] = useState<string | null>(null);
   const [dossierCustomer, setDossierCustomer] = useState<CustomerPortfolioItem | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +85,92 @@ export function ClientesManager({
         (c.email || '').toLowerCase().includes(q)
     );
   }, [customers, search]);
+
+  const parsedImportRows = useMemo(() => {
+    const lines = importText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const rows: Array<{
+      name: string;
+      phone: string;
+      cpf_cnpj: string;
+      city: string;
+      notes: string;
+    }> = [];
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+      const cols = line.split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
+      const first = (cols[0] || '').toLowerCase();
+      if (i === 0 && (first === 'nome' || first === 'aluno' || first === 'paciente' || first === 'cliente')) {
+        continue;
+      }
+      if (!cols[0] || cols[0].length < 2) continue;
+      rows.push({
+        name: cols[0],
+        phone: cols[1] || '',
+        cpf_cnpj: cols[2] || '',
+        city: cols[3] || '',
+        notes: cols[4] || '',
+      });
+    }
+    return rows;
+  }, [importText]);
+
+  async function handleImportSubmit() {
+    if (parsedImportRows.length === 0) return;
+    setImporting(true);
+    setImportFeedback(null);
+    try {
+      const res = await fetch('/api/customers/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: parsedImportRows }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setImportFeedback(data?.error || 'Erro ao importar lista.');
+      } else {
+        const added: CustomerPortfolioItem[] = (data.customers || []).map((c: any) => ({
+          ...c,
+          quotesCount: 0,
+          workOrdersCount: 0,
+          totalRevenue: 0,
+        }));
+        setCustomers((prev) => [...added, ...prev]);
+        setImportText('');
+        setImportModalOpen(false);
+        setImportFeedback(null);
+      }
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function handleCsvFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => setImportText(String(reader.result || ''));
+    reader.readAsText(f, 'UTF-8');
+  }
+
+  function downloadTemplateCsv() {
+    const csv =
+      '\uFEFFNome;Telefone;CPF_CNPJ;Cidade;Observacoes\r\n' +
+      'Pedro Henrique (Mae Mariana);19999998888;;Indaiatuba;Reforco Matematica 7 ano\r\n' +
+      'Ana Clara Souza;19988887777;123.456.789-00;Campinas;Sessao semanal quinta 19h\r\n';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'modelo-importacao-cadastros.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 
   const totalPortfolioRevenue = useMemo(
     () => customers.reduce((s, c) => s + (c.totalRevenue || 0), 0),
@@ -185,13 +277,25 @@ export function ClientesManager({
             className="w-full h-9 pl-8 pr-3 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-sky-500"
           />
         </div>
-        <button
-          type="button"
-          onClick={openNew}
-          className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
-        >
-          <Plus className="w-4 h-4" /> Novo Cliente
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setImportFeedback(null);
+              setImportModalOpen(true);
+            }}
+            className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Importar Lista / Excel
+          </button>
+          <button
+            type="button"
+            onClick={openNew}
+            className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
+          >
+            <Plus className="w-4 h-4" /> Novo Cadastro
+          </button>
+        </div>
       </div>
 
       {/* Lista do portfólio */}
@@ -403,6 +507,91 @@ export function ClientesManager({
           </div>
         </div>
       )}
+      {importModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-xl w-full p-5 space-y-4 shadow-xl text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Importar {skill.labels.customers} em Lote
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Suba um arquivo CSV ou cole linhas direto do Excel (Nome; Telefone; CPF; Cidade; Observações).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {importFeedback && (
+              <div className="rounded-lg bg-rose-50 border border-rose-200 p-2.5 text-rose-800">
+                {importFeedback}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer">
+                <Upload className="w-3.5 h-3.5 text-sky-600" />
+                Escolher arquivo (.csv / .txt)
+                <input type="file" accept=".csv,.txt" onChange={handleCsvFile} className="hidden" />
+              </label>
+
+              <button
+                type="button"
+                onClick={downloadTemplateCsv}
+                className="text-sky-700 hover:underline font-semibold"
+              >
+                Baixar planilha modelo (.csv)
+              </button>
+            </div>
+
+            <div>
+              <label className="block font-medium text-slate-700 mb-1">
+                Ou cole aqui as linhas (1 por linha):
+              </label>
+              <textarea
+                rows={6}
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                placeholder={'Maria Silva; 19999998888; ; Indaiatuba; Aula terça e quinta 14h\nJoão Pedro; 19988887777; 123.456.789-00; Campinas;'}
+                className="w-full p-2.5 rounded-xl border border-slate-200 font-mono text-[11px]"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+              <span className="text-slate-600 font-medium">
+                {parsedImportRows.length > 0
+                  ? `${parsedImportRows.length} cadastro(s) pronto(s) para importar`
+                  : 'Nenhum cadastro detectado ainda'}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setImportModalOpen(false)}
+                  className="h-9 px-3.5 rounded-lg border border-slate-200 text-slate-600 font-medium"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={importing || parsedImportRows.length === 0}
+                  onClick={handleImportSubmit}
+                  className="h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {importing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Importar {parsedImportRows.length > 0 ? `(${parsedImportRows.length})` : ''}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {dossierCustomer && (
         <CustomerDossierDrawer
           customer={dossierCustomer}

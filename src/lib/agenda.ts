@@ -128,6 +128,7 @@ export type WeekdaySchedule = Record<number, Record<PeriodId, number>>;
 export interface DayOverride {
   closed?: boolean;
   periods?: Partial<Record<PeriodId, { enabled: boolean; capacity: number }>>;
+  blockedTimes?: string[];
 }
 
 export interface AgendaAvailabilityConfig {

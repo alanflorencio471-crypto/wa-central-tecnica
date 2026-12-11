@@ -14,14 +14,17 @@ import {
 import {
   AgendaAvailabilityConfig,
   DayOverride,
+  EXACT_TIME_SLOTS,
   PERIODS,
   PeriodId,
   buildDefaultWeeklySchedule,
   capacityForDatePeriod,
   formatDateLong,
+  fromScheduledIso,
   periodsForDate,
   todayIso,
 } from '@/lib/agenda';
+import { useTenant } from '@/components/tenant/TenantProvider';
 
 const WEEKDAY_HEADERS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MONTH_NAMES = [
@@ -49,9 +52,19 @@ function toIsoDate(year: number, month0: number, day: number) {
 
 export default function AvailabilityCalendarEditor({
   initialConfig,
+  orders = [],
 }: {
   initialConfig: AgendaAvailabilityConfig;
+  orders?: Array<{
+    id: string;
+    customer_name: string;
+    scheduled_for?: string | null;
+    status: string;
+  }>;
 }) {
+  const { tenant } = useTenant();
+  const isExactTimeSegment =
+    tenant?.segment === 'educacao' || tenant?.segment === 'saude_estetica';
   const today = todayIso();
   const [initY, initM] = today.split('-').map(Number);
 
@@ -99,7 +112,18 @@ export default function AvailabilityCalendarEditor({
     const closed = periods.length === 0;
     const isCustom = Boolean(cfg.dateOverrides?.[date]);
     const totalSlots = periods.reduce((sum, pid) => sum + capacityForDatePeriod(date, pid, cfg), 0);
-    return { periods, closed, isCustom, totalSlots };
+    const blockedTimes = cfg.dateOverrides?.[date]?.blockedTimes || [];
+    const freeHoursCount = closed
+      ? 0
+      : EXACT_TIME_SLOTS.filter((t) => {
+          if (blockedTimes.includes(t)) return false;
+          return !orders.some((o) => {
+            if (!o.scheduled_for || o.status === 'cancelada') return false;
+            const s = fromScheduledIso(o.scheduled_for);
+            return s?.date === date && s?.time === t;
+          });
+        }).length;
+    return { periods, closed, isCustom, totalSlots, blockedTimes, freeHoursCount };
   }
 
   function updateSelectedDay(updater: (current: DayOverride) => DayOverride) {
@@ -249,7 +273,11 @@ export default function AvailabilityCalendarEditor({
                         : 'text-emerald-700'
                     }`}
                   >
-                    {info.closed ? 'Fechado' : `${info.totalSlots} vagas`}
+                    {info.closed
+                      ? 'Fechado'
+                      : isExactTimeSegment
+                      ? `${info.freeHoursCount} livres`
+                      : `${info.totalSlots} vagas`}
                   </span>
                 </button>
               );
@@ -321,6 +349,69 @@ export default function AvailabilityCalendarEditor({
 
           {/* Horários e Vagas deste Dia */}
           {!selEffective.closed && (
+            isExactTimeSegment ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Horários do Dia (clique para bloquear/liberar)
+                  </span>
+                  <span className="text-[11px] font-semibold text-emerald-700">
+                    {selEffective.freeHoursCount} livres
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
+                  {EXACT_TIME_SLOTS.map((t) => {
+                    const bookedOrder = orders.find((o) => {
+                      if (!o.scheduled_for || o.status === 'cancelada') return false;
+                      const s = fromScheduledIso(o.scheduled_for);
+                      return s?.date === selectedDate && s?.time === t;
+                    });
+                    const isBlocked = selEffective.blockedTimes.includes(t);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        disabled={Boolean(bookedOrder)}
+                        onClick={() => {
+                          updateSelectedDay((cur) => {
+                            const prevBlocked = cur.blockedTimes || [];
+                            const nextBlocked = prevBlocked.includes(t)
+                              ? prevBlocked.filter((x) => x !== t)
+                              : [...prevBlocked, t];
+                            return { ...cur, closed: false, blockedTimes: nextBlocked };
+                          });
+                        }}
+                        className={`rounded-xl border p-2 text-left transition ${
+                          bookedOrder
+                            ? 'bg-amber-50 border-amber-300 cursor-default'
+                            : isBlocked
+                            ? 'bg-slate-100 border-slate-200 opacity-65 hover:opacity-100'
+                            : 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-400'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-extrabold text-slate-900 tabular-nums">{t}</span>
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                              bookedOrder
+                                ? 'bg-amber-200/80 text-amber-900'
+                                : isBlocked
+                                ? 'bg-slate-200 text-slate-600'
+                                : 'bg-emerald-200/70 text-emerald-800'
+                            }`}
+                          >
+                            {bookedOrder ? 'Ocupado' : isBlocked ? 'Bloq.' : 'Livre'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-600 truncate mt-1">
+                          {bookedOrder ? bookedOrder.customer_name : isBlocked ? 'Indisponível' : 'Disponível'}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
             <div className="space-y-2.5">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                 Horários e Vagas neste Dia
@@ -383,6 +474,7 @@ export default function AvailabilityCalendarEditor({
                 );
               })}
             </div>
+            )
           )}
 
           <button

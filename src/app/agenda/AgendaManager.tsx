@@ -817,7 +817,7 @@ export default function AgendaManager({
 
       {/* VISÃO 3: DISPONIBILIDADE */}
       {view === 'disponibilidade' && canManage && (
-        <AvailabilityCalendarEditor initialConfig={initialAgendaConfig} />
+        <AvailabilityCalendarEditor initialConfig={initialAgendaConfig} orders={orders} />
       )}
 
       {/* MODAL DE AGENDAMENTO LIMPO (COM TÉCNICO OPCIONAL) */}

@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   Stethoscope,
   ShieldCheck,
+  Camera,
 } from 'lucide-react';
 import { waLinkToCustomer } from '@/lib/agenda';
 
@@ -91,6 +92,7 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
   const [loading, setLoading] = useState(true);
   const [migrationPending, setMigrationPending] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
 
@@ -134,6 +136,47 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
       active = false;
     };
   }, [customer.id]);
+
+  async function handleTranscribePhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setTranscribing(true);
+    setError(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      const res = await fetch('/api/ai/transcribe-notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: base64,
+          mimeType: file.type || 'image/jpeg',
+          segment: segment || 'educacao',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error || 'Não foi possível ler a foto da anotação.');
+      } else {
+        setForm((prev) => ({
+          ...prev,
+          title: data.title || prev.title,
+          summary: data.summary ? (prev.summary ? `${prev.summary}\n\n${data.summary}` : data.summary) : prev.summary,
+          next_steps: data.next_steps || prev.next_steps,
+        }));
+      }
+    } catch {
+      setError('Erro ao processar a foto da anotação.');
+    } finally {
+      setTranscribing(false);
+    }
+  }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -656,6 +699,30 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
           {/* Formulário Novo Registro */}
           {showForm && (
             <form onSubmit={handleSave} className="rounded-xl border border-sky-200 bg-sky-50/40 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-sky-200/70">
+                <span className="text-[11px] font-semibold text-sky-900">
+                  Escreveu no papel? Tire foto que a IA transcreve aqui:
+                </span>
+                <label className="h-8 px-3 rounded-lg bg-white border border-sky-300 hover:bg-sky-50 text-sky-800 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                  {transcribing ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Lendo caderno...
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="w-3.5 h-3.5" /> Foto da Anotação (IA)
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={transcribing}
+                    onChange={handleTranscribePhoto}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               {error && (
                 <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-rose-800">
                   {error}
