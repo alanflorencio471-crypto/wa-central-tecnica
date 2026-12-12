@@ -203,25 +203,25 @@ export default async function DashboardPage() {
   return (
     <AppShell userName={profile.full_name} role={role}>
       <div className="space-y-5">
-        {/* Cabeçalho */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
-              Hoje · Olá, {firstName}
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {isManager
-                ? isAgendaFirstVertical
-                  ? `Sua agenda de hoje, confirmações de presença, pacotes e novos contatos.`
-                  : 'Acompanhe valores em aberto, aprovações e o que exige sua ação imediata.'
-                : 'Seus atendimentos ativos e ferramentas técnicas de campo.'}
-            </p>
-          </div>
+        {/* Cabeçalho + Seus Atalhos (padrão Nav Dasa — acesso em 1 clique aos módulos reais do tenant) */}
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+                Hoje · Olá, {firstName}
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isManager
+                  ? isAgendaFirstVertical
+                    ? `Sua agenda de hoje, confirmações de presença, pacotes e novos contatos.`
+                    : 'Acompanhe valores em aberto, aprovações e o que exige sua ação imediata.'
+                  : 'Seus atendimentos ativos e ferramentas técnicas de campo.'}
+              </p>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {isManager ? (
-              isAgendaFirstVertical ? (
-                <>
+            <div className="flex flex-wrap items-center gap-2">
+              {isManager ? (
+                isAgendaFirstVertical ? (
                   <DashboardBookButton
                     segment={org.segment}
                     label={
@@ -234,52 +234,61 @@ export default async function DashboardPage() {
                         : 'Agendar Sessão'
                     }
                   />
-                  <Link
-                    href="/agenda"
-                    className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
-                  >
-                    <Calendar className="w-3.5 h-3.5" /> Ver Agenda & Horários
-                  </Link>
-                  <Link
-                    href="/clientes"
-                    className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" /> {skill.labels.customers}
-                  </Link>
-                </>
-              ) : (
-                <>
+                ) : (
                   <Link
                     href="/orcamentos"
-                    className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition"
+                    className="h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
                   >
-                    <FileText className="w-3.5 h-3.5" /> Orçamentos
+                    <FileText className="w-3.5 h-3.5" /> Novo Orçamento
                   </Link>
-                  <Link
-                    href="/agenda"
-                    className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
-                  >
-                    <Calendar className="w-3.5 h-3.5" /> Agenda
-                  </Link>
-                </>
-              )
-            ) : (
-              <>
+                )
+              ) : (
                 <Link
                   href="/ordens-servico"
-                  className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition"
+                  className="h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
                 >
                   <Wrench className="w-3.5 h-3.5" /> Minhas OS
                 </Link>
-                <Link
-                  href="/scanner"
-                  className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
-                >
-                  <Camera className="w-3.5 h-3.5" /> Ler Etiqueta
-                </Link>
-              </>
-            )}
+              )}
+            </div>
           </div>
+
+          {/* Barra "Seus atalhos" (estilo Nav Dasa, preservando 100% dos módulos reais de cada segmento) */}
+          {isManager && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {(isAgendaFirstVertical
+                ? [
+                    { href: '/agenda', label: isEdu ? 'Agenda de Aulas' : 'Agenda', icon: Calendar },
+                    { href: '/clientes', label: skill.labels.customers, icon: BookOpen },
+                    { href: '/financeiro', label: 'Financeiro', icon: DollarSign },
+                    { href: '/configuracoes', label: 'Configurações', icon: CheckCircle2 },
+                  ]
+                : [
+                    { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
+                    { href: '/agenda', label: 'Agenda & OS', icon: Calendar },
+                    { href: '/clientes', label: 'Portfólio', icon: BookOpen },
+                    { href: '/financeiro', label: 'Financeiro', icon: DollarSign },
+                    { href: '/contratos', label: 'Contratos & PMOC', icon: CheckCircle2 },
+                    { href: '/manuais', label: 'Manuais', icon: BookOpen },
+                    { href: '/assistente', label: 'IA Técnica', icon: Bot },
+                  ]
+              ).map((s) => {
+                const Icon = s.icon;
+                return (
+                  <Link
+                    key={s.href}
+                    href={s.href}
+                    className="min-w-[104px] bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2.5 flex flex-col items-center justify-center gap-1.5 text-center transition shrink-0 shadow-2xs"
+                  >
+                    <Icon className="w-4 h-4 text-slate-700" />
+                    <span className="text-[11px] font-semibold text-slate-800 leading-tight whitespace-nowrap">
+                      {s.label}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* FILA DE RETORNOS / PEDIDOS DE VAGA / 1ª CONSULTA */}
