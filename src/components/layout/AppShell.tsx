@@ -282,14 +282,14 @@ export function AppShell({ children, userName, role }: AppShellProps) {
   return (
     <div
       className={`min-h-screen flex flex-col lg:flex-row text-slate-900 ${
-        isEdu ? 'bg-[#FDFBFA]' : 'bg-[#F8FAFC]'
+        isEdu ? 'theme-espaco-casa bg-[#FAF8F5]' : 'bg-[#F8FAFC]'
       }`}
     >
       {/* SIDEBAR DESKTOP MINIMALISTA (5 ÁREAS) */}
       <aside
         className={`hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-r z-30 ${
           isEdu
-            ? 'bg-gradient-to-b from-white via-white to-amber-50/30 border-amber-200/60'
+            ? 'bg-white border-[#E8E2D9]'
             : 'bg-white border-slate-200/90'
         }`}
       >
