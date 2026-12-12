@@ -15,8 +15,12 @@ import {
   FileText,
   ArrowRight,
   CalendarClock,
+  CalendarPlus,
+  DollarSign,
 } from 'lucide-react';
 import AvailabilityCalendarEditor from './AvailabilityCalendarEditor';
+import { QuickBookClassModal } from '@/components/agenda/QuickBookClassModal';
+import { PatientPaymentModal } from '@/components/agenda/PatientPaymentModal';
 import {
   AgendaAvailabilityConfig,
   DEFAULT_AGENDA_CONFIG,
@@ -100,7 +104,69 @@ export default function AgendaManager({
   const [pickTechId, setPickTechId] = useState<string>('');
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [quickBookOpen, setQuickBookOpen] = useState(false);
+  const [quickBookDate, setQuickBookDate] = useState<string | undefined>(undefined);
+  const [quickBookPrefill, setQuickBookPrefill] = useState<{
+    name?: string;
+    phone?: string;
+    guardianName?: string;
+    followupId?: string;
+  } | null>(null);
+  const [paymentCustomerName, setPaymentCustomerName] = useState<string | null>(null);
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [uiNotice, setUiNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  async function handleCompleteClass(o: AgendaOrder) {
+    setBusyOrderId(o.id);
+    setUiNotice(null);
+    try {
+      const res = await fetch('/api/agenda/book-class', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workOrderId: o.id,
+          summary: o.equipment_brand ? `Conteúdo trabalhado: ${o.equipment_brand}.` : undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || 'Erro ao registrar atendimento.');
+      setOrders((prev) => prev.map((item) => (item.id === o.id ? { ...item, status: 'concluida' } : item)));
+      const pkg = json?.activePackage;
+      const pkgMsg =
+        pkg && typeof pkg.total_sessions === 'number'
+          ? ` Saldo do pacote: restam ${Math.max(0, pkg.total_sessions - pkg.used_sessions)} de ${pkg.total_sessions}.`
+          : '';
+      setUiNotice({
+        type: 'success',
+        text: `${tenant?.segment === 'educacao' ? 'Aula registrada' : 'Sessão registrada'} para ${o.customer_name}.${pkgMsg}`,
+      });
+    } catch (e: any) {
+      setUiNotice({ type: 'error', text: e?.message || 'Erro ao concluir atendimento.' });
+    } finally {
+      setBusyOrderId(null);
+    }
+  }
+
+  async function handleCancelOccurrence(o: AgendaOrder) {
+    setBusyOrderId(o.id);
+    setUiNotice(null);
+    try {
+      const res = await fetch(`/api/agenda/book-class?workOrderId=${encodeURIComponent(o.id)}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || 'Erro ao cancelar horário.');
+      setOrders((prev) => prev.filter((item) => item.id !== o.id));
+      setUiNotice({
+        type: 'success',
+        text: `Horário de ${o.customer_name} cancelado e vaga liberada.`,
+      });
+    } catch (e: any) {
+      setUiNotice({ type: 'error', text: e?.message || 'Erro ao cancelar.' });
+    } finally {
+      setBusyOrderId(null);
+    }
+  }
 
   // Filtros
   const [search, setSearch] = useState('');
@@ -193,6 +259,17 @@ export default function AgendaManager({
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const bookName = params.get('bookName');
+    if (bookName) {
+      setQuickBookPrefill({
+        name: bookName,
+        phone: params.get('bookPhone') || '',
+        guardianName: params.get('bookGuardian') || '',
+        followupId: params.get('followupId') || undefined,
+      });
+      setQuickBookOpen(true);
+      return;
+    }
     const targetOs = params.get('os');
     if (!targetOs) return;
     const match = initialOrders.find(
@@ -259,8 +336,9 @@ export default function AgendaManager({
     setSavingSchedule(true);
     setUiNotice(null);
     try {
-      const res = await fetch('/api/public/agenda', {
-        method: 'POST',
+      const isRescheduleExact = isExactTimeSegment;
+      const res = await fetch(isRescheduleExact ? '/api/agenda/book-class' : '/api/public/agenda', {
+        method: isRescheduleExact ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           workOrderId: schedulingOrder.id,
@@ -362,6 +440,24 @@ export default function AgendaManager({
               Disponibilidade
             </button>
           )}
+
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuickBookDate(undefined);
+                setQuickBookOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white transition inline-flex items-center gap-1.5 ml-1"
+            >
+              <CalendarPlus className="w-3.5 h-3.5" />
+              {tenant?.segment === 'educacao'
+                ? 'Marcar Aula'
+                : tenant?.segment === 'saude_estetica'
+                ? 'Marcar Sessão'
+                : 'Novo Agendamento'}
+            </button>
+          )}
         </div>
 
         {/* Filtros inline enxutos */}
@@ -373,7 +469,11 @@ export default function AgendaManager({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar cliente, OS, cidade..."
+                placeholder={
+                  isExactTimeSegment
+                    ? 'Buscar aluno, paciente ou assunto...'
+                    : 'Buscar cliente, OS, cidade...'
+                }
                 className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
               />
             </div>
@@ -404,7 +504,7 @@ export default function AgendaManager({
               </select>
             )}
 
-            {canManage && (
+            {canManage && !isExactTimeSegment && (
               <select
                 value={techFilter}
                 onChange={(e) => setTechFilter(e.target.value)}
@@ -564,8 +664,37 @@ export default function AgendaManager({
               {groupedByDay.length === 0 ? (
                 <EmptyState
                   icon={<Calendar className="w-5 h-5" />}
-                  title="Nenhum atendimento agendado"
-                  description="Defina a data nos pedidos aguardando à esquerda ou envie o link de agenda ao cliente."
+                  title={
+                    tenant?.segment === 'educacao'
+                      ? 'Nenhuma aula agendada'
+                      : tenant?.segment === 'saude_estetica'
+                      ? 'Nenhuma sessão agendada'
+                      : 'Nenhum atendimento agendado'
+                  }
+                  description={
+                    isExactTimeSegment
+                      ? 'Clique em "Marcar Aula" acima para selecionar um aluno/paciente e escolher um horário livre.'
+                      : 'Defina a data nos pedidos aguardando à esquerda ou envie o link de agenda ao cliente.'
+                  }
+                  action={
+                    canManage ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickBookDate(undefined);
+                          setQuickBookOpen(true);
+                        }}
+                        className="h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                      >
+                        <CalendarPlus className="w-3.5 h-3.5" />
+                        {tenant?.segment === 'educacao'
+                          ? 'Agendar Primeira Aula'
+                          : tenant?.segment === 'saude_estetica'
+                          ? 'Agendar Primeira Sessão'
+                          : 'Novo Agendamento'}
+                      </button>
+                    ) : undefined
+                  }
                 />
               ) : (
                 groupedByDay.map(([dayKey, list]) => {
@@ -681,34 +810,36 @@ export default function AgendaManager({
                                 </div>
                               </div>
 
-                              {/* Direita: Técnico inline + Ações limpas */}
+                              {/* Direita: Técnico inline (apenas Serviços) + Ações limpas */}
                               <div className="flex flex-wrap items-center gap-1.5 sm:justify-end shrink-0">
-                                {canManage ? (
-                                  <select
-                                    value={o.technician_id || ''}
-                                    disabled={assigningId === o.id}
-                                    onChange={(e) => handleAssignTech(o.id, e.target.value)}
-                                    aria-label="Técnico responsável"
-                                    className={`h-8 px-2 text-xs rounded-lg border focus:outline-none focus:border-sky-500 max-w-[145px] ${
-                                      !o.technician_id
-                                        ? 'border-amber-300 bg-amber-50 text-amber-900 font-semibold'
-                                        : 'border-slate-200 bg-white text-slate-700'
-                                    }`}
-                                  >
-                                    <option value="">Sem técnico</option>
-                                    {technicians.map((t) => (
-                                      <option key={t.id} value={t.id}>{t.full_name}</option>
-                                    ))}
-                                  </select>
-                                ) : (
-                                  o.technician_name && (
-                                    <span className="text-[11px] text-slate-600 bg-slate-100 px-2 py-1 rounded-md">
-                                      {o.technician_name}
-                                    </span>
+                                {!isExactTimeSegment && (
+                                  canManage ? (
+                                    <select
+                                      value={o.technician_id || ''}
+                                      disabled={assigningId === o.id}
+                                      onChange={(e) => handleAssignTech(o.id, e.target.value)}
+                                      aria-label="Técnico responsável"
+                                      className={`h-8 px-2 text-xs rounded-lg border focus:outline-none focus:border-sky-500 max-w-[145px] ${
+                                        !o.technician_id
+                                          ? 'border-amber-300 bg-amber-50 text-amber-900 font-semibold'
+                                          : 'border-slate-200 bg-white text-slate-700'
+                                      }`}
+                                    >
+                                      <option value="">Sem técnico</option>
+                                      {technicians.map((t) => (
+                                        <option key={t.id} value={t.id}>{t.full_name}</option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    o.technician_name && (
+                                      <span className="text-[11px] text-slate-600 bg-slate-100 px-2 py-1 rounded-md">
+                                        {o.technician_name}
+                                      </span>
+                                    )
                                   )
                                 )}
 
-                                {techDispatchUrl && (
+                                {!isExactTimeSegment && techDispatchUrl && (
                                   <a
                                     href={techDispatchUrl}
                                     target="_blank"
@@ -738,19 +869,52 @@ export default function AgendaManager({
                                   <button
                                     type="button"
                                     onClick={() => openScheduleModal(o)}
-                                    title="Reagendar"
-                                    className="h-8 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition"
+                                    title="Remarcar este horário"
+                                    className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1 transition"
                                   >
                                     <CalendarClock className="w-3.5 h-3.5" />
+                                    {isExactTimeSegment && <span>Remarcar</span>}
                                   </button>
                                 )}
 
-                                <Link
-                                  href={`/ordens-servico?os=${encodeURIComponent(o.order_number)}`}
-                                  className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1 transition"
-                                >
-                                  <Wrench className="w-3 h-3" /> OS
-                                </Link>
+                                {isExactTimeSegment && canManage ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPaymentCustomerName(o.customer_name)}
+                                      title="Registrar ou consultar pagamentos sem abrir prontuário"
+                                      className="h-8 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-medium inline-flex items-center gap-1 transition"
+                                    >
+                                      <DollarSign className="w-3.5 h-3.5" />
+                                      <span>Pagamento</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyOrderId === o.id}
+                                      onClick={() => handleCompleteClass(o)}
+                                      className="h-8 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1 transition disabled:opacity-50"
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      <span>{tenant?.segment === 'educacao' ? 'Registrar Aula' : 'Registrar Sessão'}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyOrderId === o.id}
+                                      onClick={() => handleCancelOccurrence(o)}
+                                      title="Cancelar esta ocorrência e liberar horário"
+                                      className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium inline-flex items-center transition disabled:opacity-50"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </>
+                                ) : (
+                                  <Link
+                                    href={`/ordens-servico?os=${encodeURIComponent(o.order_number)}`}
+                                    className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1 transition"
+                                  >
+                                    <Wrench className="w-3 h-3" /> OS
+                                  </Link>
+                                )}
                               </div>
                             </div>
                           );
@@ -817,8 +981,46 @@ export default function AgendaManager({
 
       {/* VISÃO 3: DISPONIBILIDADE */}
       {view === 'disponibilidade' && canManage && (
-        <AvailabilityCalendarEditor initialConfig={initialAgendaConfig} orders={orders} />
+        <AvailabilityCalendarEditor
+          initialConfig={initialAgendaConfig}
+          orders={orders}
+          onRequestBook={(d) => {
+            setQuickBookDate(d);
+            setQuickBookOpen(true);
+          }}
+        />
       )}
+
+      <PatientPaymentModal
+        customerName={paymentCustomerName}
+        onClose={() => setPaymentCustomerName(null)}
+      />
+
+      <QuickBookClassModal
+        open={quickBookOpen}
+        onClose={() => {
+          setQuickBookOpen(false);
+          setQuickBookPrefill(null);
+        }}
+        segment={tenant?.segment}
+        initialDate={quickBookDate}
+        initialNewCustomer={quickBookPrefill}
+        onBooked={(newOrders) => {
+          const list = Array.isArray(newOrders) ? newOrders.filter(Boolean) : [];
+          if (list.length > 0) {
+            setOrders((prev) => [...list, ...prev]);
+            setView('escala');
+            setMobilePane('confirmados');
+            setUiNotice({
+              type: 'success',
+              text:
+                list.length > 1
+                  ? `${list.length} horários semanais confirmados para ${list[0].customer_name}.`
+                  : `Horário confirmado para ${list[0].customer_name}.`,
+            });
+          }
+        }}
+      />
 
       {/* MODAL DE AGENDAMENTO LIMPO (COM TÉCNICO OPCIONAL) */}
       <ModalShell

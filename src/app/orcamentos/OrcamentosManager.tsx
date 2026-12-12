@@ -58,8 +58,17 @@ interface LinkedWorkOrder {
   id: string;
   order_number: string;
   scheduled_for?: string | null;
+  technician_id?: string | null;
   technician_name?: string | null;
   status: string;
+  share_token?: string | null;
+  customer_address?: string | null;
+}
+
+interface TechnicianOption {
+  id: string;
+  full_name: string;
+  role?: string;
 }
 
 interface QuoteItem {
@@ -147,17 +156,37 @@ function quoteStatusMeta(q: QuoteItem): { label: string; tone: StatusTone } {
 export default function OrcamentosManager({
   initialQuotes,
   pricing = DEFAULT_PRICING,
+  technicians = [],
 }: {
   initialQuotes: QuoteItem[];
   pricing?: PricingTable;
+  technicians?: TechnicianOption[];
 }) {
   const { tenant } = useTenant();
   const [copiedLeadLink, setCopiedLeadLink] = useState(false);
   const [quotes, setQuotes] = useState<QuoteItem[]>(initialQuotes);
   const [search, setSearch] = useState('');
   const [tabFilter, setTabFilter] = useState<
-    'todos' | 'sem_preco' | 'negociacao' | 'aprovados' | 'recusados'
+    'todos' | 'sem_preco' | 'negociacao' | 'aguardando_agenda' | 'aprovados' | 'recusados'
   >('todos');
+
+  // Modal Agendar Visita / Instalação direto da Proposta Aprovada
+  const [schedulingQuote, setSchedulingQuote] = useState<QuoteItem | null>(null);
+  const [schedDate, setSchedDate] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10));
+  const [schedPeriod, setSchedPeriod] = useState<'manha' | 'tarde' | 'noite'>('tarde');
+  const [schedTechId, setSchedTechId] = useState('');
+  const [schedAddress, setSchedAddress] = useState('');
+  const [schedAccessNotes, setSchedAccessNotes] = useState('');
+  const [schedSaving, setSchedSaving] = useState(false);
+  const [schedError, setSchedError] = useState<string | null>(null);
+  const [schedResult, setSchedResult] = useState<{
+    quoteNumber: string;
+    orderNumber: string;
+    dateLabel: string;
+    techName?: string;
+    agendaUrl: string;
+    campoUrl: string | null;
+  } | null>(null);
   const [cityFilter, setCityFilter] = useState('todas');
   const [originFilter, setOriginFilter] = useState('todas');
   const [datePreset, setDatePreset] = useState<'all' | 'today' | '7d' | 'month'>('all');
@@ -300,11 +329,107 @@ export default function OrcamentosManager({
       todos: quotes.length,
       sem_preco: quotes.filter((q) => q.status === 'Pendente' && !(Number(q.total) > 0)).length,
       negociacao: quotes.filter((q) => q.status === 'Pendente' && Number(q.total) > 0).length,
+      aguardando_agenda: quotes.filter((q) => q.status === 'Aprovado' && !getLinkedWO(q)?.scheduled_for).length,
       aprovados: quotes.filter((q) => q.status === 'Aprovado').length,
       recusados: quotes.filter((q) => q.status === 'Recusado').length,
     }),
     [quotes]
   );
+
+  function extractQuoteAddress(q: QuoteItem): string {
+    const wo = getLinkedWO(q);
+    if (wo?.customer_address) return wo.customer_address;
+    if (q.notes) {
+      try {
+        const parsed = JSON.parse(q.notes);
+        if (parsed?.endereco_instalacao) return String(parsed.endereco_instalacao);
+        if (parsed?.cliente?.endereco) return String(parsed.cliente.endereco);
+      } catch {}
+    }
+    return '';
+  }
+
+  function openScheduleFromQuote(q: QuoteItem) {
+    const wo = getLinkedWO(q);
+    setSchedulingQuote(q);
+    setSchedError(null);
+    setSchedAddress(extractQuoteAddress(q));
+    setSchedTechId(wo?.technician_id || technicians[0]?.id || '');
+    setSchedAccessNotes('');
+    setSchedPeriod('tarde');
+    if (wo?.scheduled_for) {
+      setSchedDate(wo.scheduled_for.slice(0, 10));
+    } else {
+      setSchedDate(new Date(Date.now() + 86400000).toISOString().slice(0, 10));
+    }
+  }
+
+  async function handleConfirmScheduleVisit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!schedulingQuote) return;
+    setSchedSaving(true);
+    setSchedError(null);
+    try {
+      const res = await fetch('/api/quotes/schedule-visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          quoteId: schedulingQuote.id,
+          date: schedDate,
+          period: schedPeriod,
+          technicianId: schedTechId || null,
+          installationAddress: schedAddress.trim() || undefined,
+          accessNotes: schedAccessNotes.trim() || undefined,
+          createFinancialEntry: true,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.workOrder) {
+        throw new Error(json.error || 'Não foi possível agendar a visita.');
+      }
+
+      const wo = json.workOrder;
+      const techName = technicians.find((t) => t.id === wo.technician_id)?.full_name;
+      setQuotes((prev) =>
+        prev.map((item) =>
+          item.id === schedulingQuote.id
+            ? {
+                ...item,
+                status: 'Aprovado',
+                work_orders: [
+                  {
+                    id: wo.id,
+                    order_number: wo.order_number,
+                    scheduled_for: wo.scheduled_for,
+                    technician_id: wo.technician_id,
+                    technician_name: techName || null,
+                    status: wo.status,
+                    share_token: wo.share_token,
+                    customer_address: wo.customer_address,
+                  },
+                ],
+              }
+            : item
+        )
+      );
+
+      const periodTxt = schedPeriod === 'manha' ? 'Manhã' : schedPeriod === 'noite' ? 'Noite' : 'Tarde';
+      const [y, m, d] = schedDate.split('-');
+      setSchedResult({
+        quoteNumber: schedulingQuote.quote_number,
+        orderNumber: wo.order_number,
+        dateLabel: `${d}/${m}/${y} (${periodTxt})`,
+        techName,
+        agendaUrl: json.agendaUrl || `/agenda?os=${encodeURIComponent(wo.order_number)}`,
+        campoUrl: json.campoUrl || (wo.share_token ? `/campo?token=${wo.share_token}` : null),
+      });
+      setSchedulingQuote(null);
+    } catch (err: any) {
+      setSchedError(err?.message || 'Erro ao agendar visita.');
+    } finally {
+      setSchedSaving(false);
+    }
+  }
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -316,6 +441,7 @@ export default function OrcamentosManager({
     return quotes.filter((q) => {
       if (tabFilter === 'sem_preco' && !(q.status === 'Pendente' && !(Number(q.total) > 0))) return false;
       if (tabFilter === 'negociacao' && !(q.status === 'Pendente' && Number(q.total) > 0)) return false;
+      if (tabFilter === 'aguardando_agenda' && !(q.status === 'Aprovado' && !getLinkedWO(q)?.scheduled_for)) return false;
       if (tabFilter === 'aprovados' && q.status !== 'Aprovado') return false;
       if (tabFilter === 'recusados' && q.status !== 'Recusado') return false;
 
@@ -905,6 +1031,47 @@ export default function OrcamentosManager({
         );
       })()}
 
+      {/* Banner de confirmação após agendar visita/instalação direto da proposta */}
+      {schedResult && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="text-emerald-950">
+            <strong className="block">
+              Visita agendada · {schedResult.orderNumber} (Proposta {schedResult.quoteNumber})
+            </strong>
+            <span className="text-emerald-800">
+              Data: {schedResult.dateLabel}
+              {schedResult.techName ? ` · Responsável: ${schedResult.techName}` : ''}
+              . Escopo original aprovado preservado na OS.
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={schedResult.agendaUrl}
+              className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium inline-flex items-center gap-1.5"
+            >
+              <Calendar className="w-3.5 h-3.5" /> Abrir na Agenda
+            </Link>
+            {schedResult.campoUrl && (
+              <a
+                href={schedResult.campoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-8 px-3 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-900 font-medium inline-flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> Abrir no Celular do Técnico
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => setSchedResult(null)}
+              className="p-1 text-emerald-700 hover:bg-emerald-100 rounded"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Barra única de navegação/filtros estilo Stripe */}
       <div className="space-y-2.5 border-b border-slate-200 pb-3">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
@@ -913,6 +1080,7 @@ export default function OrcamentosManager({
               { id: 'todos', label: `Todos (${tabCounts.todos})` },
               { id: 'sem_preco', label: `Sem preço (${tabCounts.sem_preco})` },
               { id: 'negociacao', label: `Negociação (${tabCounts.negociacao})` },
+              { id: 'aguardando_agenda', label: `Aguardando agenda (${tabCounts.aguardando_agenda})` },
               { id: 'aprovados', label: `Aprovados (${tabCounts.aprovados})` },
               { id: 'recusados', label: `Recusados (${tabCounts.recusados})` },
             ] as const).map((t) => (
@@ -1159,6 +1327,16 @@ export default function OrcamentosManager({
                   {/* Col 3: Status */}
                   <div className="md:col-span-2 flex flex-wrap items-center gap-1.5">
                     <StatusBadge label={st.label} tone={st.tone} />
+                    {q.status === 'Aprovado' && !linkedWo?.scheduled_for && (
+                      <span className="text-[10px] font-semibold border px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border-amber-300">
+                        Aguardando agenda
+                      </span>
+                    )}
+                    {q.status === 'Aprovado' && linkedWo?.scheduled_for && (
+                      <span className="text-[10px] font-medium border px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border-sky-200">
+                        {scheduleLabel(linkedWo.scheduled_for)}
+                      </span>
+                    )}
                     {waResp.code && waResp.code !== 'web' && (
                       <span className={`text-[10px] font-medium border px-1.5 py-0.5 rounded ${waResp.badgeCls}`}>
                         {waResp.label}
@@ -1181,18 +1359,37 @@ export default function OrcamentosManager({
                     className="md:col-span-2 flex items-center justify-end gap-1.5"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <button
-                      type="button"
-                      onClick={() => handleOpenRefine(q)}
-                      className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition whitespace-nowrap ${
-                        needsPrice
-                          ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                          : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'
-                      }`}
-                    >
-                      {needsPrice ? 'Precificar' : 'Abrir'}
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
+                    {q.status === 'Aprovado' && !linkedWo?.scheduled_for ? (
+                      <button
+                        type="button"
+                        onClick={() => openScheduleFromQuote(q)}
+                        className="h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        {isHvac ? 'Agendar instalação' : 'Agendar atendimento'}
+                      </button>
+                    ) : q.status === 'Aprovado' && linkedWo?.scheduled_for ? (
+                      <Link
+                        href={`/agenda?os=${encodeURIComponent(linkedWo.order_number)}`}
+                        className="h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200"
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        Ver na Agenda
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenRefine(q)}
+                        className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition whitespace-nowrap ${
+                          needsPrice
+                            ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                            : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'
+                        }`}
+                      >
+                        {needsPrice ? 'Precificar' : 'Abrir'}
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -1959,6 +2156,130 @@ export default function OrcamentosManager({
               value={newLeadForm.detalhes}
               onChange={(e) => setNewLeadForm((f) => ({ ...f, detalhes: e.target.value }))}
               placeholder="Informações extras sobre local, altura, infra..."
+              className="w-full p-2.5 rounded-lg border border-slate-200"
+            />
+          </div>
+        </form>
+      </ModalShell>
+
+      {/* Modal Agendar Visita / Instalação direto da Proposta Aprovada */}
+      <ModalShell
+        open={Boolean(schedulingQuote)}
+        onClose={() => {
+          setSchedulingQuote(null);
+          setSchedError(null);
+        }}
+        title={isHvac ? 'Agendar instalação' : 'Agendar atendimento'}
+        subtitle={
+          schedulingQuote
+            ? `Proposta ${schedulingQuote.quote_number} · ${schedulingQuote.customer_name} · ${brl(schedulingQuote.total)}`
+            : undefined
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setSchedulingQuote(null)}
+              className="h-9 px-3 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              form="schedule-visit-form"
+              disabled={schedSaving}
+              className="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              {schedSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {schedSaving ? 'Agendando...' : 'Confirmar agendamento'}
+            </button>
+          </>
+        }
+      >
+        <form id="schedule-visit-form" onSubmit={handleConfirmScheduleVisit} className="space-y-3 text-xs">
+          {schedError && (
+            <InlineAlert variant="error" onDismiss={() => setSchedError(null)}>
+              {schedError}
+            </InlineAlert>
+          )}
+
+          {schedulingQuote && (
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-700 space-y-0.5">
+              <p className="font-semibold text-slate-900">
+                {schedulingQuote.customer_name} · {schedulingQuote.customer_phone}
+              </p>
+              <p>
+                {schedulingQuote.service_type || 'Serviço'}
+                {schedulingQuote.equipment_brand ? ` · ${schedulingQuote.equipment_brand}` : ''}
+                {schedulingQuote.equipment_btus ? ` (${schedulingQuote.equipment_btus} BTUs)` : ''}
+              </p>
+              <p className="text-emerald-800">
+                Todos os itens e condições da proposta {schedulingQuote.quote_number} serão levados automaticamente para a OS.
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-medium text-slate-700 mb-1">Data da visita *</label>
+              <input
+                type="date"
+                required
+                value={schedDate}
+                onChange={(e) => setSchedDate(e.target.value)}
+                className="w-full h-9 px-3 rounded-lg border border-slate-200"
+              />
+            </div>
+            <div>
+              <label className="block font-medium text-slate-700 mb-1">Período *</label>
+              <select
+                value={schedPeriod}
+                onChange={(e) => setSchedPeriod(e.target.value as any)}
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white"
+              >
+                <option value="manha">Manhã (08h30 às 12h)</option>
+                <option value="tarde">Tarde (13h às 17h30)</option>
+                <option value="noite">Noite (após 18h)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-medium text-slate-700 mb-1">Técnico responsável</label>
+            <select
+              value={schedTechId}
+              onChange={(e) => setSchedTechId(e.target.value)}
+              className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white"
+            >
+              <option value="">Definir depois</option>
+              {technicians.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.full_name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block font-medium text-slate-700 mb-1">
+              Endereço desta instalação (não altera o cadastro antigo do cliente)
+            </label>
+            <input
+              type="text"
+              value={schedAddress}
+              onChange={(e) => setSchedAddress(e.target.value)}
+              placeholder="Ex: Av. Conceição, 450 - Sala 12"
+              className="w-full h-9 px-3 rounded-lg border border-slate-200"
+            />
+          </div>
+
+          <div>
+            <label className="block font-medium text-slate-700 mb-1">Instruções de acesso / portaria (opcional)</label>
+            <textarea
+              rows={2}
+              value={schedAccessNotes}
+              onChange={(e) => setSchedAccessNotes(e.target.value)}
+              placeholder="Ex: Falar com portaria bloco B, levar escada alta..."
               className="w-full p-2.5 rounded-lg border border-slate-200"
             />
           </div>

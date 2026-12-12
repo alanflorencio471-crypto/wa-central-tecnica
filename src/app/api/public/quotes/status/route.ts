@@ -83,39 +83,52 @@ export async function POST(request: Request) {
     const { data: updatedQuote } = await supabase
       .from('quotes')
       .update(updateQuotePayload)
-      .eq('id', quoteId)
+      .eq('id', quote.id)
       .select('*')
       .single();
 
-    // 2. Se foi aprovado, verifica se já existe uma Ordem de Serviço criada
+    // 2. Se foi aprovado, verifica se já existe uma Ordem de Serviço criada (idempotente por quote.id)
     let workOrder = null;
     if (status === 'Aprovado') {
       const { data: existingWO } = await supabase
         .from('work_orders')
         .select('*')
-        .eq('quote_id', quoteId)
+        .eq('quote_id', quote.id)
+        .eq('tenant_id', quote.tenant_id)
         .maybeSingle();
 
+      let parsedAddress = quote.customer_address || null;
+      if (!parsedAddress && typeof quote.notes === 'string') {
+        try {
+          const parsed = JSON.parse(quote.notes);
+          parsedAddress = parsed?.endereco_instalacao || parsed?.cliente?.endereco || null;
+        } catch {}
+      }
+
       if (!existingWO) {
-        // Gera número sequencial de OS: OS-2026-XXX
-        const { count } = await supabase.from('work_orders').select('*', { count: 'exact', head: true });
-        const seqNumber = String((count || 0) + 1).padStart(3, '0');
-        const orderNumber = `OS-2026-${seqNumber}`;
+        const orderNumber = `OS-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
+        const shareTokenWo = (await import('crypto')).default.randomBytes(16).toString('hex');
+
+        const itemsLines = (Array.isArray(quote.items) ? quote.items : [])
+          .map((it: any) => `- ${it.qtd || it.quantity || 1}x ${it.desc || it.description || 'Serviço'}`)
+          .join('\n');
+        const scopeNote = `[ESCOPO ORIGINAL APROVADO — ${quote.quote_number}]\n${itemsLines || quote.service_type || 'Serviço'}\n${fullNotes}`.trim();
 
         const insertPayload: any = {
           order_number: orderNumber,
+          share_token: shareTokenWo,
           quote_id: quote.id,
           customer_id: quote.customer_id,
           customer_name: quote.customer_name,
-          customer_phone: quote.customer_phone,
-          customer_address: accessNotes || quote.customer_address,
+          customer_phone: quote.customer_phone || '',
+          customer_address: parsedAddress,
           customer_city: quote.customer_city,
           equipment_brand: quote.equipment_brand,
           equipment_model: quote.equipment_model,
           service_type: quote.service_type || 'instalacao',
           status: 'pendente',
           total_service: quote.total || 0,
-          technician_notes: fullNotes,
+          technician_notes: scopeNote,
           scheduled_for: scheduledFor,
         };
 
@@ -133,11 +146,13 @@ export async function POST(request: Request) {
 
         workOrder = newWO;
       } else {
-        // Atualiza a OS existente com a data de agendamento e notas
+        // Atualiza a OS existente preservando endereço da instalação e escopo original
         const updateWOPayload: any = { updated_at: new Date().toISOString() };
         if (scheduledFor) updateWOPayload.scheduled_for = scheduledFor;
-        if (fullNotes) updateWOPayload.technician_notes = fullNotes;
-        if (accessNotes && !existingWO.customer_address) updateWOPayload.customer_address = accessNotes;
+        if (fullNotes && !String(existingWO.technician_notes || '').includes(fullNotes)) {
+          updateWOPayload.technician_notes = [existingWO.technician_notes, fullNotes].filter(Boolean).join('\n');
+        }
+        if (parsedAddress && !existingWO.customer_address) updateWOPayload.customer_address = parsedAddress;
 
         const { data: woData } = await supabase
           .from('work_orders')

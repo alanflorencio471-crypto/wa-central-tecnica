@@ -215,6 +215,18 @@ export function mergeAgendaConfig(raw: any): AgendaAvailabilityConfig {
     for (const [k, v] of Object.entries(raw.dateOverrides as Record<string, any>)) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || typeof v !== 'object') continue;
       const ov: DayOverride = { closed: Boolean(v.closed) };
+      if (Array.isArray(v.blockedTimes)) {
+        const cleanTimes = Array.from(
+          new Set(
+            v.blockedTimes
+              .map((t: any) => String(t || '').trim())
+              .filter((t: string) => /^\d{2}:\d{2}$/.test(t))
+          )
+        ).sort() as string[];
+        if (cleanTimes.length > 0) {
+          ov.blockedTimes = cleanTimes;
+        }
+      }
       if (v.periods && typeof v.periods === 'object') {
         ov.periods = {};
         for (const pid of ['manha', 'tarde', 'noite'] as PeriodId[]) {

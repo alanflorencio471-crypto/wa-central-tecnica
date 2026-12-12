@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { isAdminOrCommercial } from '@/lib/security';
+import { getOrganizationSettings } from '@/lib/organization';
 
 export const maxDuration = 30;
 
@@ -11,6 +12,17 @@ export async function POST(req: NextRequest) {
   if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
   if (!isAdminOrCommercial(ctx.role)) {
     return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
+  }
+
+  const org = await getOrganizationSettings(ctx.tenantId);
+  if (org.segment === 'saude_estetica') {
+    return NextResponse.json(
+      {
+        error:
+          'Transcrição por IA desativada por padrão para prontuários clínicos (proteção de sigilo e LGPD).',
+      },
+      { status: 403 }
+    );
   }
 
   const apiKey = process.env.GEMINI_API_KEY;

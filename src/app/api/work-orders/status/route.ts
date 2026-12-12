@@ -103,23 +103,17 @@ export async function POST(request: Request) {
       }
     }
 
-    if (checklist || signaturePublicUrl || signedBy) {
-      const checklistPayload = {
-        items: Array.isArray(checklist) ? checklist : (checklist?.items || []),
-        signature_url: signaturePublicUrl || (checklist?.signature_url || ''),
-        signed_by: signedBy || (checklist?.signed_by || ''),
-        signed_at: new Date().toISOString(),
-      };
-      updatePayload.checklist = checklistPayload;
+    if (signaturePublicUrl) {
+      updatePayload.signature_url = signaturePublicUrl;
     }
 
     if (status === 'em_andamento') {
       updatePayload.started_at = new Date().toISOString();
     } else if (status === 'concluida') {
-      updatePayload.finished_at = new Date().toISOString();
+      updatePayload.completed_at = new Date().toISOString();
     }
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('work_orders')
       .update(updatePayload)
       .eq('id', workOrderId)
@@ -133,7 +127,7 @@ export async function POST(request: Request) {
     // Se concluiu com assinatura, cria o evento de checkout na linha do tempo e dá baixa em estoque
     if (status === 'concluida') {
       const mediaList = signaturePublicUrl ? [signaturePublicUrl] : [];
-      await supabase.from('work_order_events').insert({
+      const { error: evErr } = await supabase.from('work_order_events').insert({
         tenant_id: data.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
         work_order_id: workOrderId,
         event_type: 'checkout',
@@ -144,6 +138,18 @@ export async function POST(request: Request) {
         media_urls: mediaList,
         status: 'aprovado',
       });
+      if (evErr && /media_urls|status/i.test(evErr.message || '')) {
+        await supabase.from('work_order_events').insert({
+          tenant_id: data.tenant_id || '631cc317-1b0e-4ab7-b222-cd61a51cce8c',
+          work_order_id: workOrderId,
+          event_type: 'checkout',
+          title: 'Atendimento Concluído com Sucesso',
+          description: signedBy
+            ? `Serviço finalizado e inspecionado. Termo assinado por: ${signedBy}.`
+            : 'Serviço finalizado e inspecionado pelo técnico.',
+          photo_url: signaturePublicUrl || null,
+        });
+      }
 
       // Baixa automática de materiais utilizados (tubulação, gás, suporte, etc.)
       if (Array.isArray(materialsUsed) && materialsUsed.length > 0) {

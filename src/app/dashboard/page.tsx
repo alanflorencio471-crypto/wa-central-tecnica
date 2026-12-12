@@ -10,6 +10,9 @@ import { scheduleLabel, waLinkToCustomer, fromScheduledIso } from '@/lib/agenda'
 import { msgConfirmation } from '@/lib/whatsapp-messages';
 import { getOrganizationSettings } from '@/lib/organization';
 import { getBusinessSkill } from '@/lib/business-skills';
+import { DashboardBookButton } from '@/components/agenda/DashboardBookButton';
+import { FollowupQueueCard, FollowupQueueItem } from '@/components/dashboard/FollowupQueueCard';
+import { extractFollowup } from '@/lib/crm-followup';
 import {
   ArrowRight,
   Bot,
@@ -45,22 +48,23 @@ export default async function DashboardPage() {
     role === 'owner' || role === 'admin' || role === 'manager' || role === 'commercial';
   const isClient = role === 'client';
 
-  const [{ data: quotes }, { data: workOrders }, { data: customers }, org] = await Promise.all([
+  const admin = createAdminSupabase();
+  const [{ data: quotes }, { data: workOrders }, { data: customers }, org, { data: memberships }] = await Promise.all([
     isManager
-      ? supabase
+      ? admin
           .from('quotes')
           .select(
-            'id, quote_number, customer_name, customer_city, service_type, equipment_brand, equipment_btus, quantity, total, total_pix, status, notes, created_at'
+            'id, quote_number, customer_id, customer_name, customer_phone, customer_city, service_type, equipment_brand, equipment_btus, quantity, total, total_pix, status, notes, created_at'
           )
           .eq('tenant_id', tenantId)
           .order('created_at', { ascending: false })
           .limit(200)
       : Promise.resolve({ data: [] as any[] }),
     !isClient
-      ? supabase
+      ? admin
           .from('work_orders')
           .select(
-            'id, order_number, customer_name, customer_phone, customer_city, customer_address, service_type, equipment_brand, equipment_model, status, scheduled_for, technician_id, technician_name, share_token, total_service, total_additionals, created_at'
+            'id, order_number, customer_name, customer_phone, customer_city, customer_address, service_type, equipment_brand, equipment_model, status, scheduled_for, technician_id, share_token, total_service, created_at'
           )
           .eq('tenant_id', tenantId)
           .neq('status', 'cancelada')
@@ -68,14 +72,32 @@ export default async function DashboardPage() {
           .limit(200)
       : Promise.resolve({ data: [] as any[] }),
     isManager
-      ? supabase
+      ? admin
           .from('customers')
           .select('id, name, phone, metadata')
           .eq('tenant_id', tenantId)
           .limit(300)
       : Promise.resolve({ data: [] as any[] }),
     getOrganizationSettings(tenantId),
+    isManager
+      ? admin
+          .from('tenant_memberships')
+          .select('user_id, role')
+          .eq('tenant_id', tenantId)
+          .eq('status', 'active')
+      : Promise.resolve({ data: [] as any[] }),
   ]);
+
+  const memberIds = (memberships || []).map((m: any) => m.user_id).filter(Boolean);
+  const { data: memberProfiles } = memberIds.length
+    ? await admin.from('profiles').select('id, full_name').in('id', memberIds)
+    : { data: [] as any[] };
+  const memberNameMap = new Map<string, string>((memberProfiles || []).map((p: any) => [p.id, p.full_name || 'Equipe']));
+  const teamMembers = (memberships || []).map((m: any) => ({
+    id: m.user_id,
+    full_name: memberNameMap.get(m.user_id) || 'Equipe',
+    role: m.role,
+  }));
 
   const skill = getBusinessSkill(org.segment, org.slug);
   const allCustomers = customers || [];
@@ -200,9 +222,21 @@ export default async function DashboardPage() {
             {isManager ? (
               isAgendaFirstVertical ? (
                 <>
+                  <DashboardBookButton
+                    segment={org.segment}
+                    label={
+                      upcomingWOs.length === 0 && unscheduledWOs.length === 0
+                        ? isEdu
+                          ? 'Agendar Primeira Aula'
+                          : 'Agendar Primeira Sessão'
+                        : isEdu
+                        ? 'Agendar Aula'
+                        : 'Agendar Sessão'
+                    }
+                  />
                   <Link
                     href="/agenda"
-                    className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition"
+                    className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
                   >
                     <Calendar className="w-3.5 h-3.5" /> Ver Agenda & Horários
                   </Link>
@@ -247,6 +281,36 @@ export default async function DashboardPage() {
             )}
           </div>
         </div>
+
+        {/* FILA DE RETORNOS / PEDIDOS DE VAGA / 1ª CONSULTA */}
+        {isManager && (
+          <FollowupQueueCard
+            segment={org.segment}
+            initialItems={
+              allQuotes
+                .map((q: any) => {
+                  const f = extractFollowup(q.notes);
+                  if (!f || f.status !== 'aguardando_retorno') return null;
+                  return {
+                    id: q.id,
+                    quote_number: q.quote_number,
+                    customer_id: q.customer_id,
+                    customer_name: q.customer_name,
+                    customer_phone: q.customer_phone || '',
+                    service_type: q.service_type,
+                    quote_status: q.status,
+                    total: q.total,
+                    created_at: q.created_at,
+                    followup: f,
+                  } as FollowupQueueItem;
+                })
+                .filter(Boolean) as FollowupQueueItem[]
+            }
+            team={teamMembers}
+            currentUserId={ctx.user.id}
+            currentUserName={profile.full_name || 'Equipe'}
+          />
+        )}
 
         {/* ONBOARDING GUIADO (primeiros passos para empresas novas) */}
         {isManager && (
@@ -594,20 +658,35 @@ export default async function DashboardPage() {
               </div>
 
               {upcomingWOs.length === 0 && unscheduledWOs.length === 0 ? (
-                <div className="p-8 text-center space-y-2">
+                <div className="p-8 text-center space-y-3">
                   <Calendar className="w-6 h-6 text-slate-300 mx-auto" />
                   <p className="text-xs font-semibold text-slate-700">
                     Nenhum horário marcado ainda
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Acesse a Agenda para visualizar horários disponíveis ou confirmar novas solicitações.
+                    {isEdu
+                      ? 'Cadastre um aluno e escolha o primeiro horário livre na agenda.'
+                      : 'Cadastre um paciente e escolha o primeiro horário livre na agenda.'}
                   </p>
+                  <div className="pt-1 flex justify-center">
+                    <DashboardBookButton
+                      segment={org.segment}
+                      label={isEdu ? 'Agendar Primeira Aula' : 'Agendar Primeira Sessão'}
+                    />
+                  </div>
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
                   {[...upcomingWOs, ...unscheduledWOs].slice(0, 8).map((wo: any) => {
                     const slot = fromScheduledIso(wo.scheduled_for);
                     const isToday = slot?.date === todayBr;
+                    const matchedCustomer = allCustomers.find(
+                      (c: any) => String(c.name || '').trim().toLowerCase() === String(wo.customer_name || '').trim().toLowerCase()
+                    );
+                    const custPkg = matchedCustomer?.metadata?.active_package;
+                    const pkgTotal = typeof custPkg?.total_sessions === 'number' ? custPkg.total_sessions : null;
+                    const pkgRemaining =
+                      pkgTotal !== null ? Math.max(0, pkgTotal - (Number(custPkg?.used_sessions) || 0)) : null;
                     const confirmUrl =
                       wo.scheduled_for && wo.customer_phone
                         ? waLinkToCustomer(
@@ -636,6 +715,11 @@ export default async function DashboardPage() {
                             {wo.status === 'a_caminho' && <StatusBadge label="Confirmado" tone="info" />}
                             {wo.status === 'em_execucao' && (
                               <StatusBadge label={isEdu ? 'Em Aula' : 'Em Sessão'} tone="success" />
+                            )}
+                            {pkgRemaining !== null && pkgTotal !== null && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                Restam {pkgRemaining}/{pkgTotal} {unitLabel}
+                              </span>
                             )}
                           </div>
                           <p className="text-[11px] text-slate-500 mt-0.5 truncate">

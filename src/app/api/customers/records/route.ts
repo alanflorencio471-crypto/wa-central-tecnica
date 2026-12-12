@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { isAdminOrCommercial } from '@/lib/security';
+import { getOrganizationSettings } from '@/lib/organization';
+import { canReadOrWriteClinicalData } from '@/lib/clinical-access';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-  if (!isAdminOrCommercial(ctx.role)) {
+  const isClinicalUser = ctx.user?.user_metadata?.is_clinical_professional === true;
+  if (!isAdminOrCommercial(ctx.role) && !isClinicalUser) {
     return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
   }
 
@@ -15,6 +18,26 @@ export async function GET(req: NextRequest) {
   if (!customerId) return NextResponse.json({ error: 'customerId obrigatório.' }, { status: 400 });
 
   const admin = createAdminSupabase();
+  const [org, { data: customer }] = await Promise.all([
+    getOrganizationSettings(ctx.tenantId),
+    admin.from('customers').select('*').eq('id', customerId).eq('tenant_id', ctx.tenantId).maybeSingle(),
+  ]);
+
+  if (!customer) {
+    return NextResponse.json({ error: 'Paciente/aluno não encontrado.' }, { status: 404 });
+  }
+
+  const access = canReadOrWriteClinicalData(
+    { userId: ctx.user.id, role: ctx.role, tenantId: ctx.tenantId, isPlatformAdmin: ctx.isPlatformAdmin },
+    customer,
+    org.segment
+  );
+  if (!access.allowed) {
+    return NextResponse.json(
+      { error: access.reason || 'Acesso clínico restrito.', needsAssignment: Boolean(access.needsAssignment) },
+      { status: 403 }
+    );
+  }
   const { data, error } = await admin
     .from('customer_records')
     .select('*')
@@ -36,7 +59,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-  if (!isAdminOrCommercial(ctx.role)) {
+  const isClinicalUser = ctx.user?.user_metadata?.is_clinical_professional === true;
+  if (!isAdminOrCommercial(ctx.role) && !isClinicalUser) {
     return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
   }
 
@@ -49,6 +73,22 @@ export async function POST(req: NextRequest) {
     }
 
     const admin = createAdminSupabase();
+    const [org, { data: customer }] = await Promise.all([
+      getOrganizationSettings(ctx.tenantId),
+      admin.from('customers').select('*').eq('id', customerId).eq('tenant_id', ctx.tenantId).maybeSingle(),
+    ]);
+    if (!customer) {
+      return NextResponse.json({ error: 'Paciente/aluno não encontrado.' }, { status: 404 });
+    }
+    const access = canReadOrWriteClinicalData(
+      { userId: ctx.user.id, role: ctx.role, tenantId: ctx.tenantId, isPlatformAdmin: ctx.isPlatformAdmin },
+      customer,
+      org.segment
+    );
+    if (!access.allowed) {
+      return NextResponse.json({ error: access.reason || 'Acesso clínico restrito.' }, { status: 403 });
+    }
+
     const { data, error } = await admin
       .from('customer_records')
       .insert({
@@ -105,7 +145,8 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-  if (!isAdminOrCommercial(ctx.role)) {
+  const isClinicalUser = ctx.user?.user_metadata?.is_clinical_professional === true;
+  if (!isAdminOrCommercial(ctx.role) && !isClinicalUser) {
     return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
   }
 
@@ -113,6 +154,30 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: 'id obrigatório.' }, { status: 400 });
 
   const admin = createAdminSupabase();
+  const [org, { data: rec }] = await Promise.all([
+    getOrganizationSettings(ctx.tenantId),
+    admin.from('customer_records').select('id, customer_id').eq('id', id).eq('tenant_id', ctx.tenantId).maybeSingle(),
+  ]);
+  if (!rec) {
+    return NextResponse.json({ error: 'Registro não encontrado.' }, { status: 404 });
+  }
+  if (org.segment === 'saude_estetica') {
+    const { data: customer } = await admin
+      .from('customers')
+      .select('*')
+      .eq('id', rec.customer_id)
+      .eq('tenant_id', ctx.tenantId)
+      .maybeSingle();
+    const access = canReadOrWriteClinicalData(
+      { userId: ctx.user.id, role: ctx.role, tenantId: ctx.tenantId, isPlatformAdmin: ctx.isPlatformAdmin },
+      customer,
+      org.segment
+    );
+    if (!access.allowed) {
+      return NextResponse.json({ error: access.reason || 'Acesso clínico restrito.' }, { status: 403 });
+    }
+  }
+
   const { error } = await admin
     .from('customer_records')
     .delete()

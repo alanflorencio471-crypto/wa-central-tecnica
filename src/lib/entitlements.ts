@@ -57,12 +57,28 @@ export async function getTenantEntitlements(tenantId: string): Promise<TenantEnt
     const admin = createAdminSupabase();
     const { data: tenantRow, error: tErr } = await admin
       .from('tenants')
-      .select('id, status, plan_id, plans(slug, name, max_users, max_monthly_orders, max_monthly_ai_calls, max_storage_mb, features)')
+      .select('id, status, plan_id, custom_max_users, custom_price_monthly_cents, plans(slug, name, max_users, max_monthly_orders, max_monthly_ai_calls, max_storage_mb, features)')
       .eq('id', tenantId)
       .maybeSingle();
 
     if (tErr || !tenantRow) {
-      return { tenantId, ...DEFAULT_ENTITLEMENTS };
+      // Fallback caso colunas custom_* ainda não tenham sido migradas
+      const { data: fallbackRow } = await admin
+        .from('tenants')
+        .select('id, status, plan_id, plans(slug, name, max_users, max_monthly_orders, max_monthly_ai_calls, max_storage_mb, features)')
+        .eq('id', tenantId)
+        .maybeSingle();
+      if (!fallbackRow) return { tenantId, ...DEFAULT_ENTITLEMENTS };
+      const fPlan = Array.isArray((fallbackRow as any).plans) ? (fallbackRow as any).plans[0] : (fallbackRow as any).plans;
+      return {
+        ...DEFAULT_ENTITLEMENTS,
+        tenantId,
+        tenantStatus: fallbackRow.status || 'active',
+        planSlug: fPlan?.slug || 'starter',
+        planName: fPlan?.name || 'Starter',
+        maxUsers: typeof fPlan?.max_users === 'number' ? fPlan.max_users : 2,
+        migrated: true,
+      };
     }
 
     const plan = Array.isArray((tenantRow as any).plans)
@@ -90,12 +106,18 @@ export async function getTenantEntitlements(tenantId: string): Promise<TenantEnt
         .gte('created_at', startOfMonth),
     ]);
 
+    const customMaxUsers = (tenantRow as any).custom_max_users;
     return {
       tenantId,
       tenantStatus: tenantRow.status || 'active',
       planSlug: plan?.slug || 'starter',
       planName: plan?.name || 'Starter',
-      maxUsers: typeof plan?.max_users === 'number' ? plan.max_users : 3,
+      maxUsers:
+        typeof customMaxUsers === 'number'
+          ? customMaxUsers
+          : typeof plan?.max_users === 'number'
+          ? plan.max_users
+          : 2,
       activeUsers: usersRes.count || 0,
       maxMonthlyOrders: typeof plan?.max_monthly_orders === 'number' ? plan.max_monthly_orders : null,
       ordersThisMonth: ordersRes.count || 0,

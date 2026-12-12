@@ -90,6 +90,99 @@ export function effectiveEntryStatus(entry: Pick<FinancialEntry, 'status' | 'due
 
 const PAID_TAG_REGEX = /\|?\s*\[PAGO:([0-9]+(?:\.[0-9]+)?)\]/;
 
+export function toCents(reais: number): number {
+  return Math.round((Number(reais) || 0) * 100);
+}
+
+export function fromCents(cents: number): number {
+  return Math.round(Number(cents) || 0) / 100;
+}
+
+export interface FinancialPaymentRow {
+  id: string;
+  entry_id: string;
+  kind: 'payment' | 'refund';
+  parent_payment_id?: string | null;
+  amount_cents: number;
+  payment_method: string;
+  paid_at: string;
+  payer_name?: string | null;
+  payer_cpf_cnpj?: string | null;
+  receipt_number: string;
+  receipt_snapshot?: Record<string, any>;
+  source: 'manual' | 'pix_direto' | 'asaas' | 'legacy_migration';
+}
+
+export interface EntryFinancialSummary {
+  totalCents: number;
+  legacyPaidCents: number;
+  receivedCents: number;
+  refundedCents: number;
+  netPaidCents: number;
+  remainingCents: number;
+  effectiveStatus: FinancialEntryStatus;
+}
+
+/**
+ * Calcula o resumo financeiro em centavos inteiros combinando pagamentos legados
+ * ([PAGO:X] ou status='pago' sem tag) e registros em financial_payments (com devoluções),
+ * sem duplicar receita quando a migração idempotente (source='legacy_migration') já rodou.
+ */
+export function computeEntryFinancialSummary(
+  entry: Pick<FinancialEntry, 'amount' | 'status' | 'notes' | 'due_date'>,
+  payments: FinancialPaymentRow[] = []
+): EntryFinancialSummary {
+  const totalCents = Math.max(0, toCents(entry.amount));
+  const hasLegacyMigrationRow = payments.some((p) => p.source === 'legacy_migration');
+
+  let legacyPaidCents = 0;
+  if (!hasLegacyMigrationRow && entry.status !== 'cancelado') {
+    const m = (entry.notes || '').match(PAID_TAG_REGEX);
+    if (m) {
+      legacyPaidCents = Math.min(totalCents, Math.max(0, toCents(Number(m[1]))));
+    } else if (entry.status === 'pago') {
+      legacyPaidCents = totalCents;
+    }
+  }
+
+  let receivedCents = legacyPaidCents;
+  let refundedCents = 0;
+
+  for (const p of payments) {
+    const cents = Math.max(0, Math.round(Number(p.amount_cents) || 0));
+    if (p.kind === 'refund') {
+      refundedCents += cents;
+    } else {
+      receivedCents += cents;
+    }
+  }
+
+  const netPaidCents = Math.max(0, receivedCents - refundedCents);
+  const remainingCents = Math.max(0, totalCents - netPaidCents);
+
+  let effectiveStatus: FinancialEntryStatus = 'pendente';
+  if (entry.status === 'cancelado') {
+    effectiveStatus = 'cancelado';
+  } else if (totalCents > 0 && remainingCents === 0) {
+    effectiveStatus = 'pago';
+  } else {
+    const today = new Date().toISOString().slice(0, 10);
+    if (entry.due_date && entry.due_date < today) {
+      effectiveStatus = 'atrasado';
+    }
+  }
+
+  return {
+    totalCents,
+    legacyPaidCents,
+    receivedCents,
+    refundedCents,
+    netPaidCents,
+    remainingCents,
+    effectiveStatus,
+  };
+}
+
 /**
  * Retorna quanto já foi pago/recebido neste lançamento (suporta pagamento parcial na mesma linha).
  */

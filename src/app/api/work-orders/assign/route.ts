@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     if (!workOrderId) return NextResponse.json({ error: 'workOrderId é obrigatório.' }, { status: 400 });
 
     const supabase = createAdminSupabase();
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('work_orders')
       .update({
         technician_id: technicianId || null,
@@ -22,8 +22,24 @@ export async function POST(request: Request) {
         updated_at: new Date().toISOString(),
       })
       .eq('id', workOrderId)
+      .eq('tenant_id', ctx.tenantId)
       .select()
       .single();
+
+    if (error && /technician_name/i.test(error.message || '')) {
+      const retry = await supabase
+        .from('work_orders')
+        .update({
+          technician_id: technicianId || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', workOrderId)
+        .eq('tenant_id', ctx.tenantId)
+        .select()
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
     if (error) throw error;
 
     return NextResponse.json({ success: true, workOrder: data });

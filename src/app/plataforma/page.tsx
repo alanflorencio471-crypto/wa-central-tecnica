@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { PLANS_CATALOG } from '@/lib/plans-catalog';
 import {
   CheckCircle2,
   Sparkles,
@@ -98,51 +99,6 @@ const FEATURES = [
     icon: BarChart3,
     title: 'Financeiro, Repasses & Contador',
     desc: 'Fluxo de caixa em tempo real, cálculo automático de comissão por profissional e exportação mensal para Excel.',
-  },
-];
-
-const PLANS = [
-  {
-    name: 'Starter',
-    price: 'R$ 149',
-    period: '/mês',
-    desc: 'Para autônomos, consultórios individuais e pequenas operações em estruturação.',
-    highlight: false,
-    items: [
-      'Até 2 usuários com controle de acesso',
-      'Portfólio de clientes + Dossiê e Pacotes',
-      'Portal público de solicitações com sua marca',
-      'Agenda, Fluxo de Caixa e PIX Direto Taxa Zero',
-      'Exportação mensal em Excel para o contador',
-    ],
-  },
-  {
-    name: 'Profissional',
-    price: 'R$ 299',
-    period: '/mês',
-    desc: 'Para empresas com equipe que buscam automação financeira e emissão fiscal.',
-    highlight: true,
-    items: [
-      'Até 8 usuários (Admin, Comercial e Equipe)',
-      'Todos os módulos operacionais habilitados',
-      'Emissão de NFS-e integrada (MEI e Empresas)',
-      'Integração Asaas (Boleto, PIX automático e Cartão)',
-      'Relatório de repasse e comissões da equipe',
-      'Suporte prioritário direto no WhatsApp',
-    ],
-  },
-  {
-    name: 'Enterprise',
-    price: 'Sob consulta',
-    period: '',
-    desc: 'Para operações consolidadas, múltiplas unidades ou domínio próprio.',
-    highlight: false,
-    items: [
-      'Usuários ilimitados e múltiplas operações',
-      'Domínio próprio personalizado (app.suaempresa.com.br)',
-      'Implantação assistida e treinamento da equipe',
-      'Customizações e fluxos dedicados',
-    ],
   },
 ];
 
@@ -442,9 +398,9 @@ export default function PlataformaLandingPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {PLANS.map((plan) => (
+          {PLANS_CATALOG.map((plan) => (
             <div
-              key={plan.name}
+              key={plan.slug}
               className={`rounded-2xl p-6 flex flex-col justify-between border ${
                 plan.highlight
                   ? 'bg-slate-900 text-white border-slate-900 shadow-xl'
@@ -465,12 +421,12 @@ export default function PlataformaLandingPage() {
                 </p>
 
                 <div className="mt-5 flex items-baseline gap-1">
-                  <span className="text-3xl font-extrabold">{plan.price}</span>
-                  {plan.period && (
+                  <span className="text-3xl font-extrabold">{plan.priceDisplay}</span>
+                  {plan.periodDisplay && (
                     <span
                       className={`text-xs ${plan.highlight ? 'text-slate-400' : 'text-slate-500'}`}
                     >
-                      {plan.period}
+                      {plan.periodDisplay}
                     </span>
                   )}
                 </div>

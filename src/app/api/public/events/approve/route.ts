@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 
     const { data: wo } = await supabase
       .from('work_orders')
-      .select('id, share_token, total_additionals')
+      .select('id, tenant_id, quote_id, share_token, total_service')
       .eq('id', event.work_order_id)
       .single();
 
@@ -50,57 +50,81 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Token da Ordem de Serviço inválido ou ausente.' }, { status: 403, headers: CORS_HEADERS });
     }
 
+    const extraVal = Number(event.additional_amount ?? event.extra_cost ?? 0) || 0;
+    const hasStatusCol = 'status' in event;
+
     // Idempotência: se já foi processado anteriormente, retorna sem somar novamente
-    if (event.status !== 'pendente') {
+    if ((hasStatusCol && event.status !== 'pendente') || (!hasStatusCol && event.approved_by_client === true)) {
       return NextResponse.json(
-        {
-          success: true,
-          alreadyProcessed: true,
-          event,
-        },
+        { success: true, alreadyProcessed: true, event },
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
-    const newStatus = approved ? 'aprovado' : 'rejeitado';
-
-    // 2. Atualização condicional atômica (garante que chamadas concorrentes não dupliquem o valor)
-    const { data: updatedEvent, error: errUp } = await supabase
-      .from('work_order_events')
-      .update({
-        status: newStatus,
-        client_feedback: clientFeedback || (approved ? 'Aprovado pelo cliente via portal online.' : 'Recusado pelo cliente.'),
-      })
-      .eq('id', eventId)
-      .eq('status', 'pendente')
-      .select()
-      .maybeSingle();
-
-    if (errUp) throw errUp;
+    let updatedEvent: any = null;
+    if (hasStatusCol) {
+      const newStatus = approved ? 'aprovado' : 'rejeitado';
+      const { data, error: errUp } = await supabase
+        .from('work_order_events')
+        .update({
+          status: newStatus,
+          client_feedback: clientFeedback || (approved ? 'Aprovado pelo cliente via portal online.' : 'Recusado pelo cliente.'),
+        })
+        .eq('id', eventId)
+        .eq('status', 'pendente')
+        .select()
+        .maybeSingle();
+      if (errUp) throw errUp;
+      updatedEvent = data;
+    } else {
+      const { data, error: errUp } = await supabase
+        .from('work_order_events')
+        .update({ approved_by_client: Boolean(approved) })
+        .eq('id', eventId)
+        .or('approved_by_client.is.null,approved_by_client.eq.false')
+        .select()
+        .maybeSingle();
+      if (errUp) throw errUp;
+      updatedEvent = data;
+    }
 
     if (!updatedEvent) {
       return NextResponse.json(
-        {
-          success: true,
-          alreadyProcessed: true,
-          event,
-        },
+        { success: true, alreadyProcessed: true, event },
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
-    // 3. Se aprovado e transicionou agora de 'pendente' -> 'aprovado', soma o valor adicional
-    if (approved && Number(event.additional_amount) > 0) {
-      const currentAdd = Number(wo.total_additionals) || 0;
-      const newAdd = currentAdd + Number(event.additional_amount);
-
+    // 3. Se aprovado e tem valor adicional > 0, soma no total da OS e atualiza o lançamento financeiro previsto (sem alterar o que já foi recebido)
+    if (approved && extraVal > 0) {
+      const nextTotalService = Number(wo.total_service || 0) + extraVal;
       await supabase
         .from('work_orders')
-        .update({
-          total_additionals: newAdd,
-          updated_at: new Date().toISOString(),
-        })
+        .update({ total_service: nextTotalService, updated_at: new Date().toISOString() })
         .eq('id', wo.id);
+
+      if (wo.quote_id && wo.tenant_id) {
+        const { data: q } = await supabase
+          .from('quotes')
+          .select('quote_number')
+          .eq('id', wo.quote_id)
+          .maybeSingle();
+        if (q?.quote_number) {
+          const { data: fin } = await supabase
+            .from('financial_entries')
+            .select('id, amount')
+            .eq('tenant_id', wo.tenant_id)
+            .ilike('description', `%${q.quote_number}%`)
+            .limit(1)
+            .maybeSingle();
+          if (fin) {
+            await supabase
+              .from('financial_entries')
+              .update({ amount: Number(fin.amount || 0) + extraVal })
+              .eq('id', fin.id);
+          }
+        }
+      }
     }
 
     return NextResponse.json(

@@ -5,6 +5,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getOrganizationSettings } from '@/lib/organization';
 import { getBusinessSkill } from '@/lib/business-skills';
+import { sanitizeCustomerForActor } from '@/lib/clinical-access';
 import { ClientesManager, type CustomerPortfolioItem } from './ClientesManager';
 
 export const metadata = {
@@ -17,10 +18,12 @@ export const dynamic = 'force-dynamic';
 export default async function ClientesPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
-  if (!isAdminOrCommercial(ctx.role)) redirect('/dashboard');
+  const isClinicalUser = ctx.user?.user_metadata?.is_clinical_professional === true;
+  if (!isAdminOrCommercial(ctx.role) && !isClinicalUser) redirect('/dashboard');
 
   const admin = createAdminSupabase();
-  const [{ data: customers }, { data: quotes }, { data: workOrders }] = await Promise.all([
+  const [org, { data: customers }, { data: quotes }, { data: workOrders }, { data: members }, { data: profiles }] = await Promise.all([
+    getOrganizationSettings(ctx.tenantId),
     admin
       .from('customers')
       .select('*')
@@ -37,9 +40,37 @@ export default async function ClientesPage() {
       .select('id, customer_name, customer_phone, status, total_service, total_additionals, created_at')
       .eq('tenant_id', ctx.tenantId)
       .limit(500),
+    admin
+      .from('tenant_memberships')
+      .select('user_id, role')
+      .eq('tenant_id', ctx.tenantId)
+      .eq('status', 'active'),
+    admin
+      .from('profiles')
+      .select('id, full_name, email')
+      .eq('status', 'active'),
   ]);
 
-  const portfolio: CustomerPortfolioItem[] = (customers || []).map((c: any) => {
+  const actor = {
+    userId: ctx.user.id,
+    role: ctx.role,
+    tenantId: ctx.tenantId,
+    isPlatformAdmin: ctx.isPlatformAdmin,
+  };
+  const profileMap = new Map((profiles || []).map((p: any) => [p.id, p]));
+  const professionals = (members || [])
+    .filter((m: any) => m.role !== 'client')
+    .map((m: any) => {
+      const p: any = profileMap.get(m.user_id);
+      return {
+        id: m.user_id,
+        full_name: p?.full_name || p?.email || 'Profissional',
+        role: m.role,
+      };
+    });
+
+  const portfolio: CustomerPortfolioItem[] = (customers || []).map((rawC: any) => {
+    const c = sanitizeCustomerForActor(rawC, actor, org.segment);
     const cleanPhone = String(c.phone || '').replace(/\D/g, '');
     const lowerName = String(c.name || '').trim().toLowerCase();
 
@@ -78,7 +109,6 @@ export default async function ClientesPage() {
     };
   });
 
-  const org = await getOrganizationSettings(ctx.tenantId);
   const skill = getBusinessSkill(org.segment, org.slug);
 
   return (
@@ -88,7 +118,13 @@ export default async function ClientesPage() {
           title={skill.labels.portfolioTitle}
           description={`Base de ${skill.labels.customers.toLowerCase()} da empresa com dados fiscais (CPF/CNPJ), contato rápido e histórico.`}
         />
-        <ClientesManager initialCustomers={portfolio} segment={org.segment} />
+        <ClientesManager
+          initialCustomers={portfolio}
+          segment={org.segment}
+          currentUserId={ctx.user.id}
+          userRole={ctx.role}
+          professionals={professionals}
+        />
       </div>
     </AppShell>
   );

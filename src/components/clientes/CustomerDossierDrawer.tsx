@@ -49,11 +49,16 @@ interface Props {
     cpf_cnpj?: string;
     notes?: string;
     share_token?: string | null;
+    assigned_professional_id?: string | null;
     metadata?: Record<string, any>;
   };
   segment?: string;
+  currentUserId?: string;
+  userRole?: string;
+  professionals?: Array<{ id: string; full_name: string; role: string }>;
   onClose: () => void;
   onPackageUpdated?: (pkg: ActivePackage) => void;
+  onProfessionalAssigned?: (professionalId: string) => void;
 }
 
 const STATUS_BADGE = {
@@ -62,12 +67,42 @@ const STATUS_BADGE = {
   atencao: { label: 'Ponto de Atenção', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
 };
 
-export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpdated }: Props) {
+export function CustomerDossierDrawer({
+  customer,
+  segment,
+  currentUserId,
+  userRole,
+  professionals = [],
+  onClose,
+  onPackageUpdated,
+  onProfessionalAssigned,
+}: Props) {
   const isEdu = segment === 'educacao';
   const isHealth = segment === 'saude_estetica';
   const isWellness = segment === 'beleza_bem_estar';
   const supportsPackages = isEdu || isHealth || isWellness || Boolean(customer.metadata?.active_package);
   const unitLabel = isEdu ? 'aulas' : 'sessões';
+
+  const initialAssignedProf =
+    customer.assigned_professional_id ||
+    (typeof customer.metadata?.assigned_professional_id === 'string'
+      ? customer.metadata.assigned_professional_id
+      : '');
+  const [assignedProfId, setAssignedProfId] = useState<string>(initialAssignedProf);
+  const [pickProfId, setPickProfId] = useState<string>(professionals[0]?.id || currentUserId || '');
+  const [assigningProf, setAssigningProf] = useState(false);
+  const [assignProfMsg, setAssignProfMsg] = useState<string | null>(null);
+
+  const canAccessClinical = !isHealth || (Boolean(assignedProfId) && assignedProfId === currentUserId);
+  const canAssignProf = !assignedProfId || userRole === 'owner' || userRole === 'admin';
+  const assignedProfName =
+    professionals.find((p) => p.id === assignedProfId)?.full_name ||
+    (assignedProfId === currentUserId ? 'Você' : 'Profissional vinculado');
+
+  const [patientPayments, setPatientPayments] = useState<any[]>([]);
+  const [showPayForm, setShowPayForm] = useState(false);
+  const [payForm, setPayForm] = useState({ description: 'Sessão / Consulta', amount: '150', paymentMethod: 'PIX' });
+  const [savingPay, setSavingPay] = useState(false);
 
   const [activePackage, setActivePackage] = useState<ActivePackage | null>(
     (customer.metadata?.active_package as ActivePackage) || null
@@ -120,6 +155,11 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
 
   useEffect(() => {
     let active = true;
+    if (!canAccessClinical) {
+      setLoading(false);
+      setRecords([]);
+      return;
+    }
     setLoading(true);
     fetch(`/api/customers/records?customerId=${encodeURIComponent(customer.id)}`)
       .then((r) => r.json())
@@ -135,7 +175,71 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
     return () => {
       active = false;
     };
-  }, [customer.id]);
+  }, [customer.id, canAccessClinical]);
+
+  useEffect(() => {
+    if (!isHealth) return;
+    let active = true;
+    fetch(`/api/financial/patient-payments?customerId=${encodeURIComponent(customer.id)}`)
+      .then((r) => (r.ok ? r.json() : { payments: [] }))
+      .then((d) => {
+        if (active && Array.isArray(d?.payments)) setPatientPayments(d.payments);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [customer.id, isHealth]);
+
+  async function handleAssignProfessional() {
+    if (!pickProfId) return;
+    setAssigningProf(true);
+    setAssignProfMsg(null);
+    try {
+      const res = await fetch('/api/customers/assign-professional', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customerId: customer.id, professionalId: pickProfId }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setAssignProfMsg(json?.error || 'Erro ao vincular profissional.');
+      } else {
+        setAssignedProfId(pickProfId);
+        onProfessionalAssigned?.(pickProfId);
+        setAssignProfMsg('Profissional responsável vinculado.');
+      }
+    } catch {
+      setAssignProfMsg('Erro de conexão ao vincular profissional.');
+    } finally {
+      setAssigningProf(false);
+    }
+  }
+
+  async function handleSavePatientPayment(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPay(true);
+    try {
+      const res = await fetch('/api/financial/patient-payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerId: customer.id,
+          description: payForm.description,
+          amount: Number(payForm.amount),
+          paymentMethod: payForm.paymentMethod,
+          markPaid: true,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json?.payment) {
+        setPatientPayments((prev) => [json.payment, ...prev]);
+        setShowPayForm(false);
+      }
+    } finally {
+      setSavingPay(false);
+    }
+  }
 
   async function handleTranscribePhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -347,8 +451,125 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
             </div>
           )}
 
-          {/* Ficha Clínica / Anamnese (Clínicas, Psicologia & Saúde — Sigilo Interno) */}
+          {/* Controle de Sigilo & Vínculo do Profissional Responsável (Clínicas) */}
+          {isHealth && !canAccessClinical && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-2.5">
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-amber-950">
+                    {!assignedProfId
+                      ? 'Prontuário sem profissional responsável vinculado'
+                      : `Prontuário sob responsabilidade de ${assignedProfName}`}
+                  </p>
+                  <p className="text-[11px] text-amber-900">
+                    {!assignedProfId
+                      ? 'Vincule o profissional responsável abaixo. As anotações clínicas e a anamnese permanecem ocultas até a vinculação e são legíveis apenas pelo profissional atribuído.'
+                      : 'Por sigilo ético/clínico, somente o profissional responsável pode abrir a anamnese e as evoluções privadas deste paciente.'}
+                  </p>
+                </div>
+              </div>
+              {assignProfMsg && (
+                <p className="text-[11px] font-medium text-amber-900 bg-white/80 rounded px-2 py-1">{assignProfMsg}</p>
+              )}
+              {canAssignProf && professionals.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <select
+                    value={pickProfId}
+                    onChange={(e) => setPickProfId(e.target.value)}
+                    aria-label="Selecionar profissional responsável"
+                    className="flex-1 min-w-[180px] h-8 px-2.5 text-xs rounded-lg border border-amber-300 bg-white text-slate-800"
+                  >
+                    {professionals.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.full_name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={assigningProf || !pickProfId}
+                    onClick={handleAssignProfessional}
+                    className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold disabled:opacity-50"
+                  >
+                    {assigningProf ? 'Vinculando...' : 'Vincular Profissional'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Pagamentos do Paciente (Recepção & Profissional sem expor caixa global) */}
           {isHealth && (
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-900">Pagamentos do Paciente</span>
+                <button
+                  type="button"
+                  onClick={() => setShowPayForm((v) => !v)}
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700"
+                >
+                  {showPayForm ? 'Fechar' : '+ Registrar Pagamento'}
+                </button>
+              </div>
+              {showPayForm && (
+                <form onSubmit={handleSavePatientPayment} className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                  <input
+                    type="text"
+                    required
+                    value={payForm.description}
+                    onChange={(e) => setPayForm({ ...payForm, description: e.target.value })}
+                    placeholder="Descrição"
+                    className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    value={payForm.amount}
+                    onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
+                    placeholder="Valor R$"
+                    className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+                  />
+                  <div className="flex gap-1.5">
+                    <select
+                      value={payForm.paymentMethod}
+                      onChange={(e) => setPayForm({ ...payForm, paymentMethod: e.target.value })}
+                      className="flex-1 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                    >
+                      <option value="PIX">PIX</option>
+                      <option value="Dinheiro">Dinheiro</option>
+                      <option value="Cartão de Crédito">Cartão</option>
+                    </select>
+                    <button
+                      type="submit"
+                      disabled={savingPay}
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold"
+                    >
+                      {savingPay ? '...' : 'Salvar'}
+                    </button>
+                  </div>
+                </form>
+              )}
+              {patientPayments.length === 0 ? (
+                <p className="text-[11px] text-slate-500">Nenhum pagamento registrado para este paciente.</p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {patientPayments.slice(0, 4).map((p) => (
+                    <div key={p.id} className="py-1.5 flex items-center justify-between text-[11px]">
+                      <span className="text-slate-700 truncate">{p.description} · {p.payment_method || 'PIX'}</span>
+                      <span className="font-bold text-emerald-700 shrink-0">
+                        R$ {Number(p.amount || 0).toFixed(2).replace('.', ',')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Ficha Clínica / Anamnese (Clínicas, Psicologia & Saúde — Sigilo Interno) */}
+          {isHealth && canAccessClinical && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-emerald-950 font-semibold">
@@ -656,14 +877,16 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
 
           {/* Barra de ações: Novo Registro + Compartilhar com Pais/Cliente */}
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setShowForm((v) => !v)}
-              className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              {isEdu ? 'Registrar Aula / Evolução' : isHealth ? 'Registrar Sessão' : 'Novo Registro / Laudo'}
-            </button>
+            {canAccessClinical && (
+              <button
+                type="button"
+                onClick={() => setShowForm((v) => !v)}
+                className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {isEdu ? 'Registrar Aula / Evolução' : isHealth ? 'Registrar Sessão' : 'Novo Registro / Laudo'}
+              </button>
+            )}
 
             {waShareUrl && (
               <a
@@ -699,30 +922,39 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
           {/* Formulário Novo Registro */}
           {showForm && (
             <form onSubmit={handleSave} className="rounded-xl border border-sky-200 bg-sky-50/40 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-sky-200/70">
-                <span className="text-[11px] font-semibold text-sky-900">
-                  Escreveu no papel? Tire foto que a IA transcreve aqui:
-                </span>
-                <label className="h-8 px-3 rounded-lg bg-white border border-sky-300 hover:bg-sky-50 text-sky-800 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
-                  {transcribing ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Lendo caderno...
-                    </>
-                  ) : (
-                    <>
-                      <Camera className="w-3.5 h-3.5" /> Foto da Anotação (IA)
-                    </>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    disabled={transcribing}
-                    onChange={handleTranscribePhoto}
-                    className="hidden"
-                  />
-                </label>
-              </div>
+              {isHealth ? (
+                <div className="flex items-center gap-2 pb-2 border-b border-emerald-200/70 text-[11px] text-emerald-900 bg-emerald-50/70 rounded-lg px-2.5 py-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <span>
+                    <strong>Sigilo clínico:</strong> a transcrição automática por IA está desativada por padrão para prontuários de saúde.
+                  </span>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-sky-200/70">
+                  <span className="text-[11px] font-semibold text-sky-900">
+                    Escreveu no papel? Tire foto que a IA transcreve aqui:
+                  </span>
+                  <label className="h-8 px-3 rounded-lg bg-white border border-sky-300 hover:bg-sky-50 text-sky-800 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                    {transcribing ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Lendo caderno...
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-3.5 h-3.5" /> Foto da Anotação (IA)
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      disabled={transcribing}
+                      onChange={handleTranscribePhoto}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              )}
               {error && (
                 <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-rose-800">
                   {error}
@@ -850,7 +1082,7 @@ export function CustomerDossierDrawer({ customer, segment, onClose, onPackageUpd
           )}
 
           {/* Lista de Registros */}
-          {loading ? (
+          {!canAccessClinical ? null : loading ? (
             <div className="py-10 flex items-center justify-center gap-2 text-slate-400">
               <Loader2 className="w-4 h-4 animate-spin" /> Carregando histórico...
             </div>

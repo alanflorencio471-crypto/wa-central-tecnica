@@ -4,6 +4,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Calendar } from 'lucide-react';
 import AgendaManager from './AgendaManager';
 import { getAgendaConfig } from '@/lib/agenda-config-server';
+import { getOrganizationSettings } from '@/lib/organization';
 
 export const metadata = {
   title: 'Agenda & Escala | WA Central Técnica',
@@ -26,6 +27,7 @@ export default async function AgendaPage() {
     { data: userRoles },
     authUsersRes,
     agendaConfig,
+    org,
   ] = await Promise.all([
     admin
       .from('work_orders')
@@ -47,6 +49,7 @@ export default async function AgendaPage() {
     admin.from('user_roles').select('user_id, role'),
     admin.auth.admin.listUsers({ perPage: 200 }),
     getAgendaConfig(admin, tenantId),
+    getOrganizationSettings(tenantId),
   ]);
 
   const tenantMemberRoles = new Map<string, string>(
@@ -96,14 +99,21 @@ export default async function AgendaPage() {
         (p.role === 'technician' && !SEED_NON_TECH.has((p.email || '').toLowerCase()))
     );
 
+  const isEdu = org.segment === 'educacao';
+  const isHealth = org.segment === 'saude_estetica';
+  const pageTitle = isEdu ? 'Agenda de Aulas' : isHealth ? 'Agenda de Sessões' : 'Agenda & Escala';
+  const pageSubtitle = isEdu
+    ? 'Organize horários livres, marque aulas para alunos e acompanhe presenças.'
+    : isHealth
+    ? 'Organize horários livres, marque sessões e acompanhe atendimentos.'
+    : 'Defina datas, aloque técnicos e configure sua disponibilidade de atendimento.';
+
   return (
     <AppShell userName={profile.full_name} role={role}>
       <div className="space-y-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Agenda & Escala</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Defina datas, aloque técnicos e configure sua disponibilidade de atendimento.
-          </p>
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">{pageTitle}</h1>
+          <p className="text-xs text-slate-500 mt-0.5">{pageSubtitle}</p>
         </div>
 
         <AgendaManager

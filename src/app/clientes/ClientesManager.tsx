@@ -46,9 +46,15 @@ function brl(v: number) {
 export function ClientesManager({
   initialCustomers,
   segment,
+  currentUserId,
+  userRole,
+  professionals = [],
 }: {
   initialCustomers: CustomerPortfolioItem[];
   segment?: string;
+  currentUserId?: string;
+  userRole?: string;
+  professionals?: Array<{ id: string; full_name: string; role: string }>;
 }) {
   const { tenant } = useTenant();
   const skill = getBusinessSkill(segment || tenant?.segment, tenant?.slug);
@@ -302,9 +308,19 @@ export function ClientesManager({
       {filtered.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-2">
           <Users className="w-8 h-8 text-slate-300 mx-auto" />
-          <p className="text-sm font-semibold text-slate-700">Nenhum cliente encontrado</p>
+          <p className="text-sm font-semibold text-slate-700">
+            {tenant?.segment === 'educacao'
+              ? 'Nenhum aluno encontrado'
+              : tenant?.segment === 'saude_estetica'
+              ? 'Nenhum paciente encontrado'
+              : 'Nenhum cliente encontrado'}
+          </p>
           <p className="text-xs text-slate-500">
-            Cadastre seus clientes manualmente ou aprove orçamentos para montar o portfólio automaticamente.
+            {tenant?.segment === 'educacao'
+              ? 'Cadastre seus alunos e responsáveis manualmente ou importe sua lista em Excel/CSV.'
+              : tenant?.segment === 'saude_estetica'
+              ? 'Cadastre seus pacientes manualmente ou importe sua lista em Excel/CSV.'
+              : 'Cadastre seus clientes manualmente ou aprove orçamentos para montar o portfólio automaticamente.'}
           </p>
         </div>
       ) : (
@@ -329,9 +345,25 @@ export function ClientesManager({
                     )}
                     {c.workOrdersCount > 0 && (
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
-                        <Wrench className="w-2.5 h-2.5" /> {c.workOrdersCount} OS
+                        <Wrench className="w-2.5 h-2.5" /> {c.workOrdersCount}{' '}
+                        {tenant?.segment === 'educacao'
+                          ? 'aulas'
+                          : tenant?.segment === 'saude_estetica'
+                          ? 'sessões'
+                          : 'OS'}
                       </span>
                     )}
+                    {(c as any)?.metadata?.active_package &&
+                      typeof (c as any).metadata.active_package.total_sessions === 'number' && (() => {
+                        const pkg = (c as any).metadata.active_package;
+                        const rem = Math.max(0, pkg.total_sessions - (Number(pkg.used_sessions) || 0));
+                        return (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            Restam {rem}/{pkg.total_sessions}{' '}
+                            {tenant?.segment === 'educacao' ? 'aulas' : 'sessões'}
+                          </span>
+                        );
+                      })()}
                   </div>
                   <p className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     {c.city && (
@@ -596,7 +628,24 @@ export function ClientesManager({
         <CustomerDossierDrawer
           customer={dossierCustomer}
           segment={segment}
+          currentUserId={currentUserId}
+          userRole={userRole}
+          professionals={professionals}
           onClose={() => setDossierCustomer(null)}
+          onProfessionalAssigned={(profId) => {
+            setCustomers((prev) =>
+              prev.map((item) =>
+                item.id === dossierCustomer.id
+                  ? { ...item, metadata: { ...(item.metadata || {}), assigned_professional_id: profId } }
+                  : item
+              )
+            );
+            setDossierCustomer((prev) =>
+              prev
+                ? { ...prev, metadata: { ...(prev.metadata || {}), assigned_professional_id: profId } }
+                : prev
+            );
+          }}
           onPackageUpdated={(pkg) => {
             setCustomers((prev) =>
               prev.map((item) =>

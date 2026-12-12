@@ -121,33 +121,42 @@ export async function POST(request: Request) {
     const principal = analise.aparelhos[0];
     const qtdTotal = analise.aparelhos.reduce((s, a) => s + (a.qtd || 1), 0);
 
-    // 1. Cadastra ou atualiza o cliente
+    const authCtx = await getAuthenticatedUserContext();
+    let tenantId = authCtx?.tenantId || '';
+    if (!tenantId && typeof body.tenantSlug === 'string' && body.tenantSlug.trim()) {
+      const { data: tRow } = await supabase
+        .from('tenants')
+        .select('id')
+        .eq('slug', body.tenantSlug.trim().toLowerCase())
+        .maybeSingle();
+      if (tRow?.id) tenantId = tRow.id;
+    }
+    if (!tenantId) tenantId = '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
+
+    // 1. Cadastra ou vincula cliente existente no tenant (SEM sobrescrever nome de familiar/cadastro antigo!)
     let customerId: string | null = null;
     if (cleanPhone) {
-      const { data: existing } = await supabase.from('customers').select('id').eq('phone', cleanPhone).maybeSingle();
+      const { data: existing } = await supabase
+        .from('customers')
+        .select('id')
+        .eq('tenant_id', tenantId)
+        .eq('phone', cleanPhone)
+        .limit(1)
+        .maybeSingle();
       if (existing) {
         customerId = existing.id;
-        await supabase
-          .from('customers')
-          .update({ name: nome, city: cidade, updated_at: new Date().toISOString() })
-          .eq('id', customerId);
       } else {
         const custData: any = {
           name: nome,
           phone: cleanPhone,
           city: cidade,
-          address: tipoLocal,
+          address: body.endereco || tipoLocal || '',
         };
-        let { data: novo, error: cErr } = await supabase
+        const { data: novo } = await supabase
           .from('customers')
-          .insert({ ...custData, tenant_id: '631cc317-1b0e-4ab7-b222-cd61a51cce8c' })
+          .insert({ ...custData, tenant_id: tenantId })
           .select('id')
           .single();
-
-        if (cErr) {
-          const retry = await supabase.from('customers').insert(custData).select('id').single();
-          novo = retry.data;
-        }
         if (novo) customerId = novo.id;
       }
     }
@@ -171,12 +180,12 @@ export async function POST(request: Request) {
         desc: `${servico || a.servico}${a.marca ? ' — ' + a.marca : ''}${a.btus ? ' ' + a.btus + ' BTUs' : ''}`,
         ...a,
       })),
-      notes: JSON.stringify({ ...analise, tipoLocal, periodo, raw }),
+      notes: JSON.stringify({ ...analise, tipoLocal, periodo, raw, endereco_instalacao: body.endereco || undefined }),
     };
 
     let { data: newQuote, error: quoteError } = await supabase
       .from('quotes')
-      .insert({ ...quotePayload, tenant_id: '631cc317-1b0e-4ab7-b222-cd61a51cce8c' })
+      .insert({ ...quotePayload, tenant_id: tenantId })
       .select('*')
       .single();
 

@@ -79,7 +79,8 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
     return null;
   }
 
-  const { data: profile } = await supabase
+  const admin = createAdminSupabase();
+  const { data: profile } = await admin
     .from('profiles')
     .select('*')
     .eq('id', user.id)

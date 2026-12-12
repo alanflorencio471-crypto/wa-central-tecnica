@@ -248,7 +248,13 @@ export function AppShell({ children, userName, role }: AppShellProps) {
           { href: '/dashboard', label: 'Hoje', icon: Home },
           { href: '/orcamentos', label: 'Comercial', icon: Briefcase },
           { href: '/agenda', label: 'Agenda', icon: Calendar },
-          { href: '/ordens-servico', label: 'OS', icon: ClipboardList },
+          tenant.segment === 'educacao' || tenant.segment === 'saude_estetica'
+            ? {
+                href: '/clientes',
+                label: tenant.segment === 'educacao' ? 'Alunos' : 'Pacientes',
+                icon: Users,
+              }
+            : { href: '/ordens-servico', label: 'OS', icon: ClipboardList },
         ];
 
   const roleLabel =
@@ -306,10 +312,15 @@ export function AppShell({ children, userName, role }: AppShellProps) {
           ) : (
             <div className="flex items-center gap-2.5">
               <div
-                className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-xs"
-                style={{ backgroundColor: tenant.primary_color || '#0B2545' }}
+                className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-xs overflow-hidden"
+                style={{ backgroundColor: tenant.logo_url ? '#ffffff' : (tenant.primary_color || '#0B2545') }}
               >
-                <Snowflake className="w-5 h-5 text-sky-400" />
+                {tenant.logo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={tenant.logo_url} alt={tenant.company_name || 'Logo'} className="w-full h-full object-contain p-1" />
+                ) : (
+                  <Snowflake className="w-5 h-5 text-sky-400" />
+                )}
               </div>
               <div className="min-w-0">
                 <span className="font-bold text-xs tracking-tight text-slate-900 block truncate">

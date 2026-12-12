@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { isAdminOrCommercial } from '@/lib/security';
+import { getOrganizationSettings } from '@/lib/organization';
+import { canReadOrWriteClinicalData } from '@/lib/clinical-access';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-  if (!isAdminOrCommercial(ctx.role)) {
+  const isClinicalUser = ctx.user?.user_metadata?.is_clinical_professional === true;
+  if (!isAdminOrCommercial(ctx.role) && !isClinicalUser) {
     return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
   }
 
@@ -19,15 +22,27 @@ export async function POST(req: NextRequest) {
     }
 
     const admin = createAdminSupabase();
-    const { data: customer, error: custErr } = await admin
-      .from('customers')
-      .select('id, metadata')
-      .eq('id', customerId)
-      .eq('tenant_id', ctx.tenantId)
-      .single();
+    const [{ data: customer, error: custErr }, org] = await Promise.all([
+      admin
+        .from('customers')
+        .select('*')
+        .eq('id', customerId)
+        .eq('tenant_id', ctx.tenantId)
+        .single(),
+      getOrganizationSettings(ctx.tenantId),
+    ]);
 
     if (custErr || !customer) {
       return NextResponse.json({ error: 'Paciente/cliente não encontrado.' }, { status: 404 });
+    }
+
+    const access = canReadOrWriteClinicalData(
+      { userId: ctx.user.id, role: ctx.role, tenantId: ctx.tenantId, isPlatformAdmin: ctx.isPlatformAdmin },
+      customer,
+      org.segment
+    );
+    if (!access.allowed) {
+      return NextResponse.json({ error: access.reason || 'Acesso clínico negado.' }, { status: 403 });
     }
 
     const anamnesis = {

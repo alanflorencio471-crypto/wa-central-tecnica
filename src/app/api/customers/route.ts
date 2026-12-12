@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { isAdminOrCommercial } from '@/lib/security';
+import { getOrganizationSettings } from '@/lib/organization';
+import { sanitizeCustomerForActor } from '@/lib/clinical-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,15 +14,26 @@ export async function GET() {
   }
 
   const admin = createAdminSupabase();
-  const { data, error } = await admin
-    .from('customers')
-    .select('*')
-    .eq('tenant_id', ctx.tenantId)
-    .order('created_at', { ascending: false })
-    .limit(500);
+  const [{ data, error }, org] = await Promise.all([
+    admin
+      .from('customers')
+      .select('*')
+      .eq('tenant_id', ctx.tenantId)
+      .order('created_at', { ascending: false })
+      .limit(500),
+    getOrganizationSettings(ctx.tenantId),
+  ]);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ customers: data || [] });
+  const actor = {
+    userId: ctx.user.id,
+    role: ctx.role,
+    tenantId: ctx.tenantId,
+    isPlatformAdmin: ctx.isPlatformAdmin,
+  };
+  return NextResponse.json({
+    customers: (data || []).map((c: any) => sanitizeCustomerForActor(c, actor, org.segment)),
+  });
 }
 
 export async function POST(req: NextRequest) {

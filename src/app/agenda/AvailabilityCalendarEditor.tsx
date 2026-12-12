@@ -53,6 +53,7 @@ function toIsoDate(year: number, month0: number, day: number) {
 export default function AvailabilityCalendarEditor({
   initialConfig,
   orders = [],
+  onRequestBook,
 }: {
   initialConfig: AgendaAvailabilityConfig;
   orders?: Array<{
@@ -61,6 +62,7 @@ export default function AvailabilityCalendarEditor({
     scheduled_for?: string | null;
     status: string;
   }>;
+  onRequestBook?: (date: string) => void;
 }) {
   const { tenant } = useTenant();
   const isExactTimeSegment =
@@ -350,10 +352,24 @@ export default function AvailabilityCalendarEditor({
           {/* Horários e Vagas deste Dia */}
           {!selEffective.closed && (
             isExactTimeSegment ? (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-amber-900 leading-snug">
+                    <strong>Modo Bloqueio:</strong> clique em um horário abaixo apenas para bloquear ou liberar a vaga.
+                  </p>
+                  {onRequestBook && (
+                    <button
+                      type="button"
+                      onClick={() => onRequestBook(selectedDate)}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold shrink-0 transition"
+                    >
+                      + {tenant?.segment === 'educacao' ? 'Marcar Aula neste dia' : 'Marcar Sessão neste dia'}
+                    </button>
+                  )}
+                </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Horários do Dia (clique para bloquear/liberar)
+                    Bloquear / Liberar Horários
                   </span>
                   <span className="text-[11px] font-semibold text-emerald-700">
                     {selEffective.freeHoursCount} livres
