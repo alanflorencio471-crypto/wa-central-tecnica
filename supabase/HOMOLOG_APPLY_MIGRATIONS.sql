@@ -404,3 +404,12 @@ CREATE INDEX IF NOT EXISTS idx_fp_entry ON public.financial_payments (tenant_id,
 CREATE UNIQUE INDEX IF NOT EXISTS idx_fp_legacy_once
   ON public.financial_payments (tenant_id, entry_id)
   WHERE source = 'legacy_migration';
+
+ALTER TABLE public.financial_entry_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.financial_payments ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.financial_entry_items FROM anon, authenticated;
+REVOKE ALL ON public.financial_payments FROM anon, authenticated;
+
+GRANT ALL ON public.financial_entry_items TO service_role;
+GRANT ALL ON public.financial_payments TO service_role;
