@@ -96,7 +96,7 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
   let isPlatformAdmin = user.app_metadata?.is_platform_admin === true;
   if (!isPlatformAdmin) {
     try {
-      const { data: pa } = await supabase
+      const { data: pa } = await admin
         .from('platform_admins')
         .select('user_id')
         .eq('user_id', user.id)
@@ -114,7 +114,7 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
   let tenantId: string | null = null;
 
   try {
-    const { data: rows, error: mErr } = await supabase
+    const { data: rows, error: mErr } = await admin
       .from('tenant_memberships')
       .select('tenant_id, role, status, tenants(id, slug, company_name, status)')
       .eq('user_id', user.id)
