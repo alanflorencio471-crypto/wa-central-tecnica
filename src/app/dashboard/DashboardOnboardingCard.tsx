@@ -39,8 +39,8 @@ export function DashboardOnboardingCard({
 
   const completedCount = (hasLogoOrWhatsapp ? 1 : 0) + (hasCustomers ? 1 : 0) + (linkCopied ? 1 : 0);
 
-  // Esconde se o usuário dispensou ou já completou os 3 passos
-  if (dismissed || completedCount === 3) return null;
+  // Esconde automaticamente para empresas que já estão operando (têm marca/WhatsApp e cadastros) ou quando dispensado
+  if (dismissed || (hasLogoOrWhatsapp && hasCustomers) || completedCount === 3) return null;
 
   const publicUrl =
     typeof window !== 'undefined'
@@ -63,25 +63,25 @@ export function DashboardOnboardingCard({
   }
 
   return (
-    <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-5 shadow-sm border border-slate-700/60">
+    <div className="bg-white text-slate-900 rounded-2xl p-4 border border-slate-200/90 shadow-2xs">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-300 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
             <Rocket className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-sm font-bold tracking-tight">
-              Primeiros Passos — {tenantName} ({completedCount}/3)
+            <h2 className="text-xs font-bold tracking-tight text-slate-900">
+              Configuração inicial — {tenantName} ({completedCount}/3)
             </h2>
-            <p className="text-[11px] text-slate-300 mt-0.5">
-              Complete estes 3 passos rápidos para deixar sua operação pronta para receber pedidos.
+            <p className="text-[11px] text-slate-500">
+              Finalize os passos abaixo para começar a receber pedidos.
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={handleDismiss}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition"
+          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
           title="Ocultar guia"
         >
           <X className="w-4 h-4" />
