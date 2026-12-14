@@ -225,16 +225,17 @@ export function ContractExecutiveSummaryTemplate({
         <div className="grid grid-cols-3 gap-4 items-center">
           <div className="col-span-1 border-r border-slate-200 pr-3">
             <span className="block text-[7.5pt] uppercase tracking-wider text-slate-500 font-semibold">
-              Investimento ({freqLabel})
+              Investimento Mensal
             </span>
             <p className="text-[16pt] font-bold tracking-tight mt-0.5" style={{ color: brandColor }}>
               {(Number(contract.monthly_amount) || 0).toLocaleString('pt-BR', {
                 style: 'currency',
                 currency: 'BRL',
               })}
+              <span className="text-[9pt] font-semibold text-slate-500">/mês</span>
             </p>
             <span className="text-[8pt] text-slate-500">
-              Mão de obra técnica especializada
+              Visitas: {freqLabel} · Mão de obra técnica
             </span>
           </div>
           <div className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-2 text-[8.5pt]">
