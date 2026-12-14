@@ -74,6 +74,8 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
   const [migrated, setMigrated] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tenants, setTenants] = useState<TenantRow[]>([]);
+  const [tenantSearch, setTenantSearch] = useState('');
+  const [tenantStatusFilter, setTenantStatusFilter] = useState<'todos' | 'atencao' | 'ativas'>('todos');
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [domains, setDomains] = useState<DomainRow[]>([]);
   const [showCreate, setShowCreate] = useState(false);
@@ -335,6 +337,44 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
         </div>
       </div>
 
+      {/* Barra de busca + filtro "Precisam de atenção" + selo de privacidade */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 flex-1">
+          <input
+            type="text"
+            value={tenantSearch}
+            onChange={(e) => setTenantSearch(e.target.value)}
+            placeholder="Buscar empresa ou slug..."
+            className="h-9 px-3 rounded-xl border border-slate-200 bg-white min-w-[200px] flex-1 max-w-xs"
+          />
+          {([
+            { id: 'todos', label: `Todas (${tenants.length})` },
+            {
+              id: 'atencao',
+              label: `Precisam de atenção (${tenants.filter((t) => t.status !== 'active').length})`,
+            },
+            { id: 'ativas', label: `Ativas (${tenants.filter((t) => t.status === 'active').length})` },
+          ] as const).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setTenantStatusFilter(f.id)}
+              className={`h-9 px-3 rounded-xl font-semibold border transition ${
+                tenantStatusFilter === f.id
+                  ? 'bg-slate-900 border-slate-900 text-white'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-xl">
+          <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+          Dados clínicos privados dos tenants bloqueados
+        </span>
+      </div>
+
       {/* Tabela de Empresas */}
       <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden">
         {loading ? (
@@ -358,7 +398,18 @@ export function SuperAdminManager({ isPlatformAdmin }: { isPlatformAdmin: boolea
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {tenants.map((t) => {
+                {tenants
+                  .filter((t) => {
+                    if (tenantStatusFilter === 'atencao' && t.status === 'active') return false;
+                    if (tenantStatusFilter === 'ativas' && t.status !== 'active') return false;
+                    const q = tenantSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      (t.company_name || '').toLowerCase().includes(q) ||
+                      (t.slug || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map((t) => {
                   const badge = STATUS_BADGE[t.status] || STATUS_BADGE.active;
                   return (
                     <tr key={t.id} className="hover:bg-slate-50/60">

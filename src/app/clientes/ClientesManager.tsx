@@ -60,6 +60,8 @@ export function ClientesManager({
   const skill = getBusinessSkill(segment || tenant?.segment, tenant?.slug);
   const [customers, setCustomers] = useState<CustomerPortfolioItem[]>(initialCustomers);
   const [search, setSearch] = useState('');
+  const [portfolioFilter, setPortfolioFilter] = useState<'todos' | 'renovacao' | 'ativos' | 'com_historico'>('todos');
+  const isEduOrHealth = (segment || tenant?.segment) === 'educacao' || (segment || tenant?.segment) === 'saude_estetica';
   const [modalOpen, setModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importText, setImportText] = useState('');
@@ -81,16 +83,35 @@ export function ClientesManager({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return customers;
-    return customers.filter(
-      (c) =>
+    return customers.filter((c) => {
+      if (portfolioFilter === 'renovacao') {
+        const pkg = c.metadata?.active_package;
+        if (!pkg || typeof pkg.total_sessions !== 'number') return false;
+        const rem = Math.max(0, pkg.total_sessions - (Number(pkg.used_sessions) || 0));
+        if (rem > 2) return false;
+      } else if (portfolioFilter === 'ativos') {
+        if (isEduOrHealth) {
+          if (!c.metadata?.active_package?.total_sessions) return false;
+        } else if (c.quotesCount <= 0) {
+          return false;
+        }
+      } else if (portfolioFilter === 'com_historico') {
+        if (c.workOrdersCount <= 0 && c.totalRevenue <= 0) return false;
+      }
+
+      if (!q) return true;
+      const guardian = String(c.metadata?.guardian_name || '').toLowerCase();
+      return (
         c.name.toLowerCase().includes(q) ||
+        guardian.includes(q) ||
+        (c.notes || '').toLowerCase().includes(q) ||
         (c.cpf_cnpj || '').toLowerCase().includes(q) ||
         (c.phone || '').includes(q) ||
         (c.city || '').toLowerCase().includes(q) ||
         (c.email || '').toLowerCase().includes(q)
-    );
-  }, [customers, search]);
+      );
+    });
+  }, [customers, search, portfolioFilter, isEduOrHealth]);
 
   const parsedImportRows = useMemo(() => {
     const lines = importText
@@ -269,6 +290,36 @@ export function ClientesManager({
             {brl(totalPortfolioRevenue)}
           </strong>
         </div>
+      </div>
+
+      {/* Filtros rápidos de portfólio */}
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        {(isEduOrHealth
+          ? [
+              { id: 'todos', label: `Todos (${customers.length})` },
+              { id: 'renovacao', label: 'Pacote acabando (≤2)' },
+              { id: 'ativos', label: 'Com pacote ativo' },
+              { id: 'com_historico', label: 'Com histórico' },
+            ]
+          : [
+              { id: 'todos', label: `Todos (${customers.length})` },
+              { id: 'com_historico', label: 'Com OS / Receita' },
+              { id: 'ativos', label: 'Com Orçamentos' },
+            ]
+        ).map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => setPortfolioFilter(f.id as any)}
+            className={`h-8 px-3 rounded-xl font-semibold border transition ${
+              portfolioFilter === f.id
+                ? 'bg-slate-900 border-slate-900 text-white'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
 
       {/* Barra de busca + Novo Cliente */}
