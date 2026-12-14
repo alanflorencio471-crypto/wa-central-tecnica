@@ -17,6 +17,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [brand, setBrand] = useState<{
+    id?: string;
     name: string;
     logoUrl: string | null;
     primaryColor: string;
@@ -32,6 +33,7 @@ export default function LoginPage() {
         .then((d) => {
           if (d?.company_name) {
             setBrand({
+              id: d.id || undefined,
               name: d.company_name,
               logoUrl: d.logo_url || null,
               primaryColor: d.primary_color || '#0F172A',
@@ -60,17 +62,13 @@ export default function LoginPage() {
         return;
       }
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('status')
-        .eq('id', data.user.id)
-        .single();
-
-      if (!profile || profile.status === 'blocked') {
-        await supabase.auth.signOut();
-        setErrorMsg('Acesso bloqueado ou pendente de ativação pelo administrador.');
-        setLoading(false);
-        return;
+      // Se entrou pelo link próprio da empresa (?empresa=slug), fixa o ambiente dela na sessão
+      if (brand?.id) {
+        await fetch('/api/tenants/switch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tenantId: brand.id }),
+        }).catch(() => {});
       }
 
       router.push('/dashboard');
