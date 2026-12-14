@@ -474,7 +474,9 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
                 >
                   <div>
                     <p className="font-semibold leading-tight">
-                      {c.end_client_name} · {c.partner_name}
+                      {c.end_client_name && c.end_client_name !== c.partner_name
+                        ? `${c.end_client_name} · ${c.partner_name}`
+                        : c.partner_name || c.end_client_name}
                     </p>
                     <p className={`text-[10px] ${isSel ? 'text-slate-300' : 'text-slate-400'}`}>
                       {c.contract_number} · R$ {Number(c.monthly_amount).toLocaleString('pt-BR')}/mês
