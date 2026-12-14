@@ -17,7 +17,38 @@ import { ContractExecutiveSummaryTemplate } from '@/components/contracts/Contrac
 import { DocumentToolbar, type DocumentFormat } from './DocumentToolbar';
 import { ContractAccessGate } from './ContractAccessGate';
 
+import type { Metadata } from 'next';
+
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: { id?: string; token?: string };
+}): Promise<Metadata> {
+  try {
+    const contract = await getServiceContractByIdOrToken({
+      id: searchParams.id,
+      token: searchParams.token,
+    });
+    if (!contract) return { title: 'Documento de Contrato' };
+    const org = await getOrganizationSettings(contract.tenant_id || 'wa-climatizacao');
+    const company = org.company_name || 'W.A. Climatização';
+    const title = `${company} — Contrato ${contract.contract_number}`;
+    const description = contract.title || `Proposta e Contrato de Prestação de Serviços — ${contract.partner_name}`;
+    return {
+      title,
+      description,
+      openGraph: {
+        title,
+        description,
+        siteName: company,
+      },
+    };
+  } catch {
+    return { title: 'Documento de Contrato' };
+  }
+}
 
 export default async function ContratoDocumentoPage({
   searchParams,
