@@ -1,0 +1,570 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  Lightbulb,
+  Pause,
+  Play,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
+import {
+  CHILD_FEELING_META,
+  ChildFeeling,
+  EarnedBadge,
+  FORMAT_META,
+  Mission,
+  PARENT_TAG_META,
+  ParentTag,
+  SpeechRate,
+  StepTelemetry,
+  TimeOfDay,
+} from '@/lib/learning-trails';
+import { speakPtBr, stopSpeech } from '@/lib/speech-ptbr';
+
+export function TrilhaRunnerClient({
+  token,
+  childName,
+  companyName,
+  primaryColor,
+  initialMissions,
+  initialReviews,
+  initialBadges,
+}: {
+  token: string;
+  childName: string;
+  companyName: string;
+  primaryColor: string;
+  initialMissions: Mission[];
+  initialReviews: Mission[];
+  initialBadges: EarnedBadge[];
+}) {
+  const [missions, setMissions] = useState<Mission[]>(initialMissions);
+  const [reviews, setReviews] = useState<Mission[]>(initialReviews);
+  const [badges, setBadges] = useState<EarnedBadge[]>(initialBadges);
+  const [speechRate, setSpeechRate] = useState<SpeechRate>(1);
+
+  // Estado da missão ativa (1 foco por tela)
+  const [activeMission, setActiveMission] = useState<Mission | null>(null);
+  const [phase, setPhase] = useState<'trick' | 'steps' | 'child_checkin' | 'parent_log'>('trick');
+  const [stepIdx, setStepIdx] = useState(0);
+  const [focusMode, setFocusMode] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+  const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
+  const [attempts, setAttempts] = useState(0);
+  const [optionChanges, setOptionChanges] = useState(0);
+  const [audioReplays, setAudioReplays] = useState(0);
+  const [stepSolved, setStepSolved] = useState(false);
+  const [collectedTelemetry, setCollectedTelemetry] = useState<StepTelemetry[]>([]);
+
+  // Fechamento em 2 passos
+  const [childFeeling, setChildFeeling] = useState<ChildFeeling | undefined>(undefined);
+  const [parentTags, setParentTags] = useState<ParentTag[]>([]);
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('tarde');
+  const [parentNote, setParentNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const stepStartRef = useRef<number>(Date.now());
+  const firstActionMsRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => stopSpeech();
+  }, []);
+
+  function startMission(m: Mission) {
+    stopSpeech();
+    setActiveMission(m);
+    setPhase('trick');
+    setStepIdx(0);
+    setShowHint(false);
+    setSelectedOpt(null);
+    setAttempts(0);
+    setOptionChanges(0);
+    setAudioReplays(0);
+    setStepSolved(false);
+    setCollectedTelemetry([]);
+    setChildFeeling(undefined);
+    setParentTags([]);
+    setParentNote('');
+  }
+
+  function beginSteps() {
+    stopSpeech();
+    setPhase('steps');
+    stepStartRef.current = Date.now();
+    firstActionMsRef.current = null;
+  }
+
+  function handleSelectOption(idx: number) {
+    if (!activeMission || stepSolved || paused) return;
+    const step = activeMission.steps[stepIdx];
+    const now = Date.now();
+    if (firstActionMsRef.current === null) {
+      firstActionMsRef.current = now - stepStartRef.current;
+    }
+    if (selectedOpt !== null && selectedOpt !== idx) {
+      setOptionChanges((c) => c + 1);
+    }
+    setSelectedOpt(idx);
+    const nextAttempts = attempts + 1;
+    setAttempts(nextAttempts);
+
+    if (idx === step.correctIndex) {
+      setStepSolved(true);
+      const durationMs = now - stepStartRef.current;
+      const firstMs = firstActionMsRef.current ?? durationMs;
+      const tel: StepTelemetry = {
+        id: `tel-${Date.now()}-${stepIdx}`,
+        stepId: step.id,
+        missionId: activeMission.id,
+        missionTitle: activeMission.title,
+        format: activeMission.format,
+        isReview: Boolean(activeMission.isReview),
+        timestamp: new Date().toISOString(),
+        firstAttemptCorrect: nextAttempts === 1,
+        attempts: nextAttempts,
+        timeToFirstActionMs: firstMs,
+        durationMs,
+        isFastGuess: firstMs < 1500,
+        hintUsed: showHint,
+        audioReplays,
+        optionChanges,
+        parentTags: [],
+      };
+      setCollectedTelemetry((prev) => [...prev, tel]);
+    }
+  }
+
+  function nextStep() {
+    if (!activeMission) return;
+    stopSpeech();
+    if (stepIdx + 1 < activeMission.steps.length) {
+      setStepIdx((i) => i + 1);
+      setSelectedOpt(null);
+      setShowHint(false);
+      setAttempts(0);
+      setOptionChanges(0);
+      setAudioReplays(0);
+      setStepSolved(false);
+      stepStartRef.current = Date.now();
+      firstActionMsRef.current = null;
+    } else {
+      setPhase('child_checkin');
+    }
+  }
+
+  async function handleFinishAndSave() {
+    if (!activeMission) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/trilhas', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          missionId: activeMission.id,
+          isReview: Boolean(activeMission.isReview),
+          stepTelemetry: collectedTelemetry.map((t) => ({ ...t, parentTags })),
+          checkIn: {
+            id: `ci-${Date.now()}`,
+            missionId: activeMission.id,
+            missionTitle: activeMission.title,
+            format: activeMission.format,
+            isReview: Boolean(activeMission.isReview),
+            timestamp: new Date().toISOString(),
+            childFeeling,
+            parentTags,
+            timeOfDay,
+            parentNote: parentNote.trim() || undefined,
+          },
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setMissions(json.missions || missions);
+        setReviews(json.reviews || reviews);
+        setBadges(json.badges || badges);
+      }
+      setActiveMission(null);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const pendingReviews = reviews.filter((r) => !r.completedAt);
+
+  // ==================== TELA INICIAL DA CRIANÇA ====================
+  if (!activeMission) {
+    return (
+      <div className="min-h-screen bg-[#FAF8F5] text-slate-900 pb-12">
+        <header className="px-4 py-5 text-white" style={{ backgroundColor: primaryColor }}>
+          <div className="max-w-2xl mx-auto">
+            <p className="text-[11px] uppercase tracking-wider text-white/80 font-bold">
+              {companyName} · Trilha de Aprendizagem
+            </p>
+            <h1 className="text-2xl font-bold mt-0.5">Olá, {childName}! 🌟</h1>
+            <p className="text-xs text-white/90 mt-1">
+              Escolha uma missão calma de hoje — um passinho de cada vez.
+            </p>
+          </div>
+        </header>
+
+        <main className="max-w-2xl mx-auto px-4 pt-5 space-y-5">
+          {/* Figurinhas conquistadas */}
+          <section className="bg-white border border-[#E8E2D9] rounded-3xl p-4 space-y-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Suas Figurinhas ({badges.length})
+            </h2>
+            {badges.length === 0 ? (
+              <p className="text-xs text-slate-500">Complete sua primeira missão para ganhar sua primeira figurinha!</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {badges.map((b) => (
+                  <span key={b.id} className="inline-flex items-center gap-1.5 bg-[#FAF8F5] border border-[#E8E2D9] px-3 py-1.5 rounded-full text-xs font-bold">
+                    <span>{b.icon}</span> {b.name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Revisões D+1 Pendentes */}
+          {pendingReviews.length > 0 && (
+            <section className="bg-amber-50 border-2 border-amber-200 rounded-3xl p-4 space-y-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4" /> Revisões D+1 Pendentes (Memória Viva)
+              </h2>
+              <div className="space-y-2">
+                {pendingReviews.map((rev) => (
+                  <button
+                    key={rev.id}
+                    type="button"
+                    onClick={() => startMission(rev)}
+                    className="w-full text-left bg-white border border-amber-200 hover:border-amber-400 rounded-2xl p-3.5 flex items-center justify-between gap-2 transition"
+                  >
+                    <div>
+                      <p className="font-bold text-slate-900 text-sm">{rev.title}</p>
+                      <p className="text-xs text-slate-500">{rev.steps.length} perguntas rápidas · ~{rev.estimatedMinutes} min</p>
+                    </div>
+                    <span className="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold shrink-0">
+                      Fazer revisão
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Missões nos 4 formatos */}
+          <section className="space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Missões (4 Truques de Aprendizagem)
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {missions.map((m) => {
+                const meta = FORMAT_META[m.format];
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => startMission(m)}
+                    className={`text-left rounded-3xl border-2 p-4 space-y-2 transition ${meta.bgCard} ${meta.border}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${meta.badgeBg}`}>
+                        {meta.emoji} {meta.label}
+                      </span>
+                      {m.completedAt && (
+                        <span className="text-[11px] font-bold text-emerald-700 inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Feita
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900">{m.badgeIcon} {m.title}</h3>
+                    <p className="text-xs text-slate-600">{m.description}</p>
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      {m.subject} · ~{m.estimatedMinutes} min · {meta.trickTitle}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  const meta = FORMAT_META[activeMission.format];
+  const currentStep = activeMission.steps[stepIdx];
+
+  // ==================== EXECUÇÃO DA MISSÃO (1 FOCO POR TELA) ====================
+  return (
+    <div className="min-h-screen bg-[#FAF8F5] text-slate-900 px-4 py-6">
+      <div className="max-w-xl mx-auto space-y-5">
+        {!focusMode && (
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                stopSpeech();
+                setActiveMission(null);
+              }}
+              className="text-xs font-semibold text-slate-600 inline-flex items-center gap-1"
+            >
+              <ArrowLeft className="w-4 h-4" /> Voltar
+            </button>
+            <span className={`text-xs font-bold px-3 py-1 rounded-full ${meta.badgeBg}`}>
+              {meta.emoji} {meta.trickTitle}
+            </span>
+          </div>
+        )}
+
+        {/* PASSO 0: Cartão do Truque de Aprendizagem de Hoje */}
+        {phase === 'trick' && (
+          <div className="bg-white border-2 border-[#E8E2D9] rounded-3xl p-6 space-y-4 text-center">
+            <div className="text-4xl">{meta.emoji}</div>
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Truque de Aprendizagem de Hoje
+            </p>
+            <h2 className="text-2xl font-bold text-slate-900">{meta.trickTitle}</h2>
+            <p className="text-base text-slate-700 leading-relaxed">{meta.trickDescription}</p>
+            <button
+              type="button"
+              onClick={beginSteps}
+              className={`w-full min-h-[52px] rounded-2xl text-base font-bold transition ${meta.buttonBg}`}
+            >
+              Começar missão ({activeMission.steps.length} etapas)
+            </button>
+          </div>
+        )}
+
+        {/* PASSO 1: Perguntas (1 foco por tela) */}
+        {phase === 'steps' && currentStep && (
+          <div className="bg-white border-2 border-[#E8E2D9] rounded-3xl p-6 space-y-5">
+            {/* Progresso + Apoios */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-slate-500">
+                Etapa {stepIdx + 1} de {activeMission.steps.length}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAudioReplays((a) => a + 1);
+                    speakPtBr(`${currentStep.contextText || ''} ${currentStep.prompt}`, speechRate);
+                  }}
+                  className="h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 font-semibold inline-flex items-center gap-1"
+                >
+                  <Volume2 className="w-4 h-4" /> Ouvir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSpeechRate((r) => (r === 1 ? 0.85 : r === 0.85 ? 1.15 : 1))}
+                  className="h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold"
+                >
+                  {speechRate}x
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFocusMode((f) => !f)}
+                  className={`h-9 px-2.5 rounded-xl border font-semibold inline-flex items-center gap-1 ${focusMode ? 'bg-slate-900 text-white' : 'border-slate-200 bg-slate-50'}`}
+                >
+                  <Eye className="w-3.5 h-3.5" /> Foco
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowHint((h) => !h)}
+                  className="h-9 px-2.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 font-semibold inline-flex items-center gap-1"
+                >
+                  <Lightbulb className="w-3.5 h-3.5" /> Dica
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaused((p) => !p)}
+                  className="h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold inline-flex items-center gap-1"
+                >
+                  {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            {currentStep.contextText && (
+              <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D9] text-base text-slate-800 leading-relaxed">
+                {currentStep.contextText}
+              </div>
+            )}
+
+            {currentStep.visualSchema && (
+              <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D9] space-y-2">
+                {currentStep.visualSchema.title && (
+                  <p className="text-xs font-bold text-slate-500">{currentStep.visualSchema.title}</p>
+                )}
+                <div className="grid grid-cols-3 gap-2">
+                  {currentStep.visualSchema.items.map((it, idx) => (
+                    <div key={idx} className="bg-white rounded-xl p-3 text-center border border-[#E8E2D9]">
+                      <span className="text-2xl block">{it.emoji}</span>
+                      <span className="text-xs font-semibold text-slate-800 mt-1 block">{it.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <h3 className="text-xl font-bold text-slate-900 leading-snug">{currentStep.prompt}</h3>
+
+            {showHint && (
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-950">
+                💡 <strong>Dica:</strong> {currentStep.hint}
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              {currentStep.options.map((opt, idx) => {
+                const isSelected = selectedOpt === idx;
+                const isCorrect = idx === currentStep.correctIndex;
+                let cls = 'bg-white border-slate-200 hover:border-slate-400 text-slate-900';
+                if (stepSolved && isCorrect) cls = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                else if (isSelected && !isCorrect) cls = 'bg-amber-50 border-amber-400 text-amber-950';
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={paused}
+                    onClick={() => handleSelectOption(idx)}
+                    className={`w-full min-h-[56px] px-5 py-3 rounded-2xl border-2 text-left text-lg font-bold transition ${cls}`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedOpt !== null && !stepSolved && (
+              <p className="text-sm font-medium text-amber-900 bg-amber-50 rounded-2xl p-3">
+                Quase! Sem pressa — tente olhar com calma ou aperte <strong>Dica</strong>.
+              </p>
+            )}
+
+            {stepSolved && (
+              <div className="space-y-3">
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-950 font-medium">
+                  🎉 {currentStep.explanation}
+                </div>
+                <button
+                  type="button"
+                  onClick={nextStep}
+                  className={`w-full min-h-[52px] rounded-2xl text-base font-bold ${meta.buttonBg}`}
+                >
+                  {stepIdx + 1 < activeMission.steps.length ? 'Próxima etapa →' : 'Concluir missão 🎉'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* FECHAMENTO PASSO 1: Check-in lúdico da criança */}
+        {phase === 'child_checkin' && (
+          <div className="bg-white border-2 border-[#E8E2D9] rounded-3xl p-6 space-y-4 text-center">
+            <div className="text-4xl">{activeMission.badgeIcon}</div>
+            <h2 className="text-xl font-bold text-slate-900">
+              Parabéns, {childName}! Como foi aprender usando o {meta.trickTitle}?
+            </h2>
+            <div className="space-y-2.5">
+              {(Object.keys(CHILD_FEELING_META) as ChildFeeling[]).map((k) => {
+                const fm = CHILD_FEELING_META[k];
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => {
+                      setChildFeeling(k);
+                      setPhase('parent_log');
+                    }}
+                    className={`w-full min-h-[54px] rounded-2xl border-2 text-base font-bold transition ${
+                      childFeeling === k ? fm.activeClass : 'bg-[#FAF8F5] border-[#E8E2D9] hover:border-slate-400'
+                    }`}
+                  >
+                    {fm.emoji} {fm.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* FECHAMENTO PASSO 2: Registro privado dos pais (nunca visível durante as perguntas) */}
+        {phase === 'parent_log' && (
+          <div className="bg-white border-2 border-[#E8E2D9] rounded-3xl p-6 space-y-4 text-xs">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Registro rápido e privado dos pais
+              </p>
+              <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                Como você observou {childName} nesta sessão?
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(PARENT_TAG_META) as ParentTag[]).map((tag) => {
+                const active = parentTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() =>
+                      setParentTags((prev) =>
+                        prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+                      )
+                    }
+                    className={`h-10 px-3.5 rounded-xl border font-bold transition ${
+                      active ? PARENT_TAG_META[tag].activeClass : 'bg-white border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {PARENT_TAG_META[tag].emoji} {PARENT_TAG_META[tag].label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex gap-2">
+              {(['manha', 'tarde', 'noite'] as TimeOfDay[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setTimeOfDay(p)}
+                  className={`h-9 px-3 rounded-xl border font-semibold capitalize ${
+                    timeOfDay === p ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'
+                  }`}
+                >
+                  {p === 'manha' ? 'Manhã' : p === 'tarde' ? 'Tarde' : 'Noite'}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              rows={2}
+              value={parentNote}
+              onChange={(e) => setParentNote(e.target.value)}
+              placeholder="Observação opcional para a professora/psicóloga..."
+              className="w-full p-3 rounded-xl border border-slate-200"
+            />
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleFinishAndSave}
+              className="w-full min-h-[48px] rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold disabled:opacity-50"
+            >
+              {saving ? 'Salvando...' : 'Salvar sessão e agendar Revisão D+1'}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

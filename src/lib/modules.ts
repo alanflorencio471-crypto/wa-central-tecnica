@@ -11,7 +11,8 @@ export type TenantModuleKey =
   | 'clientes'
   | 'contratos'
   | 'estoque'
-  | 'base_tecnica';
+  | 'base_tecnica'
+  | 'trilhas_aprendizagem';
 
 export interface TenantModuleDef {
   key: TenantModuleKey;
@@ -29,6 +30,7 @@ export const TENANT_MODULES: TenantModuleDef[] = [
   { key: 'contratos', label: 'Contratos Corporativos / PMOC', description: 'Contratos recorrentes e gestão de PMOC' },
   { key: 'estoque', label: 'Estoque & Van', description: 'Controle de insumos e peças' },
   { key: 'base_tecnica', label: 'Base Técnica & IA', description: 'Manuais, códigos de erro, scanner e IA técnica' },
+  { key: 'trilhas_aprendizagem', label: 'Trilhas & Acompanhamento Familiar', description: 'Missões nos 4 formatos, Truques de Aprendizagem, Revisão D+1 e Relatório observacional' },
 ];
 
 export const ALL_MODULE_KEYS: TenantModuleKey[] = TENANT_MODULES.map((m) => m.key);

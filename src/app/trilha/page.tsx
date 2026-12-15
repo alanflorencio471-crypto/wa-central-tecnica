@@ -1,0 +1,37 @@
+import { notFound } from 'next/navigation';
+import { createAdminSupabase } from '@/lib/supabase/server';
+import { getOrganizationSettings } from '@/lib/organization';
+import { TrilhaRunnerClient } from './TrilhaRunnerClient';
+
+export const dynamic = 'force-dynamic';
+
+export default async function TrilhaPublicPage({
+  searchParams,
+}: {
+  searchParams: { token?: string };
+}) {
+  const token = (searchParams.token || '').trim();
+  if (!token || token.length < 16) notFound();
+
+  const admin = createAdminSupabase();
+  const { data: trail } = await admin
+    .from('learning_trails')
+    .select('id, tenant_id, child_name, age_group, missions, reviews, badges, speech_rate, share_token')
+    .eq('share_token', token)
+    .maybeSingle();
+
+  if (!trail) notFound();
+  const org = await getOrganizationSettings(trail.tenant_id);
+
+  return (
+    <TrilhaRunnerClient
+      token={token}
+      childName={trail.child_name}
+      companyName={org.company_name || 'Espaço Casa'}
+      primaryColor={org.primary_color || '#2F6F5E'}
+      initialMissions={Array.isArray(trail.missions) ? trail.missions : []}
+      initialReviews={Array.isArray(trail.reviews) ? trail.reviews : []}
+      initialBadges={Array.isArray(trail.badges) ? trail.badges : []}
+    />
+  );
+}

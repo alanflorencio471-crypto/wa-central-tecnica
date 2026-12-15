@@ -23,6 +23,7 @@ import {
   Users,
   Wallet,
   FileCheck2,
+  Sparkles,
 } from 'lucide-react';
 import { ActiveEquipmentBanner } from './ActiveEquipmentBanner';
 import { UserRole } from '@/modules/iam/types';
@@ -93,6 +94,15 @@ const AREAS: AreaGroup[] = [
     icon: CalendarClock,
     roles: ['admin', 'commercial', 'technician'],
     moduleKey: 'agenda',
+    tabs: [],
+  },
+  {
+    id: 'trilhas',
+    label: 'Trilhas',
+    href: '/trilhas',
+    icon: Sparkles,
+    roles: ['admin', 'commercial', 'technician'],
+    moduleKey: 'trilhas_aprendizagem',
     tabs: [],
   },
   {
@@ -194,6 +204,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
     if (!area.roles.includes(menuRole)) return false;
     if (area.moduleKey && !isModuleEnabled(enabledModules, area.moduleKey)) return false;
     if (area.id === 'base-tecnica' && !segmentCfg.showHvacKnowledgeBase) return false;
+    if (area.id === 'trilhas' && tenant?.segment !== 'educacao' && tenant?.segment !== 'saude_estetica') return false;
     return true;
   })
     .map((area) => {

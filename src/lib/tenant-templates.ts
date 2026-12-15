@@ -26,8 +26,8 @@ export const TENANT_TEMPLATES: TenantTemplate[] = [
     segment: 'educacao',
     primaryColor: '#3B0764',
     accentColor: '#A855F7',
-    modules: ['clientes', 'agenda', 'financeiro'],
-    e2eSummary: 'Cadastro Aluno/Responsável → Agenda de Aulas → Mensalidade/Pacote PIX → NFS-e',
+    modules: ['clientes', 'agenda', 'financeiro', 'trilhas_aprendizagem'],
+    e2eSummary: 'Cadastro Aluno/Responsável → Agenda de Aulas → Trilhas & Revisão D+1 → Mensalidade/Pacote PIX',
   },
   {
     id: 'clinica_psicologia',
@@ -37,7 +37,7 @@ export const TENANT_TEMPLATES: TenantTemplate[] = [
     segment: 'saude_estetica',
     primaryColor: '#064E3B',
     accentColor: '#10B981',
-    modules: ['clientes', 'agenda', 'contratos', 'financeiro'],
+    modules: ['clientes', 'agenda', 'contratos', 'financeiro', 'trilhas_aprendizagem'],
     e2eSummary: 'Cadastro Paciente (CPF) → Agenda Sessões → Pacote Mensal PIX/Asaas → NFS-e (IR)',
   },
   {

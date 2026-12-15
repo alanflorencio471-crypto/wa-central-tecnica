@@ -1,0 +1,259 @@
+import crypto from 'crypto';
+import { NextRequest, NextResponse } from 'next/server';
+import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { getOrganizationSettings } from '@/lib/organization';
+import {
+  buildD1ReviewMission,
+  EarnedBadge,
+  Mission,
+  SEED_MISSIONS,
+  SessionCheckIn,
+  StepTelemetry,
+} from '@/lib/learning-trails';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  const token = req.nextUrl.searchParams.get('token')?.trim();
+  const admin = createAdminSupabase();
+
+  // Acesso público da família/criança via token dedicado (NUNCA expõe notas privadas dos pais ou prontuário)
+  if (token) {
+    const { data: trail, error } = await admin
+      .from('learning_trails')
+      .select('id, tenant_id, child_name, age_group, missions, reviews, badges, speech_rate, share_token')
+      .eq('share_token', token)
+      .maybeSingle();
+
+    if (error || !trail) {
+      return NextResponse.json({ error: 'Trilha não encontrada.' }, { status: 404 });
+    }
+    const org = await getOrganizationSettings(trail.tenant_id);
+    return NextResponse.json({
+      trail,
+      company: {
+        name: org.company_name,
+        primaryColor: org.primary_color || '#2F6F5E',
+      },
+    });
+  }
+
+  // Acesso autenticado da profissional (escola ou psicóloga)
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+
+  const org = await getOrganizationSettings(ctx.tenantId);
+  if (org.segment === 'climatizacao') {
+    return NextResponse.json({ error: 'Módulo não habilitado para este segmento.' }, { status: 403 });
+  }
+
+  const [{ data: trails }, { data: customers }] = await Promise.all([
+    admin
+      .from('learning_trails')
+      .select('*')
+      .eq('tenant_id', ctx.tenantId)
+      .order('updated_at', { ascending: false }),
+    admin
+      .from('customers')
+      .select('id, name, phone, assigned_professional_id, metadata')
+      .eq('tenant_id', ctx.tenantId)
+      .order('name', { ascending: true }),
+  ]);
+
+  const custMap = new Map<string, any>((customers || []).map((c: any) => [c.id, c]));
+  const visibleTrails = (trails || []).filter((t: any) => {
+    if (org.segment !== 'saude_estetica') return true;
+    const c = custMap.get(t.customer_id);
+    if (!c) return false;
+    const assignedProfId = c.assigned_professional_id || c.metadata?.assigned_professional_id || null;
+    return Boolean(assignedProfId && assignedProfId === ctx.user.id);
+  });
+
+  return NextResponse.json({ trails: visibleTrails, customers: customers || [] });
+}
+
+export async function POST(req: NextRequest) {
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+
+  const org = await getOrganizationSettings(ctx.tenantId);
+  if (org.segment === 'climatizacao') {
+    return NextResponse.json({ error: 'Módulo não habilitado para este segmento.' }, { status: 403 });
+  }
+
+  try {
+    const body = await req.json();
+    const admin = createAdminSupabase();
+
+    // Ação 1: importar missão JSON (IA) em uma trilha existente
+    if (body.action === 'add_mission' && body.trailId && body.mission) {
+      const m = body.mission as Mission;
+      if (!m.title || !m.format || !Array.isArray(m.steps) || m.steps.length === 0) {
+        return NextResponse.json({ error: 'JSON de missão inválido: informe title, format e steps.' }, { status: 400 });
+      }
+      const { data: trail } = await admin
+        .from('learning_trails')
+        .select('*')
+        .eq('id', body.trailId)
+        .eq('tenant_id', ctx.tenantId)
+        .single();
+      if (!trail) return NextResponse.json({ error: 'Trilha não encontrada.' }, { status: 404 });
+
+      const nextMission: Mission = {
+        ...m,
+        id: m.id || `custom-${Date.now()}`,
+        badgeIcon: m.badgeIcon || '🌟',
+        badgeName: m.badgeName || m.title,
+        estimatedMinutes: Number(m.estimatedMinutes) || 6,
+      };
+      const nextMissions = [...(Array.isArray(trail.missions) ? trail.missions : []), nextMission];
+      const { data: updated, error } = await admin
+        .from('learning_trails')
+        .update({ missions: nextMissions, updated_at: new Date().toISOString() })
+        .eq('id', trail.id)
+        .select('*')
+        .single();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true, trail: updated });
+    }
+
+    // Ação 2: criar/ativar trilha para um aluno/paciente (com as 4 missões iniciais validadas)
+    const customerId = String(body.customerId || '').trim();
+    const ageGroup = String(body.ageGroup || '8-10').trim();
+    if (!customerId) {
+      return NextResponse.json({ error: 'Selecione o aluno ou paciente.' }, { status: 400 });
+    }
+
+    const { data: cust } = await admin
+      .from('customers')
+      .select('id, name')
+      .eq('id', customerId)
+      .eq('tenant_id', ctx.tenantId)
+      .single();
+    if (!cust) return NextResponse.json({ error: 'Cadastro não encontrado.' }, { status: 404 });
+
+    const { data: existing } = await admin
+      .from('learning_trails')
+      .select('*')
+      .eq('tenant_id', ctx.tenantId)
+      .eq('customer_id', cust.id)
+      .maybeSingle();
+
+    if (existing) {
+      return NextResponse.json({ success: true, trail: existing, alreadyExists: true });
+    }
+
+    const shareToken = crypto.randomBytes(16).toString('hex');
+    const { data: created, error } = await admin
+      .from('learning_trails')
+      .insert({
+        tenant_id: ctx.tenantId,
+        customer_id: cust.id,
+        share_token: shareToken,
+        child_name: cust.name,
+        age_group: ageGroup,
+        missions: SEED_MISSIONS,
+        reviews: [],
+        telemetry: [],
+        check_ins: [],
+        badges: [],
+        speech_rate: 1,
+      })
+      .select('*')
+      .single();
+
+    if (error || !created) {
+      return NextResponse.json({ error: error?.message || 'Erro ao criar trilha.' }, { status: 500 });
+    }
+    return NextResponse.json({ success: true, trail: created }, { status: 201 });
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message || 'Erro ao processar trilha.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const token = String(body.token || '').trim();
+    const missionId = String(body.missionId || '').trim();
+    const isReview = Boolean(body.isReview);
+    const stepTelemetry: StepTelemetry[] = Array.isArray(body.stepTelemetry) ? body.stepTelemetry : [];
+    const checkIn: SessionCheckIn | null = body.checkIn || null;
+
+    if (!token || !missionId) {
+      return NextResponse.json({ error: 'token e missionId são obrigatórios.' }, { status: 400 });
+    }
+
+    const admin = createAdminSupabase();
+    const { data: trail } = await admin
+      .from('learning_trails')
+      .select('*')
+      .eq('share_token', token)
+      .maybeSingle();
+
+    if (!trail) return NextResponse.json({ error: 'Trilha não encontrada.' }, { status: 404 });
+
+    const nowIso = new Date().toISOString();
+    const missions: Mission[] = Array.isArray(trail.missions) ? [...trail.missions] : [];
+    const reviews: Mission[] = Array.isArray(trail.reviews) ? [...trail.reviews] : [];
+    const telemetry: StepTelemetry[] = Array.isArray(trail.telemetry) ? [...trail.telemetry, ...stepTelemetry] : [...stepTelemetry];
+    const checkIns: SessionCheckIn[] = Array.isArray(trail.check_ins) ? [...trail.check_ins] : [];
+    const badges: EarnedBadge[] = Array.isArray(trail.badges) ? [...trail.badges] : [];
+
+    if (checkIn) checkIns.push(checkIn);
+
+    let completedMission: Mission | undefined;
+    if (isReview) {
+      const idx = reviews.findIndex((r) => r.id === missionId);
+      if (idx !== -1) {
+        reviews[idx] = { ...reviews[idx], completedAt: nowIso };
+        completedMission = reviews[idx];
+      }
+    } else {
+      const idx = missions.findIndex((m) => m.id === missionId);
+      if (idx !== -1) {
+        missions[idx] = { ...missions[idx], completedAt: nowIso };
+        completedMission = missions[idx];
+        // Gera Revisão D+1 automática se ainda não existir revisão pendente para esta missão
+        const alreadyHasReview = reviews.some((r) => r.sourceMissionId === missionId && !r.completedAt);
+        if (!alreadyHasReview) {
+          reviews.push(buildD1ReviewMission(missions[idx]));
+        }
+      }
+    }
+
+    if (completedMission && !badges.some((b) => b.missionId === completedMission!.id)) {
+      badges.push({
+        id: `badge-${Date.now()}`,
+        missionId: completedMission.id,
+        name: completedMission.badgeName,
+        icon: completedMission.badgeIcon,
+        format: completedMission.format,
+        earnedAt: nowIso,
+      });
+    }
+
+    const { error: updErr } = await admin
+      .from('learning_trails')
+      .update({
+        missions,
+        reviews,
+        telemetry,
+        check_ins: checkIns,
+        badges,
+        updated_at: nowIso,
+      })
+      .eq('id', trail.id);
+
+    if (updErr) return NextResponse.json({ error: updErr.message }, { status: 500 });
+
+    return NextResponse.json({
+      success: true,
+      missions,
+      reviews,
+      badges,
+    });
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message || 'Erro ao salvar sessão.' }, { status: 500 });
+  }
+}

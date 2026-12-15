@@ -77,6 +77,8 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/campo/') ||
     pathname === '/evolucao' ||
     pathname.startsWith('/evolucao/') ||
+    pathname === '/trilha' ||
+    pathname.startsWith('/trilha/') ||
     pathname.startsWith('/preview/');
 
   if (!user && !isPublicAuthPage && !isPublicClientPage) {
