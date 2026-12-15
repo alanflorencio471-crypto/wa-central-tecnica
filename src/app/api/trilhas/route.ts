@@ -10,6 +10,11 @@ import {
   SessionCheckIn,
   StepTelemetry,
 } from '@/lib/learning-trails';
+import {
+  analyzeReportTextLocally,
+  getPoolProfile,
+  TRAIL_PROFILES_POOL,
+} from '@/lib/learning-trails-pool';
 
 export const dynamic = 'force-dynamic';
 
@@ -239,6 +244,210 @@ export async function POST(req: NextRequest) {
         .eq('id', cust.id);
       if (uErr) return NextResponse.json({ error: uErr.message }, { status: 500 });
       return NextResponse.json({ success: true, longitudinal: nextLongitudinal });
+    }
+
+    // Ação 1D: aplicar um perfil pronto do Pool de Trilhas (5 perfis) em uma trilha existente
+    if (body.action === 'apply_pool_profile' && body.trailId && body.profileKey) {
+      const preset = getPoolProfile(String(body.profileKey));
+      const { data: trail } = await admin
+        .from('learning_trails')
+        .select('*')
+        .eq('id', body.trailId)
+        .eq('tenant_id', ctx.tenantId)
+        .single();
+      if (!trail) return NextResponse.json({ error: 'Trilha não encontrada.' }, { status: 404 });
+
+      const existingMissions: Mission[] = Array.isArray(trail.missions) ? trail.missions : [];
+      const existingIds = new Set(existingMissions.map((m) => m.id));
+      const toAppend = preset.missions.filter((m) => !existingIds.has(m.id));
+      const nextMissions = body.replaceMissions ? preset.missions : [...existingMissions, ...toAppend];
+
+      const { data: updatedTrail, error: tErr } = await admin
+        .from('learning_trails')
+        .update({
+          missions: nextMissions,
+          speech_rate: preset.defaultSpeechRate,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', trail.id)
+        .select('*')
+        .single();
+      if (tErr) return NextResponse.json({ error: tErr.message }, { status: 500 });
+
+      // Atualiza o Perfil Pedagógico do aluno se ainda não houver um personalizado ou se solicitado
+      const { data: cust } = await admin
+        .from('customers')
+        .select('id, metadata')
+        .eq('id', trail.customer_id)
+        .eq('tenant_id', ctx.tenantId)
+        .maybeSingle();
+      if (cust) {
+        const prevMeta = (cust.metadata && typeof cust.metadata === 'object' ? cust.metadata : {}) as Record<string, any>;
+        if (!prevMeta.learning_profile || body.overwriteProfile) {
+          await admin
+            .from('customers')
+            .update({ metadata: { ...prevMeta, learning_profile: preset.learningProfile } })
+            .eq('id', cust.id);
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        trail: updatedTrail,
+        profile: preset.learningProfile,
+        addedCount: body.replaceMissions ? preset.missions.length : toAppend.length,
+      });
+    }
+
+    // Ação 1E: analisar laudo/relato pedagógico (com consentimento explícito) e gerar proposta para revisão da professora
+    if (body.action === 'analyze_report') {
+      if (!body.consentConfirmed) {
+        return NextResponse.json(
+          { error: 'Confirme a autorização da família antes de analisar o documento.' },
+          { status: 400 }
+        );
+      }
+      const reportText = String(body.reportText || '').trim();
+      if (reportText.length < 20) {
+        return NextResponse.json(
+          { error: 'Envie ou cole pelo menos um trecho descritivo do laudo ou observação pedagógica.' },
+          { status: 400 }
+        );
+      }
+
+      const local = analyzeReportTextLocally(reportText);
+      let proposal = {
+        ...local,
+        usedAi: false,
+        suggestedMissions: getPoolProfile(local.recommendedProfileKey).missions,
+      };
+
+      // Se GEMINI_API_KEY estiver configurada, enriquece o perfil pedagógico mantendo formato estruturado seguro
+      const geminiKey = process.env.GEMINI_API_KEY;
+      if (geminiKey) {
+        try {
+          const prompt = `Você é um especialista em neuropsicopedagogia. Analise o relato/laudo abaixo e devolva APENAS JSON válido (sem markdown) no formato:
+{"recommendedProfileKey":"base_escolar|tdah_atencao|leitura_dislexia|matematica_discalculia|ansiedade_regulacao","learningProfile":{"summary":"string curta sem nomes nem dados pessoais","strengths":["string","string"],"focus_areas":["string","string"],"accommodations":["string","string"]},"detectedSignals":["string"]}
+NUNCA inclua nome, CPF, telefone ou diagnóstico médico definitivo — use linguagem pedagógica e acolhedora.
+TEXTO:
+${reportText.slice(0, 6000)}`;
+
+          const gRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.2 },
+              }),
+            }
+          );
+          if (gRes.ok) {
+            const gJson = await gRes.json();
+            const raw = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const clean = raw.replace(/```json|```/g, '').trim();
+            const parsed = JSON.parse(clean);
+            const validKeys = TRAIL_PROFILES_POOL.map((p) => p.key);
+            const pKey = validKeys.includes(parsed.recommendedProfileKey)
+              ? parsed.recommendedProfileKey
+              : local.recommendedProfileKey;
+            proposal = {
+              recommendedProfileKey: pKey,
+              learningProfile: parsed.learningProfile || local.learningProfile,
+              suggestedSkills: local.suggestedSkills,
+              detectedSignals: Array.isArray(parsed.detectedSignals) ? parsed.detectedSignals : local.detectedSignals,
+              usedAi: true,
+              suggestedMissions: getPoolProfile(pKey).missions,
+            };
+          }
+        } catch {
+          // Mantém análise determinística local sem quebrar o fluxo
+        }
+      }
+
+      return NextResponse.json({ success: true, proposal });
+    }
+
+    // Ação 1F: aprovar e aplicar o plano gerado a partir do laudo/relato
+    if (body.action === 'apply_report_plan' && body.trailId && body.customerId && body.proposal) {
+      const { data: trail } = await admin
+        .from('learning_trails')
+        .select('*')
+        .eq('id', body.trailId)
+        .eq('tenant_id', ctx.tenantId)
+        .single();
+      if (!trail) return NextResponse.json({ error: 'Trilha não encontrada.' }, { status: 404 });
+
+      const { data: cust } = await admin
+        .from('customers')
+        .select('id, metadata')
+        .eq('id', body.customerId)
+        .eq('tenant_id', ctx.tenantId)
+        .single();
+      if (!cust) return NextResponse.json({ error: 'Cadastro não encontrado.' }, { status: 404 });
+
+      const prop = body.proposal;
+      const preset = getPoolProfile(prop.recommendedProfileKey || 'base_escolar');
+      const existingMissions: Mission[] = Array.isArray(trail.missions) ? trail.missions : [];
+      const existingIds = new Set(existingMissions.map((m) => m.id));
+      const newMissions = (Array.isArray(prop.suggestedMissions) ? prop.suggestedMissions : preset.missions).filter(
+        (m: Mission) => !existingIds.has(m.id)
+      );
+
+      const { data: updatedTrail, error: tErr } = await admin
+        .from('learning_trails')
+        .update({
+          missions: [...existingMissions, ...newMissions],
+          speech_rate: preset.defaultSpeechRate,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', trail.id)
+        .select('*')
+        .single();
+      if (tErr) return NextResponse.json({ error: tErr.message }, { status: 500 });
+
+      const prevMeta = (cust.metadata && typeof cust.metadata === 'object' ? cust.metadata : {}) as Record<string, any>;
+      const prevLong = prevMeta.learning_longitudinal || { skills: [], milestones: [] };
+      const now = new Date();
+      const dateStr = now.toISOString().slice(0, 10);
+      const cycle = `${now.getFullYear()} · T${Math.floor(now.getMonth() / 3) + 1}`;
+      const nextLongitudinal = {
+        skills:
+          Array.isArray(prevLong.skills) && prevLong.skills.length > 0
+            ? prevLong.skills
+            : prop.suggestedSkills || [],
+        milestones: [
+          {
+            id: `ms-report-${Date.now()}`,
+            date: dateStr,
+            cycle,
+            kind: 'laudo_devolutiva',
+            title: `Trilha personalizada carregada (${preset.title})`,
+            note: prop.learningProfile?.summary || 'Plano gerado e aprovado pela profissional.',
+            author: ctx.profile?.full_name || 'Profissional',
+          },
+          ...(Array.isArray(prevLong.milestones) ? prevLong.milestones : []),
+        ],
+      };
+
+      await admin
+        .from('customers')
+        .update({
+          metadata: {
+            ...prevMeta,
+            learning_profile: prop.learningProfile || preset.learningProfile,
+            learning_longitudinal: nextLongitudinal,
+          },
+        })
+        .eq('id', cust.id);
+
+      return NextResponse.json({
+        success: true,
+        trail: updatedTrail,
+        learningProfile: prop.learningProfile || preset.learningProfile,
+        longitudinal: nextLongitudinal,
+      });
     }
 
     // Ação 2: criar/ativar trilha para um aluno/paciente (com as 4 missões iniciais validadas)

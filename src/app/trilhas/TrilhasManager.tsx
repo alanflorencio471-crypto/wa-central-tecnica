@@ -2,10 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import {
+  BookOpen,
   Check,
   Copy,
   ExternalLink,
   FileJson,
+  FileText,
+  Layers,
   Plus,
   Printer,
   Sparkles,
@@ -19,9 +22,11 @@ import {
   getDefaultSkills,
   LEVEL_LABELS,
   TREND_META,
+  type LearningFormat,
   type SkillTrend,
   type MilestoneKind,
 } from '@/lib/learning-trails';
+import { TRAIL_PROFILES_POOL } from '@/lib/learning-trails-pool';
 
 export function TrilhasManager({
   initialTrails,
@@ -48,6 +53,34 @@ export function TrilhasManager({
   const [msNote, setMsNote] = useState('');
   const [msKind, setMsKind] = useState<MilestoneKind>('marco');
   const [msDate, setMsDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  // Pilar 1: Pool de Trilhas Prontas (5 Perfis)
+  const [showPoolPanel, setShowPoolPanel] = useState(false);
+  const [applyingPoolKey, setApplyingPoolKey] = useState<string | null>(null);
+
+  // Pilar 2: Construtor Visual de Missão (sem JSON)
+  const [showBuilderPanel, setShowBuilderPanel] = useState(false);
+  const [bTitle, setBTitle] = useState('');
+  const [bSubject, setBSubject] = useState('Português / Interpretação');
+  const [bFormat, setBFormat] = useState<LearningFormat>('micropassos');
+  const [bContext, setBContext] = useState('');
+  const [bHighlight, setBHighlight] = useState('');
+  const [bPrompt, setBPrompt] = useState('');
+  const [bOpt0, setBOpt0] = useState('');
+  const [bOpt1, setBOpt1] = useState('');
+  const [bOpt2, setBOpt2] = useState('');
+  const [bCorrect, setBCorrect] = useState(0);
+  const [bHint, setBHint] = useState('');
+  const [bExplanation, setBExplanation] = useState('');
+  const [savingBuilder, setSavingBuilder] = useState(false);
+
+  // Pilar 3: Upload / Análise de Laudo ou Relato -> Trilha Automática
+  const [showReportPanel, setShowReportPanel] = useState(false);
+  const [reportText, setReportText] = useState('');
+  const [reportConsent, setReportConsent] = useState(false);
+  const [analyzingReport, setAnalyzingReport] = useState(false);
+  const [reportProposal, setReportProposal] = useState<any | null>(null);
+  const [applyingReport, setApplyingReport] = useState(false);
 
   const selected = useMemo(
     () => trails.find((t) => t.id === selectedId) || trails[0] || null,
@@ -173,6 +206,170 @@ export function TrilhasManager({
       setMsNote('');
       setShowMilestoneForm(false);
       setFeedback('Marco registrado na linha do tempo longitudinal!');
+    }
+  }
+
+  async function handleApplyPool(profileKey: string) {
+    if (!selected) return;
+    setApplyingPoolKey(profileKey);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/trilhas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'apply_pool_profile',
+          trailId: selected.id,
+          profileKey,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao aplicar perfil do pool.');
+      setTrails((prev) => prev.map((t) => (t.id === json.trail.id ? json.trail : t)));
+      if (json.profile) {
+        setCustomerList((prev) =>
+          prev.map((c) =>
+            c.id === selected.customer_id
+              ? { ...c, metadata: { ...(c.metadata || {}), learning_profile: c.metadata?.learning_profile || json.profile } }
+              : c
+          )
+        );
+      }
+      setShowPoolPanel(false);
+      setFeedback(`Pacote carregado na trilha de ${selected.child_name} (+${json.addedCount} missões)!`);
+    } catch (e: any) {
+      setFeedback(e?.message || 'Erro ao aplicar pacote.');
+    } finally {
+      setApplyingPoolKey(null);
+    }
+  }
+
+  async function handleSaveVisualMission() {
+    if (!selected || !bTitle.trim() || !bPrompt.trim() || !bOpt0.trim() || !bOpt1.trim()) {
+      setFeedback('Preencha Título, Pergunta e pelo menos 2 alternativas.');
+      return;
+    }
+    setSavingBuilder(true);
+    setFeedback(null);
+    try {
+      const options = [bOpt0.trim(), bOpt1.trim(), bOpt2.trim()].filter(Boolean);
+      const mission = {
+        id: `prof-${Date.now()}`,
+        title: bTitle.trim(),
+        subject: bSubject.trim() || 'Reforço',
+        format: bFormat,
+        estimatedMinutes: 5,
+        badgeIcon: '🌟',
+        badgeName: bTitle.trim(),
+        description: `Missão criada pela profissional para ${selected.child_name}.`,
+        steps: [
+          {
+            id: `st-${Date.now()}`,
+            kind: 'choice',
+            contextText: bContext.trim() || undefined,
+            highlightWord: bHighlight.trim() || undefined,
+            prompt: bPrompt.trim(),
+            options,
+            correctIndex: Math.min(bCorrect, options.length - 1),
+            hint: bHint.trim() || 'Leia devagar a pergunta e tente novamente sem pressa.',
+            explanation: bExplanation.trim() || 'Muito bem! Você mandou super bem nessa etapa.',
+          },
+        ],
+      };
+      const res = await fetch('/api/trilhas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'add_mission', trailId: selected.id, mission }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao salvar missão.');
+      setTrails((prev) => prev.map((t) => (t.id === json.trail.id ? json.trail : t)));
+      setBTitle('');
+      setBContext('');
+      setBHighlight('');
+      setBPrompt('');
+      setBOpt0('');
+      setBOpt1('');
+      setBOpt2('');
+      setBHint('');
+      setBExplanation('');
+      setShowBuilderPanel(false);
+      setFeedback(`Missão "${mission.title}" adicionada à trilha de ${selected.child_name}!`);
+    } catch (e: any) {
+      setFeedback(e?.message || 'Erro ao salvar missão.');
+    } finally {
+      setSavingBuilder(false);
+    }
+  }
+
+  async function handleAnalyzeReport() {
+    if (!reportConsent) {
+      setFeedback('Marque a confirmação de autorização da família para analisar o documento.');
+      return;
+    }
+    setAnalyzingReport(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/trilhas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'analyze_report',
+          reportText,
+          consentConfirmed: true,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao analisar laudo/relato.');
+      setReportProposal(json.proposal);
+    } catch (e: any) {
+      setFeedback(e?.message || 'Erro ao analisar laudo.');
+    } finally {
+      setAnalyzingReport(false);
+    }
+  }
+
+  async function handleApproveReportPlan() {
+    if (!selected || !reportProposal) return;
+    setApplyingReport(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/trilhas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'apply_report_plan',
+          trailId: selected.id,
+          customerId: selected.customer_id,
+          proposal: reportProposal,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao carregar trilha do laudo.');
+      setTrails((prev) => prev.map((t) => (t.id === json.trail.id ? json.trail : t)));
+      setCustomerList((prev) =>
+        prev.map((c) =>
+          c.id === selected.customer_id
+            ? {
+                ...c,
+                metadata: {
+                  ...(c.metadata || {}),
+                  learning_profile: json.learningProfile,
+                  learning_longitudinal: json.longitudinal,
+                },
+              }
+            : c
+        )
+      );
+      setReportProposal(null);
+      setReportText('');
+      setReportConsent(false);
+      setShowReportPanel(false);
+      setFeedback(`Trilha personalizada aprovada e carregada para ${selected.child_name}!`);
+    } catch (e: any) {
+      setFeedback(e?.message || 'Erro ao aprovar plano.');
+    } finally {
+      setApplyingReport(false);
     }
   }
 
@@ -314,13 +511,291 @@ export function TrilhasManager({
                   </a>
                   <button
                     type="button"
+                    onClick={() => {
+                      setShowPoolPanel((v) => !v);
+                      setShowBuilderPanel(false);
+                      setShowReportPanel(false);
+                    }}
+                    className="h-9 px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Layers className="w-3.5 h-3.5" /> Pool de Trilhas (5 Perfis)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBuilderPanel((v) => !v);
+                      setShowPoolPanel(false);
+                      setShowReportPanel(false);
+                    }}
+                    className="h-9 px-3 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Criar Missão
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowReportPanel((v) => !v);
+                      setShowPoolPanel(false);
+                      setShowBuilderPanel(false);
+                    }}
+                    className="h-9 px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <FileText className="w-3.5 h-3.5" /> Laudo / Relato → Trilha
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setShowJsonImport((v) => !v)}
                     className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold inline-flex items-center gap-1.5"
                   >
-                    <FileJson className="w-3.5 h-3.5" /> Importar Missão (JSON)
+                    <FileJson className="w-3.5 h-3.5" /> JSON
                   </button>
                 </div>
               </div>
+
+              {/* PILAR 1: POOL DE TRILHAS PRONTAS (5 PERFIS) */}
+              {showPoolPanel && (
+                <div className="bg-white border border-emerald-200 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-bold text-slate-900">📚 Pool de Trilhas Prontas por Perfil</h3>
+                      <p className="text-[11px] text-slate-500">
+                        Escolha um perfil (com ou sem laudo) para carregar missões interativas direto na trilha de {selected.child_name}.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {TRAIL_PROFILES_POOL.map((preset) => (
+                      <div key={preset.key} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between gap-2.5">
+                        <div className="space-y-1">
+                          <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                            {preset.badge}
+                          </span>
+                          <p className="font-bold text-slate-900 text-xs">{preset.title}</p>
+                          <p className="text-[11px] text-slate-600">{preset.subtitle}</p>
+                          <p className="text-[10px] text-slate-500">{preset.missions.length} missões interativas</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={applyingPoolKey === preset.key}
+                          onClick={() => handleApplyPool(preset.key)}
+                          className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] disabled:opacity-50"
+                        >
+                          {applyingPoolKey === preset.key ? 'Carregando...' : 'Carregar na Trilha'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* PILAR 2: CONSTRUTOR VISUAL DE MISSÃO PELA PROFESSORA (SEM JSON) */}
+              {showBuilderPanel && (
+                <div className="bg-white border border-sky-200 rounded-2xl p-4 space-y-3">
+                  <h3 className="font-bold text-slate-900">✏️ Criar Missão Personalizada (para {selected.child_name})</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Título da missão (ex.: Tabuada do 3)"
+                      value={bTitle}
+                      onChange={(e) => setBTitle(e.target.value)}
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Matéria / Foco (ex.: Matemática)"
+                      value={bSubject}
+                      onChange={(e) => setBSubject(e.target.value)}
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                    />
+                    <select
+                      value={bFormat}
+                      onChange={(e) => setBFormat(e.target.value as LearningFormat)}
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white"
+                    >
+                      <option value="micropassos">🪜 Micropassos</option>
+                      <option value="visual">🔍 Visual</option>
+                      <option value="narrativa">📖 Narrativa</option>
+                      <option value="auditivo">🎧 Auditivo</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Texto de contexto / enunciado (opcional)"
+                      value={bContext}
+                      onChange={(e) => setBContext(e.target.value)}
+                      className="sm:col-span-2 h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Palavra-chave em destaque (opcional)"
+                      value={bHighlight}
+                      onChange={(e) => setBHighlight(e.target.value)}
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Pergunta principal para a criança"
+                    value={bPrompt}
+                    onChange={(e) => setBPrompt(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Alternativa 1"
+                      value={bOpt0}
+                      onChange={(e) => setBOpt0(e.target.value)}
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Alternativa 2"
+                      value={bOpt1}
+                      onChange={(e) => setBOpt1(e.target.value)}
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Alternativa 3 (opcional)"
+                      value={bOpt2}
+                      onChange={(e) => setBOpt2(e.target.value)}
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <select
+                      value={bCorrect}
+                      onChange={(e) => setBCorrect(Number(e.target.value))}
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white"
+                    >
+                      <option value={0}>Resposta certa: Alternativa 1</option>
+                      <option value={1}>Resposta certa: Alternativa 2</option>
+                      <option value={2}>Resposta certa: Alternativa 3</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Dica acolhedora (se precisar)"
+                      value={bHint}
+                      onChange={(e) => setBHint(e.target.value)}
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Explicação ao acertar"
+                      value={bExplanation}
+                      onChange={(e) => setBExplanation(e.target.value)}
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowBuilderPanel(false)}
+                      className="h-8 px-3 rounded-lg border border-slate-200 bg-white font-semibold"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingBuilder}
+                      onClick={handleSaveVisualMission}
+                      className="h-8 px-4 rounded-lg bg-slate-900 text-white font-semibold disabled:opacity-50"
+                    >
+                      {savingBuilder ? 'Salvando...' : 'Adicionar Missão na Trilha'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* PILAR 3: LAUDO / RELATO -> TRILHA AUTOMÁTICA COM REVISÃO */}
+              {showReportPanel && (
+                <div className="bg-white border border-amber-200 rounded-2xl p-4 space-y-3">
+                  <div>
+                    <h3 className="font-bold text-slate-900">📄 Laudo ou Relato da Professora → Trilha Automática</h3>
+                    <p className="text-[11px] text-slate-500">
+                      Cole o trecho do laudo enviado pelos pais (ou sua observação pedagógica) ou carregue um arquivo .txt. O sistema sugere o perfil e as missões para você revisar antes de aplicar.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="h-8 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 font-semibold inline-flex items-center gap-1.5 cursor-pointer text-[11px]">
+                      <BookOpen className="w-3.5 h-3.5" /> Carregar arquivo (.txt)
+                      <input
+                        type="file"
+                        accept=".txt,.md"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => setReportText(String(reader.result || ''));
+                          reader.readAsText(file);
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <textarea
+                    rows={4}
+                    placeholder="Cole aqui os pontos principais do laudo ou o que você observou na criança (ex.: dificuldade de manter atenção em enunciados longos, troca de letras, ansiedade em provas, facilidade com áudio/desenho)..."
+                    value={reportText}
+                    onChange={(e) => setReportText(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 text-xs"
+                  />
+                  <label className="flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={reportConsent}
+                      onChange={(e) => setReportConsent(e.target.checked)}
+                    />
+                    Confirmo que há autorização da família para usar este relato exclusivamente como apoio pedagógico.
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={analyzingReport || !reportConsent || reportText.trim().length < 20}
+                      onClick={handleAnalyzeReport}
+                      className="h-9 px-4 rounded-xl bg-slate-900 text-white font-semibold disabled:opacity-50"
+                    >
+                      {analyzingReport ? 'Analisando...' : 'Analisar e Sugerir Trilha'}
+                    </button>
+                  </div>
+
+                  {reportProposal && (
+                    <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="text-emerald-950">Proposta pronta para sua revisão:</strong>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800">
+                          {reportProposal.learningProfile?.summary}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-emerald-900">
+                        Sinais identificados: {(reportProposal.detectedSignals || []).join(' · ')}
+                      </p>
+                      <p className="text-[11px] text-emerald-900">
+                        Missões sugeridas: {(reportProposal.suggestedMissions || []).map((m: any) => m.title).join(', ')}
+                      </p>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setReportProposal(null)}
+                          className="h-8 px-3 rounded-lg border border-emerald-300 bg-white text-emerald-900 font-semibold"
+                        >
+                          Descartar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={applyingReport}
+                          onClick={handleApproveReportPlan}
+                          className="h-8 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold disabled:opacity-50"
+                        >
+                          {applyingReport ? 'Aplicando...' : '✓ Aprovar e Carregar Trilha'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {(() => {
                 const cust: any = customerList.find((c: any) => c.id === selected.customer_id);
