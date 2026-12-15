@@ -226,7 +226,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
 
       return { ...area, label: dynamicLabel, href: defaultHref, tabs: allowedTabs };
     })
-    .filter((area) => area.tabs.length > 0 || ['hoje', 'clientes', 'agenda', 'atendimentos', 'financeiro'].includes(area.id));
+    .filter((area) => area.tabs.length > 0 || ['hoje', 'clientes', 'agenda', 'trilhas', 'atendimentos', 'financeiro'].includes(area.id));
 
   const activeArea = visibleAreas.find((area) => {
     if (pathname === area.href || pathname.startsWith(`${area.href}/`)) return true;
