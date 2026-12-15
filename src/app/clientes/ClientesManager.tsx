@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import {
   Users,
@@ -16,6 +17,7 @@ import {
   BookOpen,
   Upload,
   FileSpreadsheet,
+  Play,
 } from 'lucide-react';
 import { waLinkToCustomer } from '@/lib/agenda';
 import { CustomerDossierDrawer } from '@/components/clientes/CustomerDossierDrawer';
@@ -431,6 +433,15 @@ export function ClientesManager({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {(segment === 'educacao' || segment === 'saude_estetica') && (
+                    <Link
+                      href={`/trilhas?aluno=${c.id}`}
+                      className="h-8 px-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1 transition"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      {segment === 'educacao' ? 'Iniciar Aula / Trilha' : 'Sessão na Trilha'}
+                    </Link>
+                  )}
                   <button
                     type="button"
                     onClick={() => setDossierCustomer(c)}

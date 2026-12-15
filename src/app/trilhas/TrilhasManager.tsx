@@ -8,7 +8,10 @@ import {
   ExternalLink,
   FileJson,
   FileText,
+  Home,
   Layers,
+  MessageSquare,
+  Play,
   Plus,
   Printer,
   Sparkles,
@@ -26,21 +29,35 @@ import {
   type SkillTrend,
   type MilestoneKind,
 } from '@/lib/learning-trails';
-import { TRAIL_PROFILES_POOL } from '@/lib/learning-trails-pool';
+import {
+  GRADE_CURRICULUM_POOL,
+  TRAIL_PROFILES_POOL,
+  type SchoolGradeKey,
+} from '@/lib/learning-trails-pool';
 
 export function TrilhasManager({
   initialTrails,
   customers,
   segment,
+  initialCustomerId,
 }: {
   initialTrails: any[];
-  customers: Array<{ id: string; name: string; phone?: string }>;
+  customers: Array<{ id: string; name: string; phone?: string; metadata?: any }>;
   segment?: string;
+  initialCustomerId?: string;
 }) {
+  const initialMatchingTrail = initialCustomerId
+    ? initialTrails.find((t) => t.customer_id === initialCustomerId)
+    : null;
+
   const [trails, setTrails] = useState<any[]>(initialTrails);
   const [customerList, setCustomerList] = useState<any[]>(customers);
-  const [selectedId, setSelectedId] = useState<string>(initialTrails[0]?.id || '');
-  const [newCustomerId, setNewCustomerId] = useState<string>(customers[0]?.id || '');
+  const [selectedId, setSelectedId] = useState<string>(
+    initialMatchingTrail?.id || initialTrails[0]?.id || ''
+  );
+  const [newCustomerId, setNewCustomerId] = useState<string>(
+    initialCustomerId || customers[0]?.id || ''
+  );
   const [creating, setCreating] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
@@ -54,9 +71,11 @@ export function TrilhasManager({
   const [msKind, setMsKind] = useState<MilestoneKind>('marco');
   const [msDate, setMsDate] = useState(() => new Date().toISOString().slice(0, 10));
 
-  // Pilar 1: Pool de Trilhas Prontas (5 Perfis)
+  // Pilar 1: Repositório 1º ao 5º Ano + 5 Perfis
   const [showPoolPanel, setShowPoolPanel] = useState(false);
+  const [repoTab, setRepoTab] = useState<SchoolGradeKey | 'perfis'>('2_ano');
   const [applyingPoolKey, setApplyingPoolKey] = useState<string | null>(null);
+  const [copiedHomeworkId, setCopiedHomeworkId] = useState<string | null>(null);
 
   // Pilar 2: Construtor Visual de Missão (sem JSON)
   const [showBuilderPanel, setShowBuilderPanel] = useState(false);
@@ -241,6 +260,75 @@ export function TrilhasManager({
       setFeedback(e?.message || 'Erro ao aplicar pacote.');
     } finally {
       setApplyingPoolKey(null);
+    }
+  }
+
+  async function handleApplyGradePack(gradeKey: SchoolGradeKey) {
+    if (!selected) return;
+    setApplyingPoolKey(gradeKey);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/trilhas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'apply_grade_pack',
+          trailId: selected.id,
+          gradeKey,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao carregar aulas da série.');
+      setTrails((prev) => prev.map((t) => (t.id === json.trail.id ? json.trail : t)));
+      setFeedback(`${json.gradeLabel} carregado para ${selected.child_name} (+${json.addedCount} aulas)!`);
+    } catch (e: any) {
+      setFeedback(e?.message || 'Erro ao carregar série.');
+    } finally {
+      setApplyingPoolKey(null);
+    }
+  }
+
+  async function handleAddSingleRepoMission(mission: any) {
+    if (!selected) return;
+    setApplyingPoolKey(mission.id);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/trilhas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'add_mission', trailId: selected.id, mission }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao adicionar aula.');
+      setTrails((prev) => prev.map((t) => (t.id === json.trail.id ? json.trail : t)));
+      setFeedback(`Aula "${mission.title}" adicionada na trilha de ${selected.child_name}!`);
+    } catch (e: any) {
+      setFeedback(e?.message || 'Erro ao adicionar aula.');
+    } finally {
+      setApplyingPoolKey(null);
+    }
+  }
+
+  function sendHomeworkToParents(mission?: any) {
+    if (!selected) return;
+    const cust: any = customerList.find((c: any) => c.id === selected.customer_id);
+    const rawPhone = String(cust?.phone || '').replace(/\D/g, '');
+    const url = mission
+      ? `${familyLink(selected.share_token)}&mission=${encodeURIComponent(mission.id)}`
+      : familyLink(selected.share_token);
+    const msg = mission
+      ? `Olá! Separei o exercício "${mission.title}" (~${mission.estimatedMinutes || 5} min) da trilha de ${selected.child_name} para praticarem em casa com calma:\n${url}`
+      : `Olá! Segue o link da trilha de atividades de ${selected.child_name} para praticarem em casa:\n${url}`;
+
+    if (rawPhone.length >= 10) {
+      const waPhone = rawPhone.startsWith('55') ? rawPhone : `55${rawPhone}`;
+      window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+    } else {
+      navigator.clipboard?.writeText(msg).catch(() => {});
+      const cid = mission ? mission.id : 'all';
+      setCopiedHomeworkId(cid);
+      setTimeout(() => setCopiedHomeworkId(null), 2500);
+      setFeedback('Mensagem + link de dever de casa copiados! Cole no WhatsApp dos pais.');
     }
   }
 
@@ -477,114 +565,340 @@ export function TrilhasManager({
             })}
           </div>
 
-          {/* Detalhe + Relatório Observacional */}
+          {/* Detalhe + Aulas da Sessão + Relatório Observacional */}
           {selected && insights && (
             <div className="space-y-4">
-              {/* Cabeçalho + Link da Família */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">{selected.child_name}</h2>
-                  <p className="text-[11px] text-slate-500">
-                    Link da família (1 foco por tela, sem login, com pós-sessão privado dos pais)
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(familyLink(selected.share_token)).catch(() => {});
-                      setCopiedId(selected.id);
-                      setTimeout(() => setCopiedId(null), 2000);
-                    }}
-                    className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold inline-flex items-center gap-1.5"
-                  >
-                    {copiedId === selected.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedId === selected.id ? 'Link copiado!' : 'Copiar Link da Família'}
-                  </button>
-                  <a
-                    href={`/trilha?token=${selected.share_token}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="h-9 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" /> Abrir como Criança/Pais
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowPoolPanel((v) => !v);
-                      setShowBuilderPanel(false);
-                      setShowReportPanel(false);
-                    }}
-                    className="h-9 px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <Layers className="w-3.5 h-3.5" /> Pool de Trilhas (5 Perfis)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowBuilderPanel((v) => !v);
-                      setShowPoolPanel(false);
-                      setShowReportPanel(false);
-                    }}
-                    className="h-9 px-3 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Criar Missão
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowReportPanel((v) => !v);
-                      setShowPoolPanel(false);
-                      setShowBuilderPanel(false);
-                    }}
-                    className="h-9 px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <FileText className="w-3.5 h-3.5" /> Laudo / Relato → Trilha
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowJsonImport((v) => !v)}
-                    className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <FileJson className="w-3.5 h-3.5" /> JSON
-                  </button>
-                </div>
-              </div>
+              {/* HERO CARD DA PROFESSORA: INICIAR AULA AGORA OU ENVIAR PARA CASA */}
+              {(() => {
+                const allMissions: any[] = Array.isArray(selected.missions) ? selected.missions : [];
+                const pendingRevs: any[] = (Array.isArray(selected.reviews) ? selected.reviews : []).filter(
+                  (r: any) => !r.completedAt
+                );
+                const nextInClass =
+                  pendingRevs[0] || allMissions.find((m) => !m.completedAt) || allMissions[0] || null;
 
-              {/* PILAR 1: POOL DE TRILHAS PRONTAS (5 PERFIS) */}
+                return (
+                  <div className="bg-white border-2 border-emerald-700/30 rounded-2xl p-4 space-y-4 shadow-2xs">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                      <div>
+                        <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200 mb-1">
+                          👩‍🏫 Sessão de Aula &amp; Dever de Casa
+                        </span>
+                        <h2 className="text-base font-bold text-slate-900">
+                          Aulas da Trilha de {selected.child_name}
+                        </h2>
+                        <p className="text-[11px] text-slate-600">
+                          Escolha uma atividade abaixo para <strong>fazer agora na aula junto com {selected.child_name}</strong> ou <strong>enviar de tarefa para casa</strong>.
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {nextInClass && (
+                          <a
+                            href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(nextInClass.id)}&mode=aula`}
+                            className="h-10 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center gap-2 shadow-xs"
+                          >
+                            <Play className="w-4 h-4 fill-current" />
+                            Iniciar Aula Agora ({nextInClass.title})
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => sendHomeworkToParents()}
+                          className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold inline-flex items-center gap-1.5"
+                        >
+                          <Home className="w-3.5 h-3.5 text-emerald-700" />
+                          {copiedHomeworkId === 'all' ? 'Copiado p/ WhatsApp!' : 'Enviar Trilha p/ Casa'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Revisões D+1 Pendentes */}
+                    {pendingRevs.length > 0 && (
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                        <p className="text-[11px] font-bold text-amber-900">
+                          ⚡ Revisões D+1 prontas para fazer (fixação de memória):
+                        </p>
+                        <div className="space-y-1.5">
+                          {pendingRevs.map((rev) => (
+                            <div
+                              key={rev.id}
+                              className="bg-white rounded-xl p-2.5 border border-amber-200 flex flex-wrap items-center justify-between gap-2"
+                            >
+                              <div>
+                                <strong className="text-slate-900">{rev.title}</strong>
+                                <span className="text-[11px] text-slate-500 ml-2">~{rev.estimatedMinutes || 3} min</span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <a
+                                  href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(rev.id)}&mode=aula`}
+                                  className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold inline-flex items-center gap-1"
+                                >
+                                  <Play className="w-3 h-3 fill-current" /> Fazer na Aula
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => sendHomeworkToParents(rev)}
+                                  className="h-8 px-2.5 rounded-lg border border-amber-300 bg-white text-amber-900 font-semibold inline-flex items-center gap-1"
+                                >
+                                  <MessageSquare className="w-3 h-3" /> Mandar p/ Casa
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Lista completa de Aulas / Missões do Aluno */}
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          Aulas &amp; Exercícios disponíveis para {selected.child_name} ({allMissions.length})
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowPoolPanel((v) => !v);
+                              setShowBuilderPanel(false);
+                              setShowReportPanel(false);
+                            }}
+                            className="h-8 px-3 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-bold inline-flex items-center gap-1.5"
+                          >
+                            <Layers className="w-3.5 h-3.5" /> Repositório 1º ao 5º Ano &amp; Perfis
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowBuilderPanel((v) => !v);
+                              setShowPoolPanel(false);
+                              setShowReportPanel(false);
+                            }}
+                            className="h-8 px-3 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 font-semibold inline-flex items-center gap-1"
+                          >
+                            <Plus className="w-3.5 h-3.5" /> Criar Aula
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowReportPanel((v) => !v);
+                              setShowPoolPanel(false);
+                              setShowBuilderPanel(false);
+                            }}
+                            className="h-8 px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold inline-flex items-center gap-1"
+                          >
+                            <FileText className="w-3.5 h-3.5" /> Laudo → Trilha
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(familyLink(selected.share_token)).catch(() => {});
+                              setCopiedId(selected.id);
+                              setTimeout(() => setCopiedId(null), 2000);
+                            }}
+                            className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold inline-flex items-center gap-1"
+                            title="Copiar link geral da família"
+                          >
+                            {copiedId === selected.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                            {copiedId === selected.id ? 'Copiado!' : 'Link Geral'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowJsonImport((v) => !v)}
+                            className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold inline-flex items-center gap-1"
+                          >
+                            <FileJson className="w-3.5 h-3.5" /> JSON
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        {allMissions.map((m) => {
+                          const fMeta = FORMAT_META[m.format as LearningFormat] || FORMAT_META.micropassos;
+                          return (
+                            <div
+                              key={m.id}
+                              className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between gap-2.5"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-base">{m.badgeIcon || fMeta.emoji}</span>
+                                    <strong className="text-slate-900 text-xs">{m.title}</strong>
+                                  </div>
+                                  <p className="text-[11px] text-slate-500 mt-0.5">
+                                    {m.subject} · {fMeta.label} · {(m.steps || []).length} etapas (~{m.estimatedMinutes || 5} min)
+                                  </p>
+                                </div>
+                                {m.completedAt && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
+                                    ✓ Feita
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
+                                <a
+                                  href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
+                                  className="flex-1 min-w-[130px] h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center justify-center gap-1.5"
+                                >
+                                  <Play className="w-3 h-3 fill-current" /> Fazer Agora na Aula
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => sendHomeworkToParents(m)}
+                                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold inline-flex items-center gap-1"
+                                  title="Enviar este exercício para fazer em casa com os pais"
+                                >
+                                  <Home className="w-3 h-3 text-slate-500" />
+                                  {copiedHomeworkId === m.id ? 'Copiado!' : 'Mandar p/ Casa'}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* PILAR 1: REPOSITÓRIO CURRICULAR 1º AO 5º ANO + 5 PERFIS */}
               {showPoolPanel && (
-                <div className="bg-white border border-emerald-200 rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="bg-white border-2 border-emerald-200 rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="font-bold text-slate-900">📚 Pool de Trilhas Prontas por Perfil</h3>
+                      <h3 className="font-bold text-slate-900">
+                        📚 Repositório de Aulas (1º ao 5º Ano + Perfis de Apoio)
+                      </h3>
                       <p className="text-[11px] text-slate-500">
-                        Escolha um perfil (com ou sem laudo) para carregar missões interativas direto na trilha de {selected.child_name}.
+                        Selecione a série escolar (1º ao 5º Ano) ou um perfil de condição para adicionar aulas prontas na trilha de {selected.child_name}.
                       </p>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {TRAIL_PROFILES_POOL.map((preset) => (
-                      <div key={preset.key} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between gap-2.5">
-                        <div className="space-y-1">
-                          <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
-                            {preset.badge}
-                          </span>
-                          <p className="font-bold text-slate-900 text-xs">{preset.title}</p>
-                          <p className="text-[11px] text-slate-600">{preset.subtitle}</p>
-                          <p className="text-[10px] text-slate-500">{preset.missions.length} missões interativas</p>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={applyingPoolKey === preset.key}
-                          onClick={() => handleApplyPool(preset.key)}
-                          className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] disabled:opacity-50"
-                        >
-                          {applyingPoolKey === preset.key ? 'Carregando...' : 'Carregar na Trilha'}
-                        </button>
-                      </div>
+
+                  {/* Abas 1º ao 5º Ano + Perfis */}
+                  <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-2.5">
+                    {GRADE_CURRICULUM_POOL.map((g) => (
+                      <button
+                        key={g.gradeKey}
+                        type="button"
+                        onClick={() => setRepoTab(g.gradeKey)}
+                        className={`h-8 px-3 rounded-xl font-bold text-xs transition ${
+                          repoTab === g.gradeKey
+                            ? 'bg-emerald-700 text-white'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {g.gradeLabel.split(' ')[0]} {g.gradeLabel.split(' ')[1]}
+                      </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => setRepoTab('perfis')}
+                      className={`h-8 px-3 rounded-xl font-bold text-xs transition ${
+                        repoTab === 'perfis'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200'
+                      }`}
+                    >
+                      🎯 Perfis (Sem Laudo / TDAH / Dislexia / Matemática / Calma)
+                    </button>
                   </div>
+
+                  {repoTab === 'perfis' ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {TRAIL_PROFILES_POOL.map((preset) => (
+                        <div key={preset.key} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between gap-2.5">
+                          <div className="space-y-1">
+                            <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                              {preset.badge}
+                            </span>
+                            <p className="font-bold text-slate-900 text-xs">{preset.title}</p>
+                            <p className="text-[11px] text-slate-600">{preset.subtitle}</p>
+                            <p className="text-[10px] text-slate-500">{preset.missions.length} aulas interativas</p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={applyingPoolKey === preset.key}
+                            onClick={() => handleApplyPool(preset.key)}
+                            className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] disabled:opacity-50"
+                          >
+                            {applyingPoolKey === preset.key ? 'Carregando...' : 'Carregar Pacote na Trilha'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    (() => {
+                      const activeGrade =
+                        GRADE_CURRICULUM_POOL.find((g) => g.gradeKey === repoTab) || GRADE_CURRICULUM_POOL[0];
+                      const existingIds = new Set(
+                        (Array.isArray(selected.missions) ? selected.missions : []).map((m: any) => m.id)
+                      );
+                      return (
+                        <div className="space-y-3">
+                          <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <strong className="text-emerald-950">
+                                {activeGrade.gradeLabel} ({activeGrade.ageRange})
+                              </strong>
+                              <p className="text-[11px] text-emerald-900">{activeGrade.summary}</p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={applyingPoolKey === activeGrade.gradeKey}
+                              onClick={() => handleApplyGradePack(activeGrade.gradeKey)}
+                              className="h-8 px-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] disabled:opacity-50"
+                            >
+                              {applyingPoolKey === activeGrade.gradeKey
+                                ? 'Carregando...'
+                                : `+ Carregar Todas do ${activeGrade.gradeLabel.split(' (')[0]}`}
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                            {activeGrade.missions.map((m) => {
+                              const alreadyAdded = existingIds.has(m.id);
+                              return (
+                                <div
+                                  key={m.id}
+                                  className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between gap-2.5"
+                                >
+                                  <div className="space-y-1">
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+                                      {m.subject}
+                                    </span>
+                                    <p className="font-bold text-slate-900 text-xs mt-1">
+                                      {m.badgeIcon} {m.title}
+                                    </p>
+                                    <p className="text-[11px] text-slate-600">{m.description}</p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={alreadyAdded || applyingPoolKey === m.id}
+                                    onClick={() => handleAddSingleRepoMission(m)}
+                                    className={`h-8 px-3 rounded-lg font-semibold text-[11px] ${
+                                      alreadyAdded
+                                        ? 'bg-emerald-100 text-emerald-800 cursor-default'
+                                        : 'bg-slate-900 hover:bg-slate-800 text-white'
+                                    }`}
+                                  >
+                                    {alreadyAdded
+                                      ? '✓ Já está na trilha'
+                                      : applyingPoolKey === m.id
+                                      ? 'Adicionando...'
+                                      : '+ Adicionar esta Aula'}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()
+                  )}
                 </div>
               )}
 

@@ -27,20 +27,26 @@ import { speakPtBr, stopSpeech } from '@/lib/speech-ptbr';
 
 export function TrilhaRunnerClient({
   token,
+  customerId,
   childName,
   companyName,
   primaryColor,
   initialMissions,
   initialReviews,
   initialBadges,
+  initialMissionId,
+  contextMode = 'casa',
 }: {
   token: string;
+  customerId?: string;
   childName: string;
   companyName: string;
   primaryColor: string;
   initialMissions: Mission[];
   initialReviews: Mission[];
   initialBadges: EarnedBadge[];
+  initialMissionId?: string;
+  contextMode?: 'aula' | 'casa';
 }) {
   const [missions, setMissions] = useState<Mission[]>(initialMissions);
   const [reviews, setReviews] = useState<Mission[]>(initialReviews);
@@ -78,6 +84,18 @@ export function TrilhaRunnerClient({
   useEffect(() => {
     return () => stopSpeech();
   }, []);
+
+  // Se a professora clicou em "Fazer Agora na Aula" ou enviou link de uma missão específica, abre direto!
+  useEffect(() => {
+    if (!initialMissionId) return;
+    const found =
+      initialMissions.find((m) => m.id === initialMissionId) ||
+      initialReviews.find((r) => r.id === initialMissionId);
+    if (found) {
+      startMission(found);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialMissionId]);
 
   function startMission(m: Mission) {
     stopSpeech();
@@ -244,7 +262,12 @@ export function TrilhaRunnerClient({
             childFeeling,
             parentTags,
             timeOfDay,
-            parentNote: parentNote.trim() || undefined,
+            parentNote:
+              contextMode === 'aula'
+                ? `[EM AULA] ${parentNote.trim() || 'Sessão acompanhada pela profissional.'}`
+                : parentNote.trim()
+                ? `[EM CASA] ${parentNote.trim()}`
+                : undefined,
           },
         }),
       });
@@ -266,6 +289,17 @@ export function TrilhaRunnerClient({
   if (!activeMission) {
     return (
       <div className="min-h-screen bg-[#FAF8F5] text-slate-900 pb-12">
+        {contextMode === 'aula' && (
+          <div className="bg-emerald-900 text-white px-4 py-2.5 text-xs flex items-center justify-between gap-2">
+            <span className="font-bold">👩‍🏫 Modo Sessão em Aula (com a Professora / Profissional)</span>
+            <a
+              href={customerId ? `/trilhas?aluno=${customerId}` : '/trilhas'}
+              className="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-semibold"
+            >
+              ← Voltar ao Painel da Professora
+            </a>
+          </div>
+        )}
         <header className="px-4 py-5 text-white" style={{ backgroundColor: primaryColor }}>
           <div className="max-w-2xl mx-auto">
             <p className="text-[11px] uppercase tracking-wider text-white/80 font-bold">
@@ -369,8 +403,19 @@ export function TrilhaRunnerClient({
 
   // ==================== EXECUÇÃO DA MISSÃO (1 FOCO POR TELA) ====================
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-slate-900 px-4 py-6">
-      <div className="max-w-xl mx-auto space-y-5">
+    <div className="min-h-screen bg-[#FAF8F5] text-slate-900">
+      {contextMode === 'aula' && !focusMode && (
+        <div className="bg-emerald-900 text-white px-4 py-2.5 text-xs flex items-center justify-between gap-2 mb-4">
+          <span className="font-bold">👩‍🏫 Modo Sessão em Aula · {activeMission.title}</span>
+          <a
+            href={customerId ? `/trilhas?aluno=${customerId}` : '/trilhas'}
+            className="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-semibold"
+          >
+            ← Voltar ao Painel da Professora
+          </a>
+        </div>
+      )}
+      <div className="max-w-xl mx-auto space-y-5 px-4 py-6">
         {!focusMode && (
           <div className="flex items-center justify-between gap-2">
             <button
@@ -719,15 +764,19 @@ export function TrilhaRunnerClient({
           </div>
         )}
 
-        {/* FECHAMENTO PASSO 2: Registro privado dos pais (nunca visível durante as perguntas) */}
+        {/* FECHAMENTO PASSO 2: Registro privado (adaptado para Em Aula vs Em Casa) */}
         {phase === 'parent_log' && (
           <div className="bg-white border-2 border-[#E8E2D9] rounded-3xl p-6 space-y-4 text-xs">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Registro rápido e privado dos pais
+                {contextMode === 'aula'
+                  ? '👩‍🏫 Registro rápido da Professora / Profissional (Sessão em Aula)'
+                  : '🏠 Registro rápido e privado dos Pais (Exercício em Casa)'}
               </p>
               <h2 className="text-base font-bold text-slate-900 mt-0.5">
-                Como você observou {childName} nesta sessão?
+                {contextMode === 'aula'
+                  ? `Como ${childName} respondeu durante a aula de hoje?`
+                  : `Como você observou ${childName} fazendo o exercício em casa?`}
               </h2>
             </div>
 
@@ -772,7 +821,11 @@ export function TrilhaRunnerClient({
               rows={2}
               value={parentNote}
               onChange={(e) => setParentNote(e.target.value)}
-              placeholder="Observação opcional para a professora/psicóloga..."
+              placeholder={
+                contextMode === 'aula'
+                  ? 'Observação pedagógica/clínica desta sessão em aula (fica salva no histórico)...'
+                  : 'Observação opcional dos pais para a professora/psicóloga...'
+              }
               className="w-full p-3 rounded-xl border border-slate-200"
             />
 

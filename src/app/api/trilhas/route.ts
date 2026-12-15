@@ -12,6 +12,7 @@ import {
 } from '@/lib/learning-trails';
 import {
   analyzeReportTextLocally,
+  getGradePack,
   getPoolProfile,
   TRAIL_PROFILES_POOL,
 } from '@/lib/learning-trails-pool';
@@ -296,6 +297,42 @@ export async function POST(req: NextRequest) {
         trail: updatedTrail,
         profile: preset.learningProfile,
         addedCount: body.replaceMissions ? preset.missions.length : toAppend.length,
+      });
+    }
+
+    // Ação 1D-2: carregar todas as aulas/missões de uma série (1º ao 5º Ano) na trilha do aluno
+    if (body.action === 'apply_grade_pack' && body.trailId && body.gradeKey) {
+      const pack = getGradePack(String(body.gradeKey));
+      const { data: trail } = await admin
+        .from('learning_trails')
+        .select('*')
+        .eq('id', body.trailId)
+        .eq('tenant_id', ctx.tenantId)
+        .single();
+      if (!trail) return NextResponse.json({ error: 'Trilha não encontrada.' }, { status: 404 });
+
+      const existingMissions: Mission[] = Array.isArray(trail.missions) ? trail.missions : [];
+      const existingIds = new Set(existingMissions.map((m) => m.id));
+      const toAppend = pack.missions.filter((m) => !existingIds.has(m.id));
+      const nextMissions = [...existingMissions, ...toAppend];
+
+      const { data: updatedTrail, error: tErr } = await admin
+        .from('learning_trails')
+        .update({
+          missions: nextMissions,
+          age_group: pack.gradeLabel,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', trail.id)
+        .select('*')
+        .single();
+      if (tErr) return NextResponse.json({ error: tErr.message }, { status: 500 });
+
+      return NextResponse.json({
+        success: true,
+        trail: updatedTrail,
+        gradeLabel: pack.gradeLabel,
+        addedCount: toAppend.length,
       });
     }
 

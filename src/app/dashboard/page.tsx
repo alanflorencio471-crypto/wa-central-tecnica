@@ -31,6 +31,7 @@ import {
   UserX,
   Package,
   MessageSquare,
+  Sparkles,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -259,6 +260,7 @@ export default async function DashboardPage() {
               {(isAgendaFirstVertical
                 ? [
                     { href: '/agenda', label: isEdu ? 'Agenda de Aulas' : 'Agenda', icon: Calendar },
+                    { href: '/trilhas', label: 'Trilhas (Aula & Casa)', icon: Sparkles },
                     { href: '/clientes', label: skill.labels.customers, icon: BookOpen },
                     { href: '/financeiro', label: 'Financeiro', icon: DollarSign },
                     { href: '/configuracoes', label: 'Configurações', icon: CheckCircle2 },

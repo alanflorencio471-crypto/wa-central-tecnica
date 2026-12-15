@@ -12,7 +12,11 @@ export const metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default async function TrilhasPage() {
+export default async function TrilhasPage({
+  searchParams,
+}: {
+  searchParams?: { aluno?: string };
+}) {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
 
@@ -39,13 +43,14 @@ export default async function TrilhasPage() {
     <AppShell userName={ctx.profile.full_name} role={ctx.role}>
       <div className="space-y-4">
         <PageHeader
-          title="Trilhas de Aprendizagem"
-          description="Prescreva missões nos 4 formatos, acompanhe Revisões D+1 e compartilhe o link da família."
+          title="Trilhas de Aprendizagem (Aula & Casa)"
+          description="Inicie exercícios interativos durante a aula com o aluno ou envie missões do 1º ao 5º Ano para praticar em casa."
         />
         <TrilhasManager
           initialTrails={trails || []}
           customers={customers || []}
           segment={org.segment}
+          initialCustomerId={searchParams?.aluno?.trim() || undefined}
         />
       </div>
     </AppShell>

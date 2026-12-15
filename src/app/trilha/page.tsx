@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export default async function TrilhaPublicPage({
   searchParams,
 }: {
-  searchParams: { token?: string };
+  searchParams: { token?: string; mission?: string; mode?: string };
 }) {
   const token = (searchParams.token || '').trim();
   if (!token || token.length < 16) notFound();
@@ -16,7 +16,7 @@ export default async function TrilhaPublicPage({
   const admin = createAdminSupabase();
   const { data: trail } = await admin
     .from('learning_trails')
-    .select('id, tenant_id, child_name, age_group, missions, reviews, badges, speech_rate, share_token')
+    .select('id, tenant_id, customer_id, child_name, age_group, missions, reviews, badges, speech_rate, share_token')
     .eq('share_token', token)
     .maybeSingle();
 
@@ -26,12 +26,15 @@ export default async function TrilhaPublicPage({
   return (
     <TrilhaRunnerClient
       token={token}
+      customerId={trail.customer_id}
       childName={trail.child_name}
       companyName={org.company_name || 'Espaço Casa'}
       primaryColor={org.primary_color || '#2F6F5E'}
       initialMissions={Array.isArray(trail.missions) ? trail.missions : []}
       initialReviews={Array.isArray(trail.reviews) ? trail.reviews : []}
       initialBadges={Array.isArray(trail.badges) ? trail.badges : []}
+      initialMissionId={searchParams.mission?.trim() || undefined}
+      contextMode={searchParams.mode === 'aula' ? 'aula' : 'casa'}
     />
   );
 }
