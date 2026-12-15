@@ -244,6 +244,52 @@ export function TrilhasManager({
                 </div>
               </div>
 
+              {(() => {
+                const cust: any = customers.find((c: any) => c.id === selected.customer_id);
+                const prof = cust?.metadata?.learning_profile;
+                if (!prof) return null;
+                return (
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-bold text-slate-900">
+                        Perfil Pedagógico &amp; Formas de Contorno
+                      </h3>
+                      {prof.summary && (
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          {prof.summary}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                      {Array.isArray(prof.strengths) && prof.strengths.length > 0 && (
+                        <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+                          <p className="font-bold text-emerald-900">Superpoderes (Forças)</p>
+                          <ul className="list-disc pl-4 space-y-1 text-emerald-950">
+                            {prof.strengths.map((s: string, i: number) => <li key={i}>{s}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      {Array.isArray(prof.focus_areas) && prof.focus_areas.length > 0 && (
+                        <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1.5">
+                          <p className="font-bold text-amber-900">Alvos de Apoio</p>
+                          <ul className="list-disc pl-4 space-y-1 text-amber-950">
+                            {prof.focus_areas.map((f: string, i: number) => <li key={i}>{f}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      {Array.isArray(prof.accommodations) && prof.accommodations.length > 0 && (
+                        <div className="p-3 rounded-xl bg-sky-50/70 border border-sky-200 space-y-1.5">
+                          <p className="font-bold text-sky-900">Formas de Contorno (Casa &amp; Escola)</p>
+                          <ul className="list-disc pl-4 space-y-1 text-sky-950">
+                            {prof.accommodations.map((a: string, i: number) => <li key={i}>{a}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {showJsonImport && (
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
                   <p className="font-bold text-slate-800">Cole o JSON de uma missão gerada por IA:</p>

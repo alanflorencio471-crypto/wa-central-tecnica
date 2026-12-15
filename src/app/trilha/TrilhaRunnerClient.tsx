@@ -386,12 +386,43 @@ export function TrilhaRunnerClient({
                 <button
                   type="button"
                   onClick={() => setPaused((p) => !p)}
-                  className="h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold inline-flex items-center gap-1"
+                  className={`h-9 px-2.5 rounded-xl border font-semibold inline-flex items-center gap-1 ${paused ? 'bg-sky-600 text-white border-sky-600' : 'border-sky-200 bg-sky-50 text-sky-900'}`}
+                  title="Pausa da Calma"
                 >
                   {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                  <span>{paused ? 'Retomar' : 'Calma'}</span>
                 </button>
               </div>
             </div>
+
+            {paused ? (
+              <div className="p-6 rounded-2xl bg-sky-50 border-2 border-sky-200 text-center space-y-4">
+                <div className="text-4xl">🫧</div>
+                <h3 className="text-xl font-bold text-sky-950">Pausa da Calma</h3>
+                <p className="text-sm text-sky-900 leading-relaxed max-w-sm mx-auto">
+                  Não precisa ter pressa. Faça 3 respirações bem calmas antes de voltar:
+                </p>
+                <div className="grid grid-cols-3 gap-2 max-w-sm mx-auto text-xs font-bold">
+                  <div className="bg-white border border-sky-200 rounded-xl p-3 text-sky-900">
+                    1. Inspira<br /><span className="text-sky-600">3 seg</span>
+                  </div>
+                  <div className="bg-white border border-sky-200 rounded-xl p-3 text-sky-900">
+                    2. Segura<br /><span className="text-sky-600">2 seg</span>
+                  </div>
+                  <div className="bg-white border border-sky-200 rounded-xl p-3 text-sky-900">
+                    3. Solta<br /><span className="text-sky-600">4 seg</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPaused(false)}
+                  className="min-h-[48px] px-6 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-sm"
+                >
+                  Estou pronta para continuar
+                </button>
+              </div>
+            ) : (
+            <>
 
             {currentStep.contextText && (
               <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D9] text-base text-slate-800 leading-relaxed">
@@ -463,6 +494,8 @@ export function TrilhaRunnerClient({
                   {stepIdx + 1 < activeMission.steps.length ? 'Próxima etapa →' : 'Concluir missão 🎉'}
                 </button>
               </div>
+            )}
+            </>
             )}
           </div>
         )}
