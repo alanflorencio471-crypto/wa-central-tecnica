@@ -16,6 +16,11 @@ import {
   FORMAT_META,
   PARENT_TAG_META,
   CHILD_FEELING_META,
+  getDefaultSkills,
+  LEVEL_LABELS,
+  TREND_META,
+  type SkillTrend,
+  type MilestoneKind,
 } from '@/lib/learning-trails';
 
 export function TrilhasManager({
@@ -28,6 +33,7 @@ export function TrilhasManager({
   segment?: string;
 }) {
   const [trails, setTrails] = useState<any[]>(initialTrails);
+  const [customerList, setCustomerList] = useState<any[]>(customers);
   const [selectedId, setSelectedId] = useState<string>(initialTrails[0]?.id || '');
   const [newCustomerId, setNewCustomerId] = useState<string>(customers[0]?.id || '');
   const [creating, setCreating] = useState(false);
@@ -36,6 +42,12 @@ export function TrilhasManager({
   const [showJsonImport, setShowJsonImport] = useState(false);
   const [jsonInput, setJsonInput] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [savingSkill, setSavingSkill] = useState<string | null>(null);
+  const [showMilestoneForm, setShowMilestoneForm] = useState(false);
+  const [msTitle, setMsTitle] = useState('');
+  const [msNote, setMsNote] = useState('');
+  const [msKind, setMsKind] = useState<MilestoneKind>('marco');
+  const [msDate, setMsDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   const selected = useMemo(
     () => trails.find((t) => t.id === selectedId) || trails[0] || null,
@@ -96,6 +108,72 @@ export function TrilhasManager({
   function familyLink(token: string) {
     if (typeof window === 'undefined') return `/trilha?token=${token}`;
     return `${window.location.origin}/trilha?token=${token}`;
+  }
+
+  async function handleUpdateSkill(
+    customerId: string,
+    skillKey: string,
+    label: string,
+    level: number,
+    trend: SkillTrend
+  ) {
+    setSavingSkill(skillKey);
+    try {
+      const res = await fetch('/api/trilhas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_skill_level',
+          customerId,
+          skillKey,
+          label,
+          level,
+          trend,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.longitudinal) {
+        setCustomerList((prev) =>
+          prev.map((c) =>
+            c.id === customerId
+              ? { ...c, metadata: { ...(c.metadata || {}), learning_longitudinal: json.longitudinal } }
+              : c
+          )
+        );
+      }
+    } finally {
+      setSavingSkill(null);
+    }
+  }
+
+  async function handleAddMilestone(customerId: string) {
+    if (!msTitle.trim()) return;
+    const res = await fetch('/api/trilhas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'add_milestone',
+        customerId,
+        title: msTitle.trim(),
+        note: msNote.trim(),
+        kind: msKind,
+        date: msDate,
+      }),
+    });
+    const json = await res.json();
+    if (res.ok && json.longitudinal) {
+      setCustomerList((prev) =>
+        prev.map((c) =>
+          c.id === customerId
+            ? { ...c, metadata: { ...(c.metadata || {}), learning_longitudinal: json.longitudinal } }
+            : c
+        )
+      );
+      setMsTitle('');
+      setMsNote('');
+      setShowMilestoneForm(false);
+      setFeedback('Marco registrado na linha do tempo longitudinal!');
+    }
   }
 
   function copyProfessionalSummary() {
@@ -245,48 +323,222 @@ export function TrilhasManager({
               </div>
 
               {(() => {
-                const cust: any = customers.find((c: any) => c.id === selected.customer_id);
+                const cust: any = customerList.find((c: any) => c.id === selected.customer_id);
                 const prof = cust?.metadata?.learning_profile;
-                if (!prof) return null;
+                const savedLong = cust?.metadata?.learning_longitudinal;
+                const skills: any[] =
+                  Array.isArray(savedLong?.skills) && savedLong.skills.length > 0
+                    ? savedLong.skills
+                    : getDefaultSkills();
+                const milestones: any[] = Array.isArray(savedLong?.milestones) ? savedLong.milestones : [];
+
                 return (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-bold text-slate-900">
-                        Perfil Pedagógico &amp; Formas de Contorno
-                      </h3>
-                      {prof.summary && (
-                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                          {prof.summary}
-                        </span>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                      {Array.isArray(prof.strengths) && prof.strengths.length > 0 && (
-                        <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
-                          <p className="font-bold text-emerald-900">Superpoderes (Forças)</p>
-                          <ul className="list-disc pl-4 space-y-1 text-emerald-950">
-                            {prof.strengths.map((s: string, i: number) => <li key={i}>{s}</li>)}
-                          </ul>
+                  <>
+                    {prof && (
+                      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="font-bold text-slate-900">
+                            Perfil Pedagógico &amp; Formas de Contorno
+                          </h3>
+                          {prof.summary && (
+                            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              {prof.summary}
+                            </span>
+                          )}
                         </div>
-                      )}
-                      {Array.isArray(prof.focus_areas) && prof.focus_areas.length > 0 && (
-                        <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1.5">
-                          <p className="font-bold text-amber-900">Alvos de Apoio</p>
-                          <ul className="list-disc pl-4 space-y-1 text-amber-950">
-                            {prof.focus_areas.map((f: string, i: number) => <li key={i}>{f}</li>)}
-                          </ul>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                          {Array.isArray(prof.strengths) && prof.strengths.length > 0 && (
+                            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+                              <p className="font-bold text-emerald-900">Superpoderes (Forças)</p>
+                              <ul className="list-disc pl-4 space-y-1 text-emerald-950">
+                                {prof.strengths.map((s: string, i: number) => <li key={i}>{s}</li>)}
+                              </ul>
+                            </div>
+                          )}
+                          {Array.isArray(prof.focus_areas) && prof.focus_areas.length > 0 && (
+                            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1.5">
+                              <p className="font-bold text-amber-900">Alvos de Apoio</p>
+                              <ul className="list-disc pl-4 space-y-1 text-amber-950">
+                                {prof.focus_areas.map((f: string, i: number) => <li key={i}>{f}</li>)}
+                              </ul>
+                            </div>
+                          )}
+                          {Array.isArray(prof.accommodations) && prof.accommodations.length > 0 && (
+                            <div className="p-3 rounded-xl bg-sky-50/70 border border-sky-200 space-y-1.5">
+                              <p className="font-bold text-sky-900">Formas de Contorno (Casa &amp; Escola)</p>
+                              <ul className="list-disc pl-4 space-y-1 text-sky-950">
+                                {prof.accommodations.map((a: string, i: number) => <li key={i}>{a}</li>)}
+                              </ul>
+                            </div>
+                          )}
                         </div>
-                      )}
-                      {Array.isArray(prof.accommodations) && prof.accommodations.length > 0 && (
-                        <div className="p-3 rounded-xl bg-sky-50/70 border border-sky-200 space-y-1.5">
-                          <p className="font-bold text-sky-900">Formas de Contorno (Casa &amp; Escola)</p>
-                          <ul className="list-disc pl-4 space-y-1 text-sky-950">
-                            {prof.accommodations.map((a: string, i: number) => <li key={i}>{a}</li>)}
-                          </ul>
+                      </div>
+                    )}
+
+                    {/* ACOMPANHAMENTO LONGITUDINAL (1 A 3+ ANOS): NÍVEIS N1-N5 + MARCOS */}
+                    {cust && (
+                      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="font-bold text-slate-900">
+                              Acompanhamento Longitudinal (Níveis N1–N5 &amp; Evolução)
+                            </h3>
+                            <p className="text-[11px] text-slate-500">
+                              Suba ou revise níveis por habilidade e catalogue evoluções, involuções e marcos ao longo dos anos.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowMilestoneForm((v) => !v)}
+                            className="h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center gap-1"
+                          >
+                            <Plus className="w-3.5 h-3.5" /> Registrar Marco / Devolutiva
+                          </button>
                         </div>
-                      )}
-                    </div>
-                  </div>
+
+                        {showMilestoneForm && (
+                          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <input
+                                type="date"
+                                value={msDate}
+                                onChange={(e) => setMsDate(e.target.value)}
+                                className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+                              />
+                              <select
+                                value={msKind}
+                                onChange={(e) => setMsKind(e.target.value as MilestoneKind)}
+                                className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+                              >
+                                <option value="marco">📌 Marco Pedagógico / Rotina</option>
+                                <option value="laudo_devolutiva">📄 Laudo / Devolutiva aos Pais</option>
+                                <option value="subiu_nivel">🟢 Salto de Evolução</option>
+                                <option value="alerta_involucao">🔴 Alerta de Involução / Regressão</option>
+                              </select>
+                              <input
+                                type="text"
+                                placeholder="Título (ex.: Início 3º EF, Reunião escola...)"
+                                value={msTitle}
+                                onChange={(e) => setMsTitle(e.target.value)}
+                                className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+                              />
+                            </div>
+                            <textarea
+                              rows={2}
+                              placeholder="Observação clínica/pedagógica (o que mudou, estratégias que funcionaram...)"
+                              value={msNote}
+                              onChange={(e) => setMsNote(e.target.value)}
+                              className="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+                            />
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setShowMilestoneForm(false)}
+                                className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAddMilestone(cust.id)}
+                                className="h-8 px-4 rounded-lg bg-slate-900 text-white font-semibold"
+                              >
+                                Salvar na Linha do Tempo
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Matriz de Habilidades N1-N5 */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                          {skills.map((sk) => {
+                            const lvl = (Math.min(5, Math.max(1, Number(sk.level) || 1)) as 1 | 2 | 3 | 4 | 5);
+                            const trend = (sk.trend || 'estavel') as SkillTrend;
+                            const isBusy = savingSkill === sk.skillKey;
+                            return (
+                              <div
+                                key={sk.skillKey}
+                                className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col gap-2"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <strong className="text-slate-900">{sk.label}</strong>
+                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${TREND_META[trend].badge}`}>
+                                    {TREND_META[trend].label}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy || lvl <= 1}
+                                      onClick={() => handleUpdateSkill(cust.id, sk.skillKey, sk.label, lvl - 1, 'involucao')}
+                                      className="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold disabled:opacity-40"
+                                      title="Descer / revisar nível"
+                                    >
+                                      −
+                                    </button>
+                                    <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-[11px]">
+                                      {LEVEL_LABELS[lvl]}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy || lvl >= 5}
+                                      onClick={() => handleUpdateSkill(cust.id, sk.skillKey, sk.label, lvl + 1, 'evolucao')}
+                                      className="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-bold disabled:opacity-40"
+                                      title="Subir nível"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                  <select
+                                    disabled={isBusy}
+                                    value={trend}
+                                    onChange={(e) =>
+                                      handleUpdateSkill(cust.id, sk.skillKey, sk.label, lvl, e.target.value as SkillTrend)
+                                    }
+                                    className="h-7 px-2 rounded-lg border border-slate-200 bg-white text-[11px] font-medium"
+                                  >
+                                    <option value="evolucao">🟢 Evolução</option>
+                                    <option value="estavel">🟡 Estável</option>
+                                    <option value="involucao">🔴 Involução</option>
+                                  </select>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Linha do Tempo de Marcos (1 a 3+ anos) */}
+                        <div className="space-y-2 pt-1 border-t border-slate-100">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            Linha do Tempo ({milestones.length} {milestones.length === 1 ? 'registro' : 'registros'})
+                          </p>
+                          {milestones.length === 0 ? (
+                            <p className="text-slate-500 text-[11px]">
+                              Suba/revise um nível acima ou clique em <strong>Registrar Marco / Devolutiva</strong> para iniciar o histórico longitudinal.
+                            </p>
+                          ) : (
+                            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                              {milestones.map((m) => (
+                                <div key={m.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-3">
+                                  <div className="space-y-0.5">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+                                        {m.cycle}
+                                      </span>
+                                      <strong className="text-slate-900">{m.title}</strong>
+                                    </div>
+                                    {m.note && <p className="text-[11px] text-slate-600">{m.note}</p>}
+                                  </div>
+                                  <span className="text-[10px] text-slate-400 shrink-0">{m.date}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 );
               })()}
 

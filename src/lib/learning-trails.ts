@@ -436,3 +436,66 @@ export function computeLearningInsights(
 
   return { byFormat, best, nextSteps };
 }
+
+// =============================================================================
+// ACOMPANHAMENTO LONGITUDINAL (1 A 3+ ANOS): NÍVEIS N1–N5, TENDÊNCIA E MARCOS
+// =============================================================================
+
+export type SkillTrend = 'evolucao' | 'estavel' | 'involucao';
+export type MilestoneKind = 'marco' | 'subiu_nivel' | 'alerta_involucao' | 'laudo_devolutiva';
+
+export interface SkillLevelEntry {
+  skillKey: string;
+  label: string;
+  level: 1 | 2 | 3 | 4 | 5;
+  trend: SkillTrend;
+  note?: string;
+  updatedAt: string;
+}
+
+export interface LongitudinalMilestone {
+  id: string;
+  date: string; // YYYY-MM-DD
+  cycle: string; // ex: "2026 · T4"
+  kind: MilestoneKind;
+  title: string;
+  note?: string;
+  author?: string;
+}
+
+export interface LongitudinalProfile {
+  skills: SkillLevelEntry[];
+  milestones: LongitudinalMilestone[];
+}
+
+export const LEVEL_LABELS: Record<1 | 2 | 3 | 4 | 5, string> = {
+  1: 'N1 · Base',
+  2: 'N2 · Guiado',
+  3: 'N3 · Autônomo',
+  4: 'N4 · Consolidado',
+  5: 'N5 · Avançado',
+};
+
+export const TREND_META: Record<SkillTrend, { label: string; badge: string }> = {
+  evolucao: { label: '🟢 Evolução', badge: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  estavel: { label: '🟡 Estável', badge: 'bg-amber-50 text-amber-800 border-amber-200' },
+  involucao: { label: '🔴 Alerta de Involução', badge: 'bg-rose-50 text-rose-800 border-rose-200' },
+};
+
+export function getCurrentCycleLabel(date = new Date()): string {
+  const q = Math.floor(date.getMonth() / 3) + 1;
+  return `${date.getFullYear()} · T${q}`;
+}
+
+export function getDefaultSkills(): SkillLevelEntry[] {
+  const now = new Date().toISOString();
+  return [
+    { skillKey: 'atencao_seletiva', label: 'Atenção Seletiva Visual', level: 1, trend: 'estavel', updatedAt: now },
+    { skillKey: 'interpretacao', label: 'Interpretação de Enunciados', level: 1, trend: 'estavel', updatedAt: now },
+    { skillKey: 'memoria_semantica', label: 'Memória Semântica (D+1)', level: 1, trend: 'estavel', updatedAt: now },
+    { skillKey: 'matematica', label: 'Matemática / Cálculo', level: 1, trend: 'estavel', updatedAt: now },
+    { skillKey: 'leitura', label: 'Leitura & Compreensão', level: 1, trend: 'estavel', updatedAt: now },
+    { skillKey: 'regulacao_emocional', label: 'Regulação Emocional & Calma', level: 1, trend: 'estavel', updatedAt: now },
+    { skillKey: 'ingles', label: 'Inglês Leve', level: 1, trend: 'estavel', updatedAt: now },
+  ];
+}

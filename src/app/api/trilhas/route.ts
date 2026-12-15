@@ -117,6 +117,130 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, trail: updated });
     }
 
+    // Ação 1B: atualizar nível (N1-N5) ou tendência (evolução/estável/involução) de uma habilidade longitudinal
+    if (body.action === 'update_skill_level' && body.customerId && body.skillKey) {
+      const { data: cust } = await admin
+        .from('customers')
+        .select('id, assigned_professional_id, metadata')
+        .eq('id', body.customerId)
+        .eq('tenant_id', ctx.tenantId)
+        .single();
+      if (!cust) return NextResponse.json({ error: 'Cadastro não encontrado.' }, { status: 404 });
+      if (org.segment === 'saude_estetica') {
+        const assignedProfId = cust.assigned_professional_id || cust.metadata?.assigned_professional_id || null;
+        if (!assignedProfId || assignedProfId !== ctx.user.id) {
+          return NextResponse.json({ error: 'Acesso restrito ao profissional responsável.' }, { status: 403 });
+        }
+      }
+
+      const prevMeta = (cust.metadata && typeof cust.metadata === 'object' ? cust.metadata : {}) as Record<string, any>;
+      const prevLong = prevMeta.learning_longitudinal || { skills: [], milestones: [] };
+      const skills: any[] = Array.isArray(prevLong.skills) ? [...prevLong.skills] : [];
+      const milestones: any[] = Array.isArray(prevLong.milestones) ? [...prevLong.milestones] : [];
+
+      const now = new Date();
+      const cycle = `${now.getFullYear()} · T${Math.floor(now.getMonth() / 3) + 1}`;
+      const dateStr = now.toISOString().slice(0, 10);
+      const nextLevel = Math.min(5, Math.max(1, Number(body.level) || 1));
+      const nextTrend = ['evolucao', 'estavel', 'involucao'].includes(body.trend) ? body.trend : 'estavel';
+      const label = String(body.label || body.skillKey);
+
+      const idx = skills.findIndex((s) => s.skillKey === body.skillKey);
+      const oldLevel = idx >= 0 ? Number(skills[idx].level || 1) : 1;
+      const oldTrend = idx >= 0 ? skills[idx].trend : 'estavel';
+
+      const updatedSkill = {
+        skillKey: String(body.skillKey),
+        label,
+        level: nextLevel,
+        trend: nextTrend,
+        note: typeof body.note === 'string' ? body.note.trim() : skills[idx]?.note || '',
+        updatedAt: now.toISOString(),
+      };
+      if (idx >= 0) skills[idx] = updatedSkill;
+      else skills.push(updatedSkill);
+
+      // Registra automaticamente marco na linha do tempo quando muda de nível ou entra em alerta de involução
+      if (nextLevel > oldLevel) {
+        milestones.unshift({
+          id: `ms-${Date.now()}`,
+          date: dateStr,
+          cycle,
+          kind: 'subiu_nivel',
+          title: `${label}: subiu para N${nextLevel}`,
+          note: updatedSkill.note || `Progressão de N${oldLevel} → N${nextLevel}.`,
+          author: ctx.profile?.full_name || 'Profissional',
+        });
+      } else if (nextLevel < oldLevel || (nextTrend === 'involucao' && oldTrend !== 'involucao')) {
+        milestones.unshift({
+          id: `ms-${Date.now()}`,
+          date: dateStr,
+          cycle,
+          kind: 'alerta_involucao',
+          title:
+            nextLevel < oldLevel
+              ? `${label}: revisão de nível (N${oldLevel} → N${nextLevel})`
+              : `${label}: alerta de involução/regressão`,
+          note: updatedSkill.note || 'Sinalizado para reforço e ajuste de estratégia.',
+          author: ctx.profile?.full_name || 'Profissional',
+        });
+      }
+
+      const nextLongitudinal = { skills, milestones };
+      const { error: uErr } = await admin
+        .from('customers')
+        .update({ metadata: { ...prevMeta, learning_longitudinal: nextLongitudinal } })
+        .eq('id', cust.id);
+      if (uErr) return NextResponse.json({ error: uErr.message }, { status: 500 });
+      return NextResponse.json({ success: true, longitudinal: nextLongitudinal });
+    }
+
+    // Ação 1C: registrar marco/devolutiva manual na linha do tempo (1 a 3+ anos)
+    if (body.action === 'add_milestone' && body.customerId && body.title) {
+      const { data: cust } = await admin
+        .from('customers')
+        .select('id, assigned_professional_id, metadata')
+        .eq('id', body.customerId)
+        .eq('tenant_id', ctx.tenantId)
+        .single();
+      if (!cust) return NextResponse.json({ error: 'Cadastro não encontrado.' }, { status: 404 });
+      if (org.segment === 'saude_estetica') {
+        const assignedProfId = cust.assigned_professional_id || cust.metadata?.assigned_professional_id || null;
+        if (!assignedProfId || assignedProfId !== ctx.user.id) {
+          return NextResponse.json({ error: 'Acesso restrito ao profissional responsável.' }, { status: 403 });
+        }
+      }
+
+      const prevMeta = (cust.metadata && typeof cust.metadata === 'object' ? cust.metadata : {}) as Record<string, any>;
+      const prevLong = prevMeta.learning_longitudinal || { skills: [], milestones: [] };
+      const now = new Date();
+      const dateStr = String(body.date || now.toISOString().slice(0, 10));
+      const dObj = new Date(`${dateStr}T12:00:00`);
+      const cycle = `${dObj.getFullYear()} · T${Math.floor(dObj.getMonth() / 3) + 1}`;
+      const newMs = {
+        id: `ms-${Date.now()}`,
+        date: dateStr,
+        cycle,
+        kind: ['marco', 'subiu_nivel', 'alerta_involucao', 'laudo_devolutiva'].includes(body.kind)
+          ? body.kind
+          : 'marco',
+        title: String(body.title).trim(),
+        note: typeof body.note === 'string' ? body.note.trim() : '',
+        author: ctx.profile?.full_name || 'Profissional',
+      };
+      const milestones = [newMs, ...(Array.isArray(prevLong.milestones) ? prevLong.milestones : [])];
+      const nextLongitudinal = {
+        skills: Array.isArray(prevLong.skills) ? prevLong.skills : [],
+        milestones,
+      };
+      const { error: uErr } = await admin
+        .from('customers')
+        .update({ metadata: { ...prevMeta, learning_longitudinal: nextLongitudinal } })
+        .eq('id', cust.id);
+      if (uErr) return NextResponse.json({ error: uErr.message }, { status: 500 });
+      return NextResponse.json({ success: true, longitudinal: nextLongitudinal });
+    }
+
     // Ação 2: criar/ativar trilha para um aluno/paciente (com as 4 missões iniciais validadas)
     const customerId = String(body.customerId || '').trim();
     const ageGroup = String(body.ageGroup || '8-10').trim();
