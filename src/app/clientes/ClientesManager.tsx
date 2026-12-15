@@ -479,7 +479,17 @@ export function ClientesManager({
               <div className="flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-sky-600" />
                 <h3 className="text-sm font-bold text-slate-900">
-                  {editingId ? 'Editar Cliente' : 'Novo Cliente no Portfólio'}
+                  {editingId
+                    ? tenant?.segment === 'educacao'
+                      ? 'Editar Aluno'
+                      : tenant?.segment === 'saude_estetica'
+                      ? 'Editar Paciente'
+                      : 'Editar Cliente'
+                    : tenant?.segment === 'educacao'
+                    ? 'Novo Aluno'
+                    : tenant?.segment === 'saude_estetica'
+                    ? 'Novo Paciente'
+                    : 'Novo Cliente no Portfólio'}
                 </h3>
               </div>
               <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-700">
@@ -495,28 +505,52 @@ export function ClientesManager({
               )}
 
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Nome / Razão Social *</label>
+                <label className="block font-medium text-slate-700 mb-1">
+                  {tenant?.segment === 'educacao'
+                    ? 'Nome completo do Aluno *'
+                    : tenant?.segment === 'saude_estetica'
+                    ? 'Nome completo do Paciente *'
+                    : 'Nome / Razão Social *'}
+                </label>
                 <input
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Ex: PGL Prime Agenciamento de Carga Ltda"
+                  placeholder={
+                    tenant?.segment === 'educacao'
+                      ? 'Ex: Lucas Mendes Silva'
+                      : tenant?.segment === 'saude_estetica'
+                      ? 'Ex: Mariana Costa Oliveira'
+                      : 'Ex: PGL Prime Agenciamento de Carga Ltda'
+                  }
                   className="w-full h-9 px-3 rounded-lg border border-slate-200"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">CPF / CNPJ (para NFS-e)</label>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    {tenant?.segment === 'educacao'
+                      ? 'CPF do Responsável (para recibo/NF)'
+                      : tenant?.segment === 'saude_estetica'
+                      ? 'CPF (para recibo / Receita Saúde)'
+                      : 'CPF / CNPJ (para NFS-e)'}
+                  </label>
                   <input
                     value={form.cpf_cnpj}
                     onChange={(e) => setForm({ ...form, cpf_cnpj: e.target.value })}
-                    placeholder="00.000.000/0001-00"
+                    placeholder={
+                      tenant?.segment === 'educacao' || tenant?.segment === 'saude_estetica'
+                        ? '000.000.000-00'
+                        : '00.000.000/0001-00'
+                    }
                     className="w-full h-9 px-3 rounded-lg border border-slate-200 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">WhatsApp / Telefone</label>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    {tenant?.segment === 'educacao' ? 'WhatsApp do Responsável' : 'WhatsApp / Telefone'}
+                  </label>
                   <input
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -528,12 +562,24 @@ export function ClientesManager({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">E-mail (para NF e propostas)</label>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    {tenant?.segment === 'educacao'
+                      ? 'E-mail do Responsável'
+                      : tenant?.segment === 'saude_estetica'
+                      ? 'E-mail do Paciente / Pagador'
+                      : 'E-mail (para NF e propostas)'}
+                  </label>
                   <input
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    placeholder="financeiro@cliente.com.br"
+                    placeholder={
+                      tenant?.segment === 'educacao'
+                        ? 'responsavel@email.com'
+                        : tenant?.segment === 'saude_estetica'
+                        ? 'paciente@email.com'
+                        : 'financeiro@cliente.com.br'
+                    }
                     className="w-full h-9 px-3 rounded-lg border border-slate-200"
                   />
                 </div>
@@ -583,7 +629,13 @@ export function ClientesManager({
                   className="h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  {saving ? 'Salvando...' : 'Salvar Cliente'}
+                  {saving
+                    ? 'Salvando...'
+                    : tenant?.segment === 'educacao'
+                    ? 'Salvar Aluno'
+                    : tenant?.segment === 'saude_estetica'
+                    ? 'Salvar Paciente'
+                    : 'Salvar Cliente'}
                 </button>
               </div>
             </form>
