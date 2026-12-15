@@ -59,6 +59,10 @@ export function TrilhaRunnerClient({
   const [optionChanges, setOptionChanges] = useState(0);
   const [audioReplays, setAudioReplays] = useState(0);
   const [stepSolved, setStepSolved] = useState(false);
+  const [gridFoundIds, setGridFoundIds] = useState<string[]>([]);
+  const [gridWrongId, setGridWrongId] = useState<string | null>(null);
+  const [seqPickedIds, setSeqPickedIds] = useState<string[]>([]);
+  const [seqWrong, setSeqWrong] = useState(false);
   const [collectedTelemetry, setCollectedTelemetry] = useState<StepTelemetry[]>([]);
 
   // Fechamento em 2 passos
@@ -86,6 +90,10 @@ export function TrilhaRunnerClient({
     setOptionChanges(0);
     setAudioReplays(0);
     setStepSolved(false);
+    setGridFoundIds([]);
+    setGridWrongId(null);
+    setSeqPickedIds([]);
+    setSeqWrong(false);
     setCollectedTelemetry([]);
     setChildFeeling(undefined);
     setParentTags([]);
@@ -97,6 +105,34 @@ export function TrilhaRunnerClient({
     setPhase('steps');
     stepStartRef.current = Date.now();
     firstActionMsRef.current = null;
+  }
+
+  function recordStepSolved(nextAttempts: number) {
+    if (!activeMission) return;
+    const step = activeMission.steps[stepIdx];
+    const now = Date.now();
+    setStepSolved(true);
+    const durationMs = now - stepStartRef.current;
+    const firstMs = firstActionMsRef.current ?? durationMs;
+    const tel: StepTelemetry = {
+      id: `tel-${Date.now()}-${stepIdx}`,
+      stepId: step.id,
+      missionId: activeMission.id,
+      missionTitle: activeMission.title,
+      format: activeMission.format,
+      isReview: Boolean(activeMission.isReview),
+      timestamp: new Date().toISOString(),
+      firstAttemptCorrect: nextAttempts === 1,
+      attempts: nextAttempts,
+      timeToFirstActionMs: firstMs,
+      durationMs,
+      isFastGuess: firstMs < 1500,
+      hintUsed: showHint,
+      audioReplays,
+      optionChanges,
+      parentTags: [],
+    };
+    setCollectedTelemetry((prev) => [...prev, tel]);
   }
 
   function handleSelectOption(idx: number) {
@@ -114,28 +150,53 @@ export function TrilhaRunnerClient({
     setAttempts(nextAttempts);
 
     if (idx === step.correctIndex) {
-      setStepSolved(true);
-      const durationMs = now - stepStartRef.current;
-      const firstMs = firstActionMsRef.current ?? durationMs;
-      const tel: StepTelemetry = {
-        id: `tel-${Date.now()}-${stepIdx}`,
-        stepId: step.id,
-        missionId: activeMission.id,
-        missionTitle: activeMission.title,
-        format: activeMission.format,
-        isReview: Boolean(activeMission.isReview),
-        timestamp: new Date().toISOString(),
-        firstAttemptCorrect: nextAttempts === 1,
-        attempts: nextAttempts,
-        timeToFirstActionMs: firstMs,
-        durationMs,
-        isFastGuess: firstMs < 1500,
-        hintUsed: showHint,
-        audioReplays,
-        optionChanges,
-        parentTags: [],
-      };
-      setCollectedTelemetry((prev) => [...prev, tel]);
+      recordStepSolved(nextAttempts);
+    }
+  }
+
+  function handleGridTap(itemId: string, isTarget: boolean) {
+    if (!activeMission || stepSolved || paused) return;
+    if (gridFoundIds.includes(itemId)) return;
+    const step = activeMission.steps[stepIdx];
+    const now = Date.now();
+    if (firstActionMsRef.current === null) {
+      firstActionMsRef.current = now - stepStartRef.current;
+    }
+    if (isTarget) {
+      const nextFound = [...gridFoundIds, itemId];
+      setGridFoundIds(nextFound);
+      setGridWrongId(null);
+      const totalTargets = (step.gridItems || []).filter((g) => g.isTarget).length;
+      if (nextFound.length >= totalTargets) {
+        recordStepSolved(attempts + 1);
+      }
+    } else {
+      setAttempts((a) => a + 1);
+      setGridWrongId(itemId);
+    }
+  }
+
+  function handleSeqTap(itemId: string) {
+    if (!activeMission || stepSolved || paused) return;
+    if (seqPickedIds.includes(itemId)) return;
+    const step = activeMission.steps[stepIdx];
+    const now = Date.now();
+    if (firstActionMsRef.current === null) {
+      firstActionMsRef.current = now - stepStartRef.current;
+    }
+    const nextPicked = [...seqPickedIds, itemId];
+    setSeqPickedIds(nextPicked);
+    setSeqWrong(false);
+    const expected = step.correctOrder || [];
+    if (nextPicked.length === expected.length) {
+      const nextAttempts = attempts + 1;
+      setAttempts(nextAttempts);
+      const allMatch = expected.every((id, i) => nextPicked[i] === id);
+      if (allMatch) {
+        recordStepSolved(nextAttempts);
+      } else {
+        setSeqWrong(true);
+      }
     }
   }
 
@@ -150,6 +211,10 @@ export function TrilhaRunnerClient({
       setOptionChanges(0);
       setAudioReplays(0);
       setStepSolved(false);
+      setGridFoundIds([]);
+      setGridWrongId(null);
+      setSeqPickedIds([]);
+      setSeqWrong(false);
       stepStartRef.current = Date.now();
       firstActionMsRef.current = null;
     } else {
@@ -424,9 +489,30 @@ export function TrilhaRunnerClient({
             ) : (
             <>
 
+            {/* Barra de progresso visual */}
+            <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${Math.round(((stepIdx + (stepSolved ? 1 : 0)) / Math.max(1, activeMission.steps.length)) * 100)}%`,
+                  backgroundColor: primaryColor,
+                }}
+              />
+            </div>
+
             {currentStep.contextText && (
               <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D9] text-base text-slate-800 leading-relaxed">
-                {currentStep.contextText}
+                {currentStep.highlightWord && currentStep.contextText.includes(currentStep.highlightWord) ? (
+                  <>
+                    {currentStep.contextText.split(currentStep.highlightWord)[0]}
+                    <mark className="px-1.5 py-0.5 rounded-lg bg-amber-200 text-amber-950 font-bold">
+                      {currentStep.highlightWord}
+                    </mark>
+                    {currentStep.contextText.split(currentStep.highlightWord).slice(1).join(currentStep.highlightWord)}
+                  </>
+                ) : (
+                  currentStep.contextText
+                )}
               </div>
             )}
 
@@ -454,26 +540,129 @@ export function TrilhaRunnerClient({
               </div>
             )}
 
-            <div className="space-y-2.5">
-              {currentStep.options.map((opt, idx) => {
-                const isSelected = selectedOpt === idx;
-                const isCorrect = idx === currentStep.correctIndex;
-                let cls = 'bg-white border-slate-200 hover:border-slate-400 text-slate-900';
-                if (stepSolved && isCorrect) cls = 'bg-emerald-50 border-emerald-500 text-emerald-950';
-                else if (isSelected && !isCorrect) cls = 'bg-amber-50 border-amber-400 text-amber-950';
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    disabled={paused}
-                    onClick={() => handleSelectOption(idx)}
-                    className={`w-full min-h-[56px] px-5 py-3 rounded-2xl border-2 text-left text-lg font-bold transition ${cls}`}
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
+            {/* MECÂNICA 1: Caça-Detalhes Visual (visual_grid) */}
+            {currentStep.kind === 'visual_grid' && Array.isArray(currentStep.gridItems) && (
+              <div className="space-y-3">
+                <p className="text-xs font-bold text-slate-500">
+                  Encontrados: {gridFoundIds.length} de {currentStep.gridItems.filter((g) => g.isTarget).length}
+                </p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {currentStep.gridItems.map((item) => {
+                    const isFound = gridFoundIds.includes(item.id);
+                    const isWrong = gridWrongId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={paused || isFound}
+                        onClick={() => handleGridTap(item.id, Boolean(item.isTarget))}
+                        className={`min-h-[84px] p-3 rounded-2xl border-2 flex flex-col items-center justify-center gap-1 transition ${
+                          isFound
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-950 scale-[0.98]'
+                            : isWrong
+                            ? 'bg-amber-50 border-amber-400 text-amber-950'
+                            : 'bg-white border-slate-200 hover:border-slate-400 text-slate-900'
+                        }`}
+                      >
+                        <span className="text-3xl">{item.emoji}</span>
+                        <span className="text-xs font-bold">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {gridWrongId && !stepSolved && (
+                  <p className="text-sm font-medium text-amber-900 bg-amber-50 rounded-2xl p-3">
+                    Olho atento! Esse não era o alvo — procure com calma ou toque em <strong>Dica</strong>.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* MECÂNICA 2: Organizar em Ordem (sequence) */}
+            {currentStep.kind === 'sequence' && Array.isArray(currentStep.sequenceItems) && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-500">
+                    Toque na ordem certa ({seqPickedIds.length} de {currentStep.sequenceItems.length})
+                  </span>
+                  {seqPickedIds.length > 0 && !stepSolved && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeqPickedIds([]);
+                        setSeqWrong(false);
+                      }}
+                      className="text-slate-600 underline font-semibold"
+                    >
+                      Recomeçar ordem
+                    </button>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  {currentStep.sequenceItems.map((item) => {
+                    const orderPos = seqPickedIds.indexOf(item.id);
+                    const isPicked = orderPos !== -1;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={paused || isPicked || stepSolved}
+                        onClick={() => handleSeqTap(item.id)}
+                        className={`w-full min-h-[56px] px-4 py-3 rounded-2xl border-2 flex items-center justify-between gap-3 text-left transition ${
+                          isPicked
+                            ? stepSolved
+                              ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
+                              : seqWrong
+                              ? 'bg-amber-50 border-amber-400 text-amber-950'
+                              : 'bg-sky-50 border-sky-400 text-sky-950'
+                            : 'bg-white border-slate-200 hover:border-slate-400 text-slate-900'
+                        }`}
+                      >
+                        <span className="flex items-center gap-3 text-base font-bold">
+                          <span className="text-2xl">{item.emoji}</span>
+                          {item.label}
+                        </span>
+                        {isPicked && (
+                          <span className="w-7 h-7 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                            {orderPos + 1}º
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                {seqWrong && !stepSolved && (
+                  <p className="text-sm font-medium text-amber-900 bg-amber-50 rounded-2xl p-3">
+                    Quase! A ordem ficou um pouquinho trocada. Toque em <strong>Recomeçar ordem</strong> e tente de novo com calma.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* MECÂNICA 3: Escolha Guiada (choice - padrão) */}
+            {(!currentStep.kind || currentStep.kind === 'choice') && Array.isArray(currentStep.options) && (
+              <div className="space-y-2.5">
+                {currentStep.options.map((opt: any, idx: number) => {
+                  const optLabel = typeof opt === 'string' ? opt : opt?.label || String(opt);
+                  const isSelected = selectedOpt === idx;
+                  const isCorrect = idx === currentStep.correctIndex;
+                  let cls = 'bg-white border-slate-200 hover:border-slate-400 text-slate-900';
+                  if (stepSolved && isCorrect) cls = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                  else if (isSelected && !isCorrect) cls = 'bg-amber-50 border-amber-400 text-amber-950';
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={paused}
+                      onClick={() => handleSelectOption(idx)}
+                      className={`w-full min-h-[56px] px-5 py-3 rounded-2xl border-2 text-left text-lg font-bold transition ${cls}`}
+                    >
+                      {optLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {selectedOpt !== null && !stepSolved && (
               <p className="text-sm font-medium text-amber-900 bg-amber-50 rounded-2xl p-3">

@@ -20,13 +20,31 @@ export interface VisualSchema {
   items: VisualSchemaItem[];
 }
 
+export interface VisualGridItem {
+  id: string;
+  emoji: string;
+  label: string;
+  isTarget?: boolean;
+}
+
+export interface SequenceItem {
+  id: string;
+  emoji: string;
+  label: string;
+}
+
 export interface MissionStep {
   id: string;
+  kind?: 'choice' | 'visual_grid' | 'sequence';
   prompt: string;
   contextText?: string;
+  highlightWord?: string;
   visualSchema?: VisualSchema;
-  options: [string, string, string];
-  correctIndex: number;
+  options?: string[];
+  correctIndex?: number;
+  gridItems?: VisualGridItem[];
+  sequenceItems?: SequenceItem[];
+  correctOrder?: string[];
   hint: string;
   explanation: string;
 }

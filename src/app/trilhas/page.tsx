@@ -30,7 +30,7 @@ export default async function TrilhasPage() {
       .order('updated_at', { ascending: false }),
     admin
       .from('customers')
-      .select('id, name, phone')
+      .select('id, name, phone, metadata')
       .eq('tenant_id', ctx.tenantId)
       .order('name', { ascending: true }),
   ]);
