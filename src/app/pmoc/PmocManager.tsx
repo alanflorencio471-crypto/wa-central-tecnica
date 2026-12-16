@@ -23,17 +23,23 @@ import {
   X,
   Loader2,
   Trash2,
-  Sparkles
+  Sparkles,
+  Pencil
 } from 'lucide-react';
 import { PmocContract, PmocEquipment } from '@/lib/pmoc';
+import type { LinkedContractWorkOrder } from '@/lib/contract-work-order';
 
 interface Props {
   initialContracts: PmocContract[];
+  initialWorkOrdersByContract?: Record<string, LinkedContractWorkOrder[]>;
 }
 
-export function PmocManager({ initialContracts }: Props) {
+export function PmocManager({ initialContracts, initialWorkOrdersByContract = {} }: Props) {
   const router = useRouter();
   const [contracts, setContracts] = useState<PmocContract[]>(initialContracts);
+  const [workOrdersByContract, setWorkOrdersByContract] =
+    useState<Record<string, LinkedContractWorkOrder[]>>(initialWorkOrdersByContract);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('todos');
   const [expandedContractId, setExpandedContractId] = useState<string | null>(null);
@@ -52,6 +58,10 @@ export function PmocManager({ initialContracts }: Props) {
   const [responsibleName, setResponsibleName] = useState('William Andrade Mata');
   const [technicalRegistry, setTechnicalRegistry] = useState('CFT/CRT SP 54075847');
   const [frequency, setFrequency] = useState<'mensal' | 'bimestral' | 'trimestral' | 'semestral'>('mensal');
+  const [contractStatus, setContractStatus] = useState<'ativo' | 'pausado'>('ativo');
+  const [nextVisitDate, setNextVisitDate] = useState<string>(
+    new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]
+  );
   const [monthlyAmount, setMonthlyAmount] = useState('850');
   const [equipments, setEquipments] = useState<PmocEquipment[]>([
     { tag: 'AC-01', environment: 'Salão Principal', brand: 'Elgin', capacity_btu: '60.000 BTUs', gas_type: 'R-410A' },
@@ -97,6 +107,42 @@ export function PmocManager({ initialContracts }: Props) {
     );
   }
 
+  function openNewModal() {
+    setEditingId(null);
+    setCustomerName('');
+    setCustomerDocument('');
+    setCustomerPhone('');
+    setCustomerAddress('');
+    setCustomerCity('Indaiatuba');
+    setResponsibleName('William Andrade Mata');
+    setTechnicalRegistry('CFT/CRT SP 54075847');
+    setFrequency('mensal');
+    setContractStatus('ativo');
+    setNextVisitDate(new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]);
+    setMonthlyAmount('850');
+    setEquipments([
+      { tag: 'AC-01', environment: 'Salão Principal', brand: 'Elgin', capacity_btu: '60.000 BTUs', gas_type: 'R-410A' },
+    ]);
+    setIsModalOpen(true);
+  }
+
+  function openEditModal(c: PmocContract) {
+    setEditingId(c.id);
+    setCustomerName(c.customer_name || '');
+    setCustomerDocument(c.customer_document || '');
+    setCustomerPhone(c.customer_phone || '');
+    setCustomerAddress(c.customer_address || '');
+    setCustomerCity(c.customer_city || 'Indaiatuba');
+    setResponsibleName(c.responsible_name || 'William Andrade Mata');
+    setTechnicalRegistry(c.technical_registry || 'CFT/CRT SP 54075847');
+    setFrequency((c.frequency as any) || 'mensal');
+    setContractStatus((c.status as any) === 'pausado' ? 'pausado' : 'ativo');
+    setNextVisitDate(c.next_visit_date || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]);
+    setMonthlyAmount(String(c.monthly_amount ?? 0));
+    setEquipments(Array.isArray(c.equipment_list) && c.equipment_list.length > 0 ? c.equipment_list : []);
+    setIsModalOpen(true);
+  }
+
   async function handleSalvarContrato(e: React.FormEvent) {
     e.preventDefault();
     if (!customerName.trim()) {
@@ -110,7 +156,8 @@ export function PmocManager({ initialContracts }: Props) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'create',
+          action: editingId ? 'update' : 'create',
+          id: editingId || undefined,
           customer_name: customerName.trim(),
           customer_document: customerDocument.trim(),
           customer_phone: customerPhone.trim(),
@@ -119,6 +166,8 @@ export function PmocManager({ initialContracts }: Props) {
           responsible_name: responsibleName.trim(),
           technical_registry: technicalRegistry.trim(),
           frequency,
+          status: contractStatus,
+          next_visit_date: nextVisitDate || undefined,
           monthly_amount: Number(monthlyAmount) || 0,
           equipment_list: equipments,
         }),
@@ -126,16 +175,28 @@ export function PmocManager({ initialContracts }: Props) {
 
       if (res.ok) {
         const data = await res.json();
-        alert('✅ Contrato PMOC cadastrado com sucesso!');
-        setIsModalOpen(false);
-        // Reseta form
-        setCustomerName('');
-        setCustomerDocument('');
-        setCustomerPhone('');
-        setCustomerAddress('');
         if (data.contract) {
-          setContracts([data.contract, ...contracts]);
+          if (editingId) {
+            setContracts((prev) => prev.map((c) => (c.id === editingId ? data.contract : c)));
+          } else {
+            setContracts([data.contract, ...contracts]);
+          }
+          if (data.workOrder) {
+            setWorkOrdersByContract((prev) => ({
+              ...prev,
+              [data.contract.id]: [data.workOrder, ...(prev[data.contract.id] || [])],
+            }));
+          }
         }
+        alert(
+          data.workOrder
+            ? `✅ Contrato salvo e Ordem de Serviço ${data.workOrder.order_number} gerada automaticamente!`
+            : editingId
+            ? '✅ Contrato PMOC atualizado com sucesso!'
+            : '✅ Contrato PMOC cadastrado com sucesso!'
+        );
+        setIsModalOpen(false);
+        setEditingId(null);
         router.refresh();
       } else {
         const err = await res.json();
@@ -174,7 +235,13 @@ export function PmocManager({ initialContracts }: Props) {
 
       if (res.ok) {
         const data = await res.json();
-        alert(`✅ OS criada com sucesso: ${data.workOrder.order_number}! Ela já está disponível no painel de Ordens de Serviço para o técnico.`);
+        if (data.workOrder) {
+          setWorkOrdersByContract((prev) => ({
+            ...prev,
+            [contract.id]: [data.workOrder, ...(prev[contract.id] || [])],
+          }));
+        }
+        alert(`✅ OS criada com sucesso: ${data.workOrder.order_number}! Ela já está disponível em Agenda e Ordens de Serviço.`);
         router.refresh();
       } else {
         const err = await res.json();
@@ -202,7 +269,7 @@ export function PmocManager({ initialContracts }: Props) {
         </div>
         <button
           type="button"
-          onClick={() => setIsModalOpen(true)}
+          onClick={openNewModal}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition shrink-0"
         >
           <PlusCircle className="w-3.5 h-3.5" /> Novo Contrato PMOC
@@ -397,6 +464,27 @@ export function PmocManager({ initialContracts }: Props) {
                   </div>
                 )}
 
+                {/* Ordens de Serviço vinculadas ao PMOC */}
+                {(workOrdersByContract[contract.id] || []).length > 0 && (
+                  <div className="px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-bold text-emerald-950">OS Geradas:</span>
+                    {(workOrdersByContract[contract.id] || []).slice(0, 3).map((wo) => (
+                      <span
+                        key={wo.id}
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white border border-emerald-200"
+                      >
+                        <strong className="font-mono text-slate-900">{wo.order_number}</strong>
+                        <Link
+                          href={`/ordens-servico?os=${encodeURIComponent(wo.order_number)}`}
+                          className="text-sky-700 font-bold hover:underline"
+                        >
+                          Abrir OS
+                        </Link>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 {/* Ações Técnicas e Comerciais */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                   <button
@@ -416,6 +504,16 @@ export function PmocManager({ initialContracts }: Props) {
                   </button>
 
                   <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                    {/* Botão Editar Contrato */}
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(contract)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold text-xs border border-amber-200 transition"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Editar</span>
+                    </button>
+
                     {/* Botão Gerar OS */}
                     <button
                       type="button"
@@ -472,7 +570,9 @@ export function PmocManager({ initialContracts }: Props) {
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base sm:text-lg font-black text-slate-900">Novo Contrato PMOC</h3>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900">
+                    {editingId ? 'Editar Contrato PMOC' : 'Novo Contrato PMOC'}
+                  </h3>
                   <span className="text-xs text-slate-500">Plano de Manutenção, Operação e Controle</span>
                 </div>
               </div>
@@ -550,6 +650,42 @@ export function PmocManager({ initialContracts }: Props) {
                     value={monthlyAmount}
                     onChange={(e) => setMonthlyAmount(e.target.value)}
                     className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase mb-1">Periodicidade</label>
+                  <select
+                    value={frequency}
+                    onChange={(e) => setFrequency(e.target.value as any)}
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold"
+                  >
+                    <option value="mensal">Mensal</option>
+                    <option value="bimestral">Bimestral</option>
+                    <option value="trimestral">Trimestral</option>
+                    <option value="semestral">Semestral</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase mb-1">Status (Ativo = Gera OS)</label>
+                  <select
+                    value={contractStatus}
+                    onChange={(e) => setContractStatus(e.target.value as any)}
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold"
+                  >
+                    <option value="ativo">Ativo (Fechado · Gera OS)</option>
+                    <option value="pausado">Pausado / Em Negociação</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 uppercase mb-1">Data da Próxima Visita</label>
+                  <input
+                    type="date"
+                    value={nextVisitDate}
+                    onChange={(e) => setNextVisitDate(e.target.value)}
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-medium"
                   />
                 </div>
               </div>

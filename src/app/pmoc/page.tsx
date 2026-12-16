@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { AppShell } from '@/components/layout/AppShell';
 import { getPmocContracts } from '@/lib/pmoc';
+import { listWorkOrdersByContract } from '@/lib/contract-work-order';
 import { PmocManager } from './PmocManager';
 
 export const metadata: Metadata = {
@@ -16,11 +17,14 @@ export default async function PmocPage() {
   const ctx = await getAuthenticatedUserContext();
   if (!ctx) redirect('/login');
 
-  const contracts = await getPmocContracts(ctx.tenantId);
+  const [contracts, workOrdersByContract] = await Promise.all([
+    getPmocContracts(ctx.tenantId),
+    listWorkOrdersByContract(ctx.tenantId),
+  ]);
 
   return (
     <AppShell userName={ctx.profile.full_name} role={ctx.role}>
-      <PmocManager initialContracts={contracts} />
+      <PmocManager initialContracts={contracts} initialWorkOrdersByContract={workOrdersByContract} />
     </AppShell>
   );
 }

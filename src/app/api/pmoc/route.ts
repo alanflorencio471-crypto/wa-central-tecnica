@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { getPmocContracts } from '@/lib/pmoc';
 import { isAdminOrCommercial } from '@/lib/security';
+import { ensureWorkOrderForPmocContract, listWorkOrdersByContract } from '@/lib/contract-work-order';
 
 export async function GET() {
   try {
@@ -10,8 +11,11 @@ export async function GET() {
       return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
     }
 
-    const contracts = await getPmocContracts(authCtx.tenantId);
-    return NextResponse.json({ success: true, contracts });
+    const [contracts, workOrdersByContract] = await Promise.all([
+      getPmocContracts(authCtx.tenantId),
+      listWorkOrdersByContract(authCtx.tenantId),
+    ]);
+    return NextResponse.json({ success: true, contracts, workOrdersByContract });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
@@ -33,7 +37,7 @@ export async function POST(request: Request) {
     const supabase = createAdminSupabase();
     const tenantId = authCtx.tenantId;
 
-    // 1. Criar novo Contrato PMOC
+    // 1. Criar novo Contrato PMOC (se fechado/ativo, já converte automaticamente na 1ª Ordem de Serviço)
     if (action === 'create') {
       const year = new Date().getFullYear();
       const count = Math.floor(Math.random() * 900) + 100;
@@ -67,52 +71,102 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
 
-      return NextResponse.json({ success: true, contract: data });
+      let workOrder: any = null;
+      if (data.status === 'ativo') {
+        const resWo = await ensureWorkOrderForPmocContract({
+          tenantId,
+          contract: data,
+        });
+        workOrder = resWo.workOrder;
+      }
+
+      return NextResponse.json({ success: true, contract: data, workOrder });
+    }
+
+    // 1B. Editar Contrato PMOC existente (e se fechado/ativado, gera automaticamente a Ordem de Serviço)
+    if (action === 'update') {
+      const id = String(body.id || '').trim();
+      if (!id) return NextResponse.json({ error: 'id obrigatório.' }, { status: 400 });
+
+      const { data: current } = await supabase
+        .from('pmoc_contracts')
+        .select('*')
+        .eq('id', id)
+        .eq('tenant_id', tenantId)
+        .maybeSingle();
+      if (!current) return NextResponse.json({ error: 'Contrato PMOC não encontrado.' }, { status: 404 });
+
+      const updates = {
+        customer_name: body.customer_name ?? current.customer_name,
+        customer_document: body.customer_document ?? current.customer_document,
+        customer_phone: body.customer_phone ?? current.customer_phone,
+        customer_address: body.customer_address ?? current.customer_address,
+        customer_city: body.customer_city ?? current.customer_city,
+        responsible_name: body.responsible_name ?? current.responsible_name,
+        technical_registry: body.technical_registry ?? current.technical_registry,
+        frequency: body.frequency ?? current.frequency,
+        monthly_amount: body.monthly_amount !== undefined ? Number(body.monthly_amount) || 0 : current.monthly_amount,
+        status: body.status ?? current.status,
+        next_visit_date: body.next_visit_date ?? current.next_visit_date,
+        equipment_list: Array.isArray(body.equipment_list) ? body.equipment_list : current.equipment_list,
+      };
+
+      const { data: updated, error: upErr } = await supabase
+        .from('pmoc_contracts')
+        .update(updates)
+        .eq('id', id)
+        .eq('tenant_id', tenantId)
+        .select('*')
+        .single();
+
+      if (upErr) {
+        return NextResponse.json({ error: upErr.message }, { status: 500 });
+      }
+
+      let workOrder: any = null;
+      if (updated.status === 'ativo') {
+        const resWo = await ensureWorkOrderForPmocContract({
+          tenantId,
+          contract: updated,
+        });
+        if (!resWo.alreadyExisted) {
+          workOrder = resWo.workOrder;
+        }
+      }
+
+      return NextResponse.json({ success: true, contract: updated, workOrder });
     }
 
     // 2. Gerar Ordem de Serviço Preventiva a partir do PMOC
     if (action === 'gerar_os') {
-      const { contractId, contractNumber, customerName, customerPhone, customerAddress, customerCity, monthlyAmount, equipmentCount } = body;
+      const { contractId } = body;
+      const { data: current } = contractId
+        ? await supabase
+            .from('pmoc_contracts')
+            .select('*')
+            .eq('id', contractId)
+            .eq('tenant_id', tenantId)
+            .maybeSingle()
+        : { data: null };
 
-      const year = new Date().getFullYear();
-      const randomSeq = Math.floor(Math.random() * 900) + 100;
-      const orderNumber = `OS-PMOC-${year}-${randomSeq}`;
-
-      const osPayload = {
-        tenant_id: tenantId,
-        order_number: orderNumber,
-        customer_name: customerName,
-        customer_phone: customerPhone || '',
-        customer_address: customerAddress || '',
-        customer_city: customerCity || 'Indaiatuba',
-        service_type: 'manutencao',
-        equipment_brand: 'Contrato PMOC',
-        equipment_model: `${equipmentCount || 1} máquinas inspecionadas`,
-        technician_notes: `Visita Preventiva PMOC vinculada ao Contrato ${contractNumber}. Limpeza química de bandejas, filtros e verificação elétrica.`,
-        status: 'pendente',
-        total_service: Number(monthlyAmount) || 0,
-        checklist: {
-          items: [
-            { id: '1', label: 'Higienização de bandejas com bactericida Anvisa', checked: true },
-            { id: '2', label: 'Limpeza e desinfecção de serpentinas', checked: true },
-            { id: '3', label: 'Inspeção e troca/limpeza dos filtros de ar', checked: true },
-            { id: '4', label: 'Desobstrução e teste de escoamento do dreno', checked: true },
-            { id: '5', label: 'Medição de corrente e tensão elétrica', checked: true },
-          ],
-        },
+      const contractObj: any = current || {
+        id: contractId || 'avulso',
+        contract_number: body.contractNumber || 'PMOC',
+        customer_name: body.customerName,
+        customer_phone: body.customerPhone || '',
+        customer_address: body.customerAddress || '',
+        customer_city: body.customerCity || 'Indaiatuba',
+        frequency: 'mensal',
+        monthly_amount: Number(body.monthlyAmount) || 0,
+        equipment_list: [],
       };
 
-      const { data: woData, error: woError } = await supabase
-        .from('work_orders')
-        .insert(osPayload)
-        .select()
-        .single();
+      const { workOrder: woData } = await ensureWorkOrderForPmocContract({
+        tenantId,
+        contract: contractObj,
+        forceNewCycle: true,
+      });
 
-      if (woError) {
-        return NextResponse.json({ error: woError.message }, { status: 500 });
-      }
-
-      // Atualiza data da última e próxima visita no contrato
       if (contractId) {
         const nextDate = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
         await supabase
@@ -121,7 +175,8 @@ export async function POST(request: Request) {
             last_visit_date: new Date().toISOString().split('T')[0],
             next_visit_date: nextDate,
           })
-          .eq('id', contractId);
+          .eq('id', contractId)
+          .eq('tenant_id', tenantId);
       }
 
       return NextResponse.json({ success: true, workOrder: woData });

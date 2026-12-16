@@ -23,7 +23,10 @@ import {
   History,
   Lock,
   MessageSquare,
+  Pencil,
 } from 'lucide-react';
+import Link from 'next/link';
+import type { LinkedContractWorkOrder } from '@/lib/contract-work-order';
 import { extractBrazilianWhatsApp, msgContract } from '@/lib/whatsapp-messages';
 import { useTenant } from '@/components/tenant/TenantProvider';
 import type {
@@ -50,6 +53,9 @@ import type { UserRole } from '@/modules/iam/types';
 
 interface Props {
   initialContracts: ServiceContract[];
+  initialWorkOrdersByContract?: Record<string, LinkedContractWorkOrder[]>;
+  initialSelectedId?: string;
+  initialTab?: string;
   userRole: UserRole;
 }
 
@@ -57,9 +63,9 @@ const STATUS_STYLES: Record<string, { label: string; cls: string }> = {
   rascunho: { label: 'Rascunho', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
   em_revisao: { label: 'Em Revisão', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   aprovado_assinatura: { label: 'Liberado Assinatura', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-  assinado: { label: 'Assinado (Imutável)', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  assinado: { label: 'Assinado & Fechado', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
   enviado: { label: 'Enviado', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-  ativo: { label: 'Ativo', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  ativo: { label: 'Ativo (OS Gerada)', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   pausado: { label: 'Pausado', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   encerrado: { label: 'Encerrado', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
 };
@@ -70,12 +76,31 @@ const ACCESS_LABEL: Record<AccessType, string> = {
   altura_nr35: 'Altura > 2m (NR-35)',
 };
 
-export function ContractsManager({ initialContracts, userRole }: Props) {
+export function ContractsManager({
+  initialContracts,
+  initialWorkOrdersByContract = {},
+  initialSelectedId,
+  initialTab,
+  userRole,
+}: Props) {
   const { tenant } = useTenant();
   const canEditContract = userRole === 'owner' || userRole === 'admin' || userRole === 'manager' || userRole === 'commercial';
   const [contracts, setContracts] = useState<ServiceContract[]>(initialContracts);
-  const [selectedId, setSelectedId] = useState<string | null>(initialContracts[0]?.id || null);
-  const [activeTab, setActiveTab] = useState<'auditoria' | 'mensal' | 'escopo' | 'sst' | 'dados' | 'historico'>('auditoria');
+  const [workOrdersByContract, setWorkOrdersByContract] =
+    useState<Record<string, LinkedContractWorkOrder[]>>(initialWorkOrdersByContract);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    (initialSelectedId && initialContracts.some((c) => c.id === initialSelectedId)
+      ? initialSelectedId
+      : initialContracts[0]?.id) || null
+  );
+  const validTabs = ['auditoria', 'mensal', 'escopo', 'sst', 'dados', 'historico'];
+  const [activeTab, setActiveTab] = useState<'auditoria' | 'mensal' | 'escopo' | 'sst' | 'dados' | 'historico'>(
+    (initialTab && validTabs.includes(initialTab) ? (initialTab as any) : 'dados')
+  );
+  const [closeOsModalOpen, setCloseOsModalOpen] = useState(false);
+  const [closeVisitDate, setCloseVisitDate] = useState('');
+  const [closeVisitPeriod, setCloseVisitPeriod] = useState<'manha' | 'tarde' | 'noite'>('manha');
+  const [forceNewCycleOs, setForceNewCycleOs] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthKey());
   const [filterCat, setFilterCat] = useState<string>('todos');
   const [copiedLink, setCopiedLink] = useState(false);
@@ -229,6 +254,66 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
     }
   }
 
+  function registerGeneratedWorkOrder(contractId: string, wo: any) {
+    if (!wo || !wo.id) return;
+    setWorkOrdersByContract((prev) => {
+      const curr = prev[contractId] || [];
+      if (curr.some((x) => x.id === wo.id)) return prev;
+      return {
+        ...prev,
+        [contractId]: [
+          {
+            id: wo.id,
+            order_number: wo.order_number,
+            status: wo.status,
+            scheduled_for: wo.scheduled_for,
+            share_token: wo.share_token,
+            total_service: wo.total_service,
+            created_at: wo.created_at,
+            contract_id: contractId,
+          },
+          ...curr,
+        ],
+      };
+    });
+  }
+
+  async function handleCloseAndGenerateOs(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    if (!selected) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/contracts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'close_and_generate_os',
+          id: selected.id,
+          visitDate: closeVisitDate || undefined,
+          period: closeVisitPeriod,
+          forceNewCycle: forceNewCycleOs,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.contract) {
+        replaceContract(data.contract);
+        if (data.workOrder) {
+          registerGeneratedWorkOrder(data.contract.id, data.workOrder);
+        }
+        setCloseOsModalOpen(false);
+        showToast(
+          data.workOrderAlreadyExisted
+            ? `Contrato ativo! OS já vinculada: ${data.workOrder?.order_number}`
+            : `✅ Contrato fechado e Ordem de Serviço ${data.workOrder?.order_number} gerada!`
+        );
+      } else {
+        alert(data?.error || 'Erro ao fechar contrato e gerar OS.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleSaveUpdates(
     updates: Partial<ServiceContract>,
     message = 'Alterações salvas!',
@@ -251,7 +336,12 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
       const data = await res.json();
       if (res.ok && data.contract) {
         replaceContract(data.contract);
-        showToast(message);
+        if (data.workOrder) {
+          registerGeneratedWorkOrder(data.contract.id, data.workOrder);
+          showToast(`${message} · OS ${data.workOrder.order_number} gerada automaticamente!`);
+        } else {
+          showToast(message);
+        }
       } else {
         alert(data?.error || 'Erro ao salvar.');
       }
@@ -314,9 +404,12 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
       const data = await res.json();
       if (res.ok && data.contract) {
         replaceContract(data.contract);
+        if (data.workOrder) {
+          registerGeneratedWorkOrder(data.contract.id, data.workOrder);
+        }
         showToast(
           targetStatus === 'assinado'
-            ? 'Contrato travado como ASSINADO (imutável)!'
+            ? `Contrato assinado e OS ${data.workOrder?.order_number || ''} gerada automaticamente!`
             : 'Contrato liberado para assinatura!'
         );
       } else {
@@ -520,6 +613,34 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {canEditContract && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('dados')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold hover:bg-amber-100"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Editar Contrato
+                    </button>
+                  )}
+                  {canEditContract && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const isAlreadyClosed =
+                          selected.status === 'ativo' || selected.status === 'assinado';
+                        setForceNewCycleOs(isAlreadyClosed);
+                        setCloseVisitDate(selected.start_date || '');
+                        setCloseOsModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 shadow-xs"
+                    >
+                      <Wrench className="w-3.5 h-3.5" />
+                      {selected.status === 'ativo' || selected.status === 'assinado'
+                        ? 'Gerar Nova OS de Visita'
+                        : 'Fechar Contrato & Gerar OS'}
+                    </button>
+                  )}
                   <a
                     href={`/contratos/documento?id=${selected.id}&format=resumo`}
                     target="_blank"
@@ -569,6 +690,51 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
                   </button>
                 </div>
               </div>
+
+              {/* Faixa de Ordens de Serviço Geradas a partir deste Contrato */}
+              {(workOrdersByContract[selected.id] || []).length > 0 && (
+                <div className="px-4 sm:px-5 py-2.5 bg-emerald-50/70 border-b border-emerald-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-emerald-950 inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                      Ordens de Serviço deste Contrato:
+                    </span>
+                    {(workOrdersByContract[selected.id] || []).slice(0, 4).map((wo) => (
+                      <div
+                        key={wo.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-emerald-200"
+                      >
+                        <strong className="font-mono text-slate-900">{wo.order_number}</strong>
+                        <span className="text-[10px] uppercase font-bold text-emerald-800">
+                          ({wo.status})
+                        </span>
+                        <Link
+                          href={`/ordens-servico?os=${encodeURIComponent(wo.order_number)}`}
+                          className="text-[11px] font-bold text-sky-700 hover:underline ml-1"
+                        >
+                          Abrir OS
+                        </Link>
+                        {wo.share_token && (
+                          <a
+                            href={`/campo?token=${wo.share_token}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[11px] font-bold text-emerald-800 hover:underline ml-1"
+                          >
+                            Link Campo
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <Link
+                    href="/agenda"
+                    className="text-xs font-bold text-emerald-900 hover:underline"
+                  >
+                    Ver na Agenda &amp; Escala →
+                  </Link>
+                </div>
+              )}
 
               {/* Abas (todas visíveis sem scroll escondido) */}
               <div className="px-4 sm:px-5 py-1.5 border-b border-slate-100 flex flex-wrap items-center gap-1 bg-slate-50/70">
@@ -911,6 +1077,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
               {/* CONTEÚDO ABA 2: ESCOPO & PONTOS (51 FILTROS) */}
               {activeTab === 'escopo' && (
                 <ScopeEditorTab
+                  key={`scope-${selected.id}`}
                   contract={selected}
                   canEdit={canEditContract}
                   saving={saving}
@@ -921,6 +1088,7 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
               {/* CONTEÚDO ABA 3: SST & DOCUMENTAÇÃO */}
               {activeTab === 'sst' && (
                 <SstDocsTab
+                  key={`sst-${selected.id}`}
                   contract={selected}
                   canEdit={canEditContract}
                   saving={saving}
@@ -928,12 +1096,12 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
                 />
               )}
 
-              {/* CONTEÚDO ABA 4: DADOS & CLÁUSULAS */}
+              {/* CONTEÚDO ABA 4: DADOS & CLÁUSULAS (100% EDITÁVEL NA PLATAFORMA) */}
               {activeTab === 'dados' && (
                 <ContractDetailsTab
                   key={`${selected.id}-v${selected.version || 1}`}
                   contract={selected}
-                  canEdit={canEditContract && !selected.is_locked && selected.status !== 'assinado'}
+                  canEdit={canEditContract}
                   saving={saving}
                   onSave={(updates, bump) =>
                     handleSaveUpdates(
@@ -950,6 +1118,91 @@ export function ContractsManager({ initialContracts, userRole }: Props) {
             </div>
           )}
         </>
+      )}
+
+      {/* MODAL FECHAR CONTRATO & GERAR ORDEM DE SERVIÇO */}
+      {closeOsModalOpen && selected && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCloseAndGenerateOs}
+            className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {forceNewCycleOs
+                    ? 'Gerar Nova Ordem de Serviço do Contrato'
+                    : 'Fechar Contrato & Gerar Ordem de Serviço'}
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {selected.contract_number} · {selected.partner_name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCloseOsModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 space-y-1">
+              <p className="font-semibold">
+                {forceNewCycleOs
+                  ? 'Será criada uma nova OS preventiva vinculada a este contrato com todo o checklist de equipamentos.'
+                  : 'O contrato passará para ATIVO e será criada automaticamente a Ordem de Serviço na Agenda e no Campo.'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Data da Visita (opcional)
+                </label>
+                <input
+                  type="date"
+                  value={closeVisitDate}
+                  onChange={(e) => setCloseVisitDate(e.target.value)}
+                  className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white"
+                />
+                <span className="text-[10px] text-slate-400">
+                  Se deixar em branco, entra em &quot;Aguardando data&quot; na Agenda.
+                </span>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Período</label>
+                <select
+                  value={closeVisitPeriod}
+                  onChange={(e) => setCloseVisitPeriod(e.target.value as any)}
+                  className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white"
+                >
+                  <option value="manha">Manhã (08:30)</option>
+                  <option value="tarde">Tarde (13:30)</option>
+                  <option value="noite">Noite / Pós-18h (18:30)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCloseOsModalOpen(false)}
+                className="h-9 px-3.5 rounded-lg border border-slate-200 text-slate-600 font-semibold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center gap-1.5"
+              >
+                {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {forceNewCycleOs ? 'Gerar Ordem de Serviço' : 'Confirmar Fechamento & Gerar OS'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* MODAL NOVO CONTRATO (UNIVERSAL: 4 TEMPLATES + DIRETO B2B / SUBCONTRATAÇÃO) */}
@@ -1491,11 +1744,14 @@ function ContractDetailsTab({
   const [form, setForm] = useState({
     title: contract.title,
     status: contract.status,
+    frequency: contract.frequency || 'mensal',
+    start_date: contract.start_date || '',
     partner_name: contract.partner_name,
     partner_cnpj: contract.partner_cnpj || '',
     partner_contact: contract.partner_contact || '',
     partner_phone: contract.partner_phone || '',
     partner_email: contract.partner_email || '',
+    partner_address: contract.partner_address || '',
     end_client_name: contract.end_client_name,
     end_client_unit: contract.end_client_unit || '',
     end_client_address: contract.end_client_address || '',
@@ -1510,6 +1766,7 @@ function ContractDetailsTab({
     execution_window: contract.execution_window,
     monthly_hours_cap: String(contract.monthly_hours_cap),
     duration_months: String(contract.duration_months),
+    notes: contract.notes || '',
     clauses: contract.clauses || [],
   });
 
@@ -1553,10 +1810,46 @@ function ContractDetailsTab({
             <option value="rascunho">Rascunho</option>
             <option value="em_revisao">Em Revisão</option>
             <option value="aprovado_assinatura">Liberado p/ Assinatura</option>
-            <option value="ativo">Ativo (Em Execução)</option>
+            <option value="assinado">Assinado &amp; Fechado (Gera OS)</option>
+            <option value="ativo">Ativo / Em Execução (Gera OS)</option>
             <option value="pausado">Pausado</option>
             <option value="encerrado">Encerrado</option>
           </select>
+        </div>
+
+        <div>
+          <label className="block font-semibold text-slate-700 mb-1">Periodicidade</label>
+          <select
+            disabled={!canEdit}
+            value={form.frequency}
+            onChange={(e) => setForm({ ...form, frequency: e.target.value as ContractFrequency })}
+            className="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white"
+          >
+            {Object.entries(FREQUENCY_LABELS).map(([k, lbl]) => (
+              <option key={k} value={k}>
+                {lbl}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block font-semibold text-slate-700 mb-1">Data de Início / 1ª Visita</label>
+          <input
+            type="date"
+            disabled={!canEdit}
+            value={form.start_date}
+            onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+            className="w-full border border-slate-200 rounded-lg px-3 py-2"
+          />
+        </div>
+        <div>
+          <label className="block font-semibold text-slate-700 mb-1">Janela de Execução</label>
+          <input
+            disabled={!canEdit}
+            value={form.execution_window}
+            onChange={(e) => setForm({ ...form, execution_window: e.target.value })}
+            className="w-full border border-slate-200 rounded-lg px-3 py-2"
+          />
         </div>
 
         <div>
@@ -1684,6 +1977,19 @@ function ContractDetailsTab({
             disabled={!canEdit}
             value={form.monthly_hours_cap}
             onChange={(e) => setForm({ ...form, monthly_hours_cap: e.target.value })}
+            className="w-full border border-slate-200 rounded-lg px-3 py-2"
+          />
+        </div>
+        <div className="md:col-span-3">
+          <label className="block font-semibold text-slate-700 mb-1">
+            Observações Operacionais / Instruções para a Ordem de Serviço
+          </label>
+          <textarea
+            rows={2}
+            disabled={!canEdit}
+            value={form.notes}
+            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            placeholder="Observações específicas para a equipe técnica, contato na portaria, datas combinadas..."
             className="w-full border border-slate-200 rounded-lg px-3 py-2"
           />
         </div>

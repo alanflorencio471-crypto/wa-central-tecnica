@@ -16,6 +16,10 @@ import {
   CLAUSE_LIBRARY_VERSION,
 } from '@/lib/contracts-clause-library';
 import { auditServiceContract } from '@/lib/contracts-validator';
+import {
+  ensureWorkOrderForServiceContract,
+  listWorkOrdersByContract,
+} from '@/lib/contract-work-order';
 import type {
   ContractAuditEntry,
   ContractFrequency,
@@ -79,8 +83,11 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: true, contract });
     }
 
-    const contracts = await listServiceContracts(authCtx.tenantId);
-    return NextResponse.json({ success: true, contracts });
+    const [contracts, workOrdersByContract] = await Promise.all([
+      listServiceContracts(authCtx.tenantId),
+      listWorkOrdersByContract(authCtx.tenantId),
+    ]);
+    return NextResponse.json({ success: true, contracts, workOrdersByContract });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Erro ao carregar contratos.' }, { status: 500 });
   }
@@ -217,10 +224,20 @@ export async function POST(request: Request) {
         authCtx.tenantId
       );
 
-      return NextResponse.json({ success: true, contract }, { status: 201 });
+      let workOrder: any = null;
+      if (contract.status === 'ativo' || contract.status === 'assinado') {
+        const resWo = await ensureWorkOrderForServiceContract({
+          tenantId: authCtx.tenantId,
+          contract,
+          visitDate: contract.start_date || null,
+        });
+        workOrder = resWo.workOrder;
+      }
+
+      return NextResponse.json({ success: true, contract, workOrder }, { status: 201 });
     }
 
-    // 2. Atualizar dados gerais / cláusulas / escopo / SST (protegido por imutabilidade + versionamento)
+    // 2. Atualizar dados gerais / cláusulas / escopo / SST (100% editável na plataforma com snapshot automático de versão)
     if (action === 'update') {
       if (!isAdminOrCommercial(authCtx.role)) {
         return NextResponse.json({ error: 'Sem permissão para editar dados contratuais.' }, { status: 403 });
@@ -235,30 +252,29 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Contrato não encontrado.' }, { status: 404 });
       }
 
-      // Imutabilidade: contratos assinados/travados não podem ter termos/valores/cláusulas alterados
       const touchesContractualTerms = Boolean(
         updates.clauses ||
           updates.monthly_amount !== undefined ||
           updates.partner_name ||
           updates.partner_cnpj ||
           updates.payment_terms ||
-          updates.title
+          updates.title ||
+          updates.frequency
       );
-      if ((current.is_locked || current.status === 'assinado') && touchesContractualTerms) {
-        return NextResponse.json(
-          {
-            error:
-              'Este contrato está ASSINADO e travado (imutável). Não é permitido sobrescrever termos já assinados.',
-          },
-          { status: 403 }
-        );
-      }
+
+      // Se o contrato já estava assinado/ativo/travado e houve edição contratual, salva snapshot automático da versão anterior (aditivo/revisão) sem bloquear o usuário
+      const shouldAutoVersion =
+        bumpVersion || ((current.is_locked || current.status === 'assinado' || current.status === 'ativo') && touchesContractualTerms);
 
       const nextVersions = [...(current.versions || [])];
       let nextVersionNum = current.version || 1;
-      if (bumpVersion) {
+      if (shouldAutoVersion) {
         nextVersions.unshift(
-          makeSnapshot(current, userName, changeSummary || `Snapshot automático antes da v${nextVersionNum + 1}`)
+          makeSnapshot(
+            current,
+            userName,
+            changeSummary || `Snapshot preservado antes da edição na plataforma (v${nextVersionNum} -> v${nextVersionNum + 1})`
+          )
         );
         nextVersionNum += 1;
       }
@@ -266,19 +282,42 @@ export async function POST(request: Request) {
       const nextAudit = [
         makeAudit(
           userName,
-          bumpVersion ? 'new_version' : 'update',
-          changeSummary || (bumpVersion ? `Nova versão v${nextVersionNum} gravada.` : 'Dados contratuais atualizados.')
+          shouldAutoVersion ? 'new_version' : 'update',
+          changeSummary ||
+            (shouldAutoVersion
+              ? `Contrato editado na plataforma -> v${nextVersionNum} gravada com histórico preservado.`
+              : 'Dados contratuais atualizados.')
         ),
         ...(current.audit_trail || []),
       ].slice(0, 100);
 
       const contract = await updateServiceContract(id, {
         ...updates,
+        is_locked: false,
         version: nextVersionNum,
         versions: nextVersions,
         audit_trail: nextAudit,
       });
-      return NextResponse.json({ success: true, contract });
+
+      // Se o contrato foi fechado/ativado nesta atualização, garante automaticamente a geração da Ordem de Serviço
+      let workOrder: any = null;
+      let workOrderAlreadyExisted = false;
+      const becameClosed =
+        (contract.status === 'ativo' || contract.status === 'assinado') &&
+        current.status !== 'ativo' &&
+        current.status !== 'assinado';
+
+      if (becameClosed) {
+        const resWo = await ensureWorkOrderForServiceContract({
+          tenantId: authCtx.tenantId,
+          contract,
+          visitDate: contract.start_date || null,
+        });
+        workOrder = resWo.workOrder;
+        workOrderAlreadyExisted = resWo.alreadyExisted;
+      }
+
+      return NextResponse.json({ success: true, contract, workOrder, workOrderAlreadyExisted });
     }
 
     // 3. Aplicar Biblioteca Central de Cláusulas (cria nova versão preservando snapshot anterior)
@@ -290,12 +329,6 @@ export async function POST(request: Request) {
       const current = await getServiceContractByIdOrToken({ id });
       if (!current) {
         return NextResponse.json({ error: 'Contrato não encontrado.' }, { status: 404 });
-      }
-      if (current.is_locked || current.status === 'assinado') {
-        return NextResponse.json(
-          { error: 'Contrato assinado é imutável.' },
-          { status: 403 }
-        );
       }
 
       const newClauses = buildIntelligentClausesForContract(current);
@@ -407,14 +440,74 @@ export async function POST(request: Request) {
 
       const contract = await updateServiceContract(id, {
         status: targetStatus,
-        is_locked: isFinalLock,
+        is_locked: false,
         signed_at: isFinalLock ? new Date().toISOString() : current.signed_at,
         signed_by: isFinalLock ? userName : current.signed_by,
         versions: nextVersions,
         audit_trail: nextAudit,
       });
 
-      return NextResponse.json({ success: true, contract });
+      let workOrder: any = null;
+      let workOrderAlreadyExisted = false;
+      if (isFinalLock || targetStatus === 'ativo') {
+        const resWo = await ensureWorkOrderForServiceContract({
+          tenantId: authCtx.tenantId,
+          contract,
+          visitDate: contract.start_date || null,
+        });
+        workOrder = resWo.workOrder;
+        workOrderAlreadyExisted = resWo.alreadyExisted;
+      }
+
+      return NextResponse.json({ success: true, contract, workOrder, workOrderAlreadyExisted });
+    }
+
+    // 5B. Fechar contrato e transformar em Ordem de Serviço (ou gerar nova OS de ciclo recorrente)
+    if (action === 'close_and_generate_os') {
+      if (!isAdminOrCommercial(authCtx.role)) {
+        return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
+      }
+      const { id, visitDate, period, forceNewCycle = false } = body;
+      const current = await getServiceContractByIdOrToken({ id });
+      if (!current) {
+        return NextResponse.json({ error: 'Contrato não encontrado.' }, { status: 404 });
+      }
+
+      let updatedContract = current;
+      if (current.status !== 'ativo' && current.status !== 'assinado') {
+        const nextAudit = [
+          makeAudit(
+            userName,
+            'close_contract',
+            `Contrato fechado/ativado e convertido automaticamente em Ordem de Serviço.`
+          ),
+          ...(current.audit_trail || []),
+        ].slice(0, 100);
+
+        updatedContract = await updateServiceContract(id, {
+          status: 'ativo',
+          is_locked: false,
+          signed_at: current.signed_at || new Date().toISOString(),
+          signed_by: current.signed_by || userName,
+          start_date: visitDate || current.start_date,
+          audit_trail: nextAudit,
+        });
+      }
+
+      const { workOrder, alreadyExisted } = await ensureWorkOrderForServiceContract({
+        tenantId: authCtx.tenantId,
+        contract: updatedContract,
+        visitDate: visitDate || updatedContract.start_date || null,
+        period: ['manha', 'tarde', 'noite'].includes(period) ? period : 'manha',
+        forceNewCycle: Boolean(forceNewCycle),
+      });
+
+      return NextResponse.json({
+        success: true,
+        contract: updatedContract,
+        workOrder,
+        workOrderAlreadyExisted: alreadyExisted,
+      });
     }
 
     // 6. Dar baixa / registrar anomalia em 1 filtro do ciclo mensal

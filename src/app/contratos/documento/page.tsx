@@ -56,13 +56,17 @@ export default async function ContratoDocumentoPage({
   searchParams: { id?: string; token?: string; mode?: string; format?: string };
 }) {
   const { id, token } = searchParams;
+  const staffCtx = await getAuthenticatedUserContext().catch(() => null);
   if (!token) {
-    const ctx = await getAuthenticatedUserContext();
-    if (!ctx) redirect('/login');
+    if (!staffCtx) redirect('/login');
   }
 
   const contract = await getServiceContractByIdOrToken({ id, token });
   if (!contract) notFound();
+
+  const canEditInPanel = Boolean(
+    staffCtx && (!contract.tenant_id || staffCtx.tenantId === contract.tenant_id || staffCtx.isPlatformAdmin)
+  );
 
   const org = await getOrganizationSettings(contract.tenant_id || 'wa-climatizacao');
 
@@ -140,6 +144,7 @@ export default async function ContratoDocumentoPage({
         canIssueOfficial={audit.canReleaseForSignature}
         unresolvedCriticals={audit.unresolvedCriticals}
         score={audit.score}
+        canEditInPanel={canEditInPanel}
       />
       {effectiveFormat === 'resumo' ? (
         <ContractExecutiveSummaryTemplate
