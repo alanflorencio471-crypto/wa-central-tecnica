@@ -58,6 +58,9 @@ export interface Mission {
   badgeIcon: string;
   badgeName: string;
   description: string;
+  cognitiveDomain?: string;
+  scientificBasis?: string;
+  schoolTransferTip?: string;
   steps: MissionStep[];
   isReview?: boolean;
   sourceMissionId?: string;

@@ -10,6 +10,7 @@ import {
   SessionCheckIn,
   StepTelemetry,
 } from '@/lib/learning-trails';
+import { NEURO_EXECUTIVE_MISSIONS } from '@/lib/neuro-missions';
 import {
   analyzeReportTextLocally,
   getGradePack,
@@ -522,7 +523,7 @@ ${reportText.slice(0, 6000)}`;
         share_token: shareToken,
         child_name: cust.name,
         age_group: ageGroup,
-        missions: SEED_MISSIONS,
+        missions: NEURO_EXECUTIVE_MISSIONS,
         reviews: [],
         telemetry: [],
         check_ins: [],

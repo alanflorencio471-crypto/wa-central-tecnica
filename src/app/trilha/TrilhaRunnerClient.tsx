@@ -547,15 +547,23 @@ export function TrilhaRunnerClient({
             {showAdultTip && (
               <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
                 <p>
-                  <strong>Objetivo desta missão:</strong> treinar <strong>{meta.trickTitle}</strong> ({activeMission.subject}).
+                  <strong>Função treinada:</strong>{' '}
+                  {activeMission.cognitiveDomain || `${meta.trickTitle} (${activeMission.subject})`}
                 </p>
+                {activeMission.scientificBasis && (
+                  <p className="text-[10px] text-slate-500">
+                    <strong>Base técnica:</strong> {activeMission.scientificBasis}
+                  </p>
+                )}
+                {activeMission.schoolTransferTip && (
+                  <p className="bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-emerald-950">
+                    <strong>📚 Como levar para o caderno/escola:</strong> {activeMission.schoolTransferTip}
+                  </p>
+                )}
                 <p>
                   <strong>Se {childName} travar ou chutar rápido:</strong> diga com calma{' '}
-                  <em>&ldquo;Vamos ouvir de novo juntas e olhar com calma antes de escolher?&rdquo;</em> e aperte{' '}
+                  <em>&ldquo;Vamos ouvir de novo e olhar a regra com calma antes de escolher?&rdquo;</em> e aperte{' '}
                   <strong>🔊 Ouvir</strong> ou <strong>💡 Dica</strong>.
-                </p>
-                <p>
-                  <strong>Se cansar:</strong> aperte <strong>Pausa</strong> para respirar — não force até o choro.
                 </p>
               </div>
             )}
@@ -857,9 +865,34 @@ export function TrilhaRunnerClient({
             )}
 
             {selectedOpt !== null && !stepSolved && (
-              <p className="text-sm font-medium text-amber-900 bg-amber-50 rounded-2xl p-3">
-                Quase! Sem pressa — tente olhar com calma ou aperte <strong>Dica</strong>.
-              </p>
+              <div className="text-sm font-medium text-amber-950 bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-2">
+                <p>
+                  Quase! Respire 3 segundos — <strong>por que será que não bateu?</strong>
+                </p>
+                <div className="flex flex-wrap gap-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setShowHint(true)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    ⚡ Li rápido demais
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowHint(true)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    🔍 Pulei uma palavra da regra
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowHint(true)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    💡 Quero ver a dica
+                  </button>
+                </div>
+              </div>
             )}
 
             {stepSolved && (
