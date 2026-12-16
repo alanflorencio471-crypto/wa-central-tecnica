@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { getOrganizationSettings } from '@/lib/organization';
+import { getTenantPublicBaseUrl } from '@/lib/tenant-domain';
 import { getServiceContractByIdOrToken } from '@/lib/service-contracts';
 import { auditServiceContract } from '@/lib/contracts-validator';
 import {
@@ -24,7 +25,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: { id?: string; token?: string };
+  searchParams: { id?: string; token?: string; format?: string };
 }): Promise<Metadata> {
   try {
     const contract = await getServiceContractByIdOrToken({
@@ -33,16 +34,35 @@ export async function generateMetadata({
     });
     if (!contract) return { title: 'Documento de Contrato' };
     const org = await getOrganizationSettings(contract.tenant_id || 'wa-climatizacao');
+    const baseUrl = await getTenantPublicBaseUrl(contract.tenant_id || 'wa-climatizacao');
     const company = org.company_name || 'W.A. Climatização';
     const title = `${company} — Contrato ${contract.contract_number}`;
     const description = contract.title || `Proposta e Contrato de Prestação de Serviços — ${contract.partner_name}`;
+    const canonicalUrl = searchParams.token
+      ? `${baseUrl}/contratos/documento?token=${encodeURIComponent(searchParams.token)}${
+          searchParams.format ? `&format=${encodeURIComponent(searchParams.format)}` : ''
+        }`
+      : `${baseUrl}/contratos/documento`;
     return {
+      metadataBase: new URL(baseUrl),
       title,
       description,
+      robots: { index: true, follow: true },
       openGraph: {
+        type: 'website',
+        url: canonicalUrl,
         title,
         description,
         siteName: company,
+        ...(org.logo_url
+          ? { images: [{ url: org.logo_url, width: 512, height: 512, alt: company }] }
+          : {}),
+      },
+      twitter: {
+        card: 'summary',
+        title,
+        description,
+        ...(org.logo_url ? { images: [org.logo_url] } : {}),
       },
     };
   } catch {

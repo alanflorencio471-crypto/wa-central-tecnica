@@ -32,6 +32,7 @@ import {
   fromScheduledIso,
   periodFromTime,
   periodInfo,
+  publicOriginForTenant,
   relativeDayLabel,
   todayIso,
   waLinkToCustomer,
@@ -693,6 +694,7 @@ export default function AgendaManager({
                             customerName: o.customer_name,
                             quoteNumber: quoteNum,
                             quoteToken,
+                            baseUrl: publicOriginForTenant(tenant),
                           })
                         )
                       : null;
@@ -824,6 +826,7 @@ export default function AgendaManager({
                                     technicianName: o.technician_name || tenant?.company_name || skill.labels.professional,
                                     address: o.customer_address || o.customer_city || undefined,
                                     workOrderToken: o.share_token,
+                                    baseUrl: publicOriginForTenant(tenant),
                                   })
                                 )
                               : null;
@@ -844,6 +847,7 @@ export default function AgendaManager({
                                     equipmentModel: o.equipment_model,
                                     technicianName: o.technician_name || tech?.full_name,
                                     workOrderToken: o.share_token,
+                                    baseUrl: publicOriginForTenant(tenant),
                                   })
                                 )
                               : null;

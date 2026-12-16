@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { getOrganizationSettings } from '@/lib/organization';
+import { getTenantPublicBaseUrl } from '@/lib/tenant-domain';
 import { 
   Snowflake, 
   CheckCircle2, 
@@ -17,10 +18,45 @@ import {
 } from 'lucide-react';
 import AcompanharLiveClient from './AcompanharLiveClient';
 
-export const metadata: Metadata = {
-  title: 'Acompanhamento em Tempo Real | Central Operacional',
-  description: 'Acompanhe a execução do seu atendimento, registros e atualizações em tempo real.',
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: { token?: string };
+}): Promise<Metadata> {
+  try {
+    const token = (searchParams?.token || '').trim();
+    if (!token) return { title: 'Acompanhamento de Atendimento' };
+    const admin = createAdminSupabase();
+    const { data: wo } = await admin
+      .from('work_orders')
+      .select('order_number, customer_name, tenant_id')
+      .eq('share_token', token)
+      .maybeSingle();
+    const org = await getOrganizationSettings(wo?.tenant_id || 'wa-climatizacao');
+    const baseUrl = await getTenantPublicBaseUrl(wo?.tenant_id || 'wa-climatizacao');
+    const company = org.company_name || 'W.A. Climatização';
+    const title = wo ? `${company} — Acompanhamento ${wo.order_number}` : `${company} — Acompanhamento`;
+    const description = wo
+      ? `Acompanhe o atendimento de ${wo.customer_name} em tempo real.`
+      : 'Acompanhe a execução do seu atendimento em tempo real.';
+    return {
+      metadataBase: new URL(baseUrl),
+      title,
+      description,
+      robots: { index: true, follow: true },
+      openGraph: {
+        type: 'website',
+        url: `${baseUrl}/acompanhar?token=${encodeURIComponent(token)}`,
+        title,
+        description,
+        siteName: company,
+        ...(org.logo_url ? { images: [{ url: org.logo_url, width: 512, height: 512, alt: company }] } : {}),
+      },
+    };
+  } catch {
+    return { title: 'Acompanhamento de Atendimento' };
+  }
+}
 
 export const dynamic = 'force-dynamic';
 

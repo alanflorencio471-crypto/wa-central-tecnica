@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { getOrganizationSettings } from '@/lib/organization';
+import { getTenantPublicBaseUrl } from '@/lib/tenant-domain';
 import { 
   Snowflake, 
   CheckCircle2, 
@@ -18,10 +19,42 @@ import {
 } from 'lucide-react';
 import LaudoPrintClient from './LaudoPrintClient';
 
-export const metadata: Metadata = {
-  title: 'Relatório & Laudo de Atendimento | Central Operacional',
-  description: 'Documento comprobatório de atendimento e registros fotográficos.',
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: { token?: string; id?: string };
+}): Promise<Metadata> {
+  try {
+    const admin = createAdminSupabase();
+    let query = admin.from('work_orders').select('order_number, customer_name, tenant_id, share_token');
+    if (searchParams?.token) query = query.eq('share_token', searchParams.token);
+    else if (searchParams?.id) query = query.eq('id', searchParams.id);
+    else return { title: 'Laudo Técnico' };
+    const { data: wo } = await query.maybeSingle();
+    if (!wo) return { title: 'Laudo Técnico' };
+    const org = await getOrganizationSettings(wo.tenant_id || 'wa-climatizacao');
+    const baseUrl = await getTenantPublicBaseUrl(wo.tenant_id || 'wa-climatizacao');
+    const company = org.company_name || 'W.A. Climatização';
+    const title = `${company} — Laudo Técnico ${wo.order_number}`;
+    const description = `Relatório fotográfico e termo de garantia — ${wo.customer_name}`;
+    return {
+      metadataBase: new URL(baseUrl),
+      title,
+      description,
+      robots: { index: true, follow: true },
+      openGraph: {
+        type: 'website',
+        url: `${baseUrl}/laudo?token=${encodeURIComponent(wo.share_token || searchParams?.token || '')}`,
+        title,
+        description,
+        siteName: company,
+        ...(org.logo_url ? { images: [{ url: org.logo_url, width: 512, height: 512, alt: company }] } : {}),
+      },
+    };
+  } catch {
+    return { title: 'Laudo Técnico' };
+  }
+}
 
 export const dynamic = 'force-dynamic';
 

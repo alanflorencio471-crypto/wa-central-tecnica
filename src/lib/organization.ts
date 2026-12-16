@@ -70,6 +70,8 @@ export const DEFAULT_ORGANIZATION: OrganizationSettings = {
   pix_bank: 'Nubank / Itaú',
   warranty_days: 90,
   primary_color: '#0B2545',
+  logo_url:
+    'https://bluqoskbzwylkaogijoq.supabase.co/storage/v1/object/public/work-order-media/tenant-logos/631cc317-1b0e-4ab7-b222-cd61a51cce8c/logo-wa-512.png',
   warranty_terms:
     'Garantia legal de 90 dias sobre a mão de obra técnica e conformidade com normas técnicas do fabricante e Art. 26 do Código de Defesa do Consumidor.',
 };

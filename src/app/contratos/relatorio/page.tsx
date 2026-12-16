@@ -1,11 +1,48 @@
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { getOrganizationSettings } from '@/lib/organization';
+import { getTenantPublicBaseUrl } from '@/lib/tenant-domain';
 import { currentMonthKey, getServiceContractByIdOrToken } from '@/lib/service-contracts';
 import { ASSET_CATEGORY_LABELS } from '@/lib/service-contracts-types';
 import { PrintButton } from '../PrintButton';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: { id?: string; token?: string; mes?: string };
+}): Promise<Metadata> {
+  try {
+    const contract = await getServiceContractByIdOrToken({
+      id: searchParams.id,
+      token: searchParams.token,
+    });
+    if (!contract) return { title: 'Relatório Executivo Mensal' };
+    const org = await getOrganizationSettings(contract.tenant_id || 'wa-climatizacao');
+    const baseUrl = await getTenantPublicBaseUrl(contract.tenant_id || 'wa-climatizacao');
+    const company = org.company_name || 'W.A. Climatização';
+    const title = `${company} — Relatório ${contract.contract_number}`;
+    const description = `Relatório Executivo Mensal — ${contract.partner_name}`;
+    return {
+      metadataBase: new URL(baseUrl),
+      title,
+      description,
+      robots: { index: true, follow: true },
+      openGraph: {
+        type: 'website',
+        url: `${baseUrl}/contratos/relatorio?token=${encodeURIComponent(contract.share_token || searchParams.token || '')}`,
+        title,
+        description,
+        siteName: company,
+        ...(org.logo_url ? { images: [{ url: org.logo_url, width: 512, height: 512, alt: company }] } : {}),
+      },
+    };
+  } catch {
+    return { title: 'Relatório Executivo Mensal' };
+  }
+}
 
 export default async function ContratoRelatorioPage({
   searchParams,

@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import type { DocumentRenderMode } from '@/components/contracts/ContractDocumentTemplate';
 import { contractDocumentUrl, extractBrazilianWhatsApp, msgContract } from '@/lib/whatsapp-messages';
+import { publicOriginForTenant } from '@/lib/agenda';
+import { useTenant } from '@/components/tenant/TenantProvider';
 
 export type DocumentFormat = 'resumo' | 'completo';
 
@@ -60,6 +62,11 @@ export function DocumentToolbar({
   canEditInPanel = false,
 }: Props) {
   const router = useRouter();
+  const { tenant } = useTenant();
+  const shareBaseUrl =
+    companyName.toLowerCase().includes('w.a.') || tenant?.slug === 'wa-climatizacao'
+      ? 'https://waarcondicionado.com.br'
+      : publicOriginForTenant(tenant);
   const [copied, setCopied] = useState(false);
 
   function switchFormat(next: DocumentFormat) {
@@ -153,6 +160,7 @@ export function DocumentToolbar({
       monthlyAmount,
       contractToken: shareToken,
       companyName,
+      baseUrl: shareBaseUrl,
       format,
     });
     const url = waPhone
@@ -162,7 +170,7 @@ export function DocumentToolbar({
   }
 
   function handleCopyLink() {
-    navigator.clipboard.writeText(contractDocumentUrl(shareToken, undefined, format));
+    navigator.clipboard.writeText(contractDocumentUrl(shareToken, shareBaseUrl, format));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }

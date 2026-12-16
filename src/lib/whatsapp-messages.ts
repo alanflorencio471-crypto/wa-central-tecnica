@@ -12,21 +12,37 @@ function brl(v: number): string {
   return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-export function proposalUrl(quoteToken?: string | null) {
-  return `${PUBLIC_BASE_URL}/proposta?token=${quoteToken || ''}`;
+function cleanBase(baseUrl?: string): string {
+  return (baseUrl || PUBLIC_BASE_URL).replace(/\/$/, '');
 }
 
-export function schedulingUrl(quoteToken?: string | null) {
-  return `${PUBLIC_BASE_URL}/agendar?token=${quoteToken || ''}`;
+export function proposalUrl(quoteToken?: string | null, baseUrl?: string) {
+  return `${cleanBase(baseUrl)}/proposta?token=${quoteToken || ''}`;
 }
 
-export function trackingUrl(workOrderToken?: string | null) {
-  return `${PUBLIC_BASE_URL}/acompanhar?token=${workOrderToken || ''}`;
+export function schedulingUrl(quoteToken?: string | null, baseUrl?: string) {
+  return `${cleanBase(baseUrl)}/agendar?token=${quoteToken || ''}`;
+}
+
+export function trackingUrl(workOrderToken?: string | null, baseUrl?: string) {
+  return `${cleanBase(baseUrl)}/acompanhar?token=${workOrderToken || ''}`;
+}
+
+export function clientWorkOrderUrl(
+  workOrderToken?: string | null,
+  orderNumber?: string | null,
+  baseUrl?: string
+) {
+  const osSuffix = orderNumber ? `&os=${encodeURIComponent(orderNumber)}` : '';
+  return `${cleanBase(baseUrl)}/ordem-servico?token=${workOrderToken || ''}${osSuffix}`;
+}
+
+export function reportUrl(workOrderToken?: string | null, baseUrl?: string) {
+  return `${cleanBase(baseUrl)}/laudo?token=${workOrderToken || ''}`;
 }
 
 export function fieldAccessUrl(workOrderToken?: string | null, baseUrl?: string) {
-  const base = (baseUrl || PUBLIC_BASE_URL).replace(/\/$/, '');
-  return `${base}/campo?token=${workOrderToken || ''}`;
+  return `${cleanBase(baseUrl)}/campo?token=${workOrderToken || ''}`;
 }
 
 export function waLinkToTech(phone: string | null | undefined, message: string): string {
@@ -154,6 +170,7 @@ export function msgProposal(p: {
   totalPix: number;
   quoteToken?: string | null;
   companyName?: string;
+  baseUrl?: string;
 }) {
   const brand = p.companyName || 'nossa equipe';
   const pix = p.totalPix > 0 && p.totalPix < p.total ? ` ou *${brl(p.totalPix)} no PIX*` : '';
@@ -171,17 +188,22 @@ export function msgProposal(p: {
     '*3* - Solicitar documentação NR / integração',
     '*4* - Fazer depois / Cancelar',
     '',
-    `Detalhes: ${proposalUrl(p.quoteToken)}`,
+    `Detalhes: ${proposalUrl(p.quoteToken, p.baseUrl)}`,
   ].join('\n');
 }
 
 /** 2) ERP -> cliente: após responder "1", envia a agenda. */
-export function msgSchedulingLink(p: { customerName: string; quoteNumber: string; quoteToken?: string | null }) {
+export function msgSchedulingLink(p: {
+  customerName: string;
+  quoteNumber: string;
+  quoteToken?: string | null;
+  baseUrl?: string;
+}) {
   return [
     `Obrigado, ${firstName(p.customerName)}! Orçamento ${p.quoteNumber} aprovado.`,
     '',
     'Escolha o dia e o horário do atendimento:',
-    schedulingUrl(p.quoteToken),
+    schedulingUrl(p.quoteToken, p.baseUrl),
     '',
     'Se preferir, responda aqui o dia e o período (manhã, tarde ou noite) que agendamos para você.',
   ].join('\n');
@@ -263,6 +285,7 @@ export function msgConfirmation(p: {
   technicianName?: string | null;
   address?: string | null;
   workOrderToken?: string | null;
+  baseUrl?: string;
 }) {
   const s = fromScheduledIso(p.scheduledFor);
   const period = s ? periodInfo(s.period) : null;
@@ -271,7 +294,7 @@ export function msgConfirmation(p: {
   if (period) lines.push(`Período: *${period.label} (${period.hours})*`);
   if (p.technicianName) lines.push(`Técnico: ${p.technicianName}`);
   if (p.address) lines.push(`Local: ${p.address}`);
-  lines.push('', 'No dia, acompanhe o técnico a caminho por aqui:', trackingUrl(p.workOrderToken));
+  lines.push('', 'No dia, acompanhe o técnico a caminho por aqui:', trackingUrl(p.workOrderToken, p.baseUrl));
   return lines.join('\n');
 }
 
@@ -286,22 +309,28 @@ export function msgOnTheWay(p: {
   customerName: string;
   technicianName?: string | null;
   workOrderToken?: string | null;
+  baseUrl?: string;
 }) {
   return [
     `Olá, ${firstName(p.customerName)}! Aqui é o ${p.technicianName || 'William'}, da W.A. Climatização.`,
     'Já estou a caminho do seu atendimento.',
     '',
     'Acompanhe minha chegada ao vivo:',
-    trackingUrl(p.workOrderToken),
+    trackingUrl(p.workOrderToken, p.baseUrl),
   ].join('\n');
 }
 
 /** 7) Técnico -> cliente: serviço concluído + laudo técnico. */
-export function msgReportReady(p: { customerName: string; orderNumber: string; workOrderToken?: string | null }) {
+export function msgReportReady(p: {
+  customerName: string;
+  orderNumber: string;
+  workOrderToken?: string | null;
+  baseUrl?: string;
+}) {
   return [
     `Olá, ${firstName(p.customerName)}! Atendimento da ${p.orderNumber} concluído.`,
     '',
     'Seu laudo técnico e garantia de 90 dias estão disponíveis aqui:',
-    `${PUBLIC_BASE_URL}/laudo?token=${p.workOrderToken || ''}`,
+    reportUrl(p.workOrderToken, p.baseUrl),
   ].join('\n');
 }

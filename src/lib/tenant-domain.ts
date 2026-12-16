@@ -54,8 +54,8 @@ export async function resolveTenantByHost(
     // 1. Busca exata em tenant_domains (domínio próprio ou subdomínio cadastrado)
     const { data: domainRow } = await admin
       .from('tenant_domains')
-      .select('domain, tenant_id, tenants(id, slug, status)')
-      .eq('domain', host)
+      .select('hostname, tenant_id, tenants(id, slug, status)')
+      .eq('hostname', host)
       .maybeSingle();
 
     if (domainRow?.tenant_id) {
@@ -111,18 +111,21 @@ export async function resolveTenantByHost(
  */
 export async function getTenantPublicBaseUrl(tenantId?: string | null): Promise<string> {
   if (!tenantId) return PUBLIC_BASE_URL;
+  if (tenantId === 'wa-climatizacao' || tenantId === '631cc317-1b0e-4ab7-b222-cd61a51cce8c') {
+    return 'https://waarcondicionado.com.br';
+  }
   try {
     const admin = createAdminSupabase();
     const { data } = await admin
       .from('tenant_domains')
-      .select('domain, is_primary')
+      .select('hostname, is_primary')
       .eq('tenant_id', tenantId)
       .order('is_primary', { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    if (data?.domain) {
-      return `https://${data.domain}`;
+    if (data?.hostname) {
+      return `https://${data.hostname}`;
     }
   } catch {
     // Fallback seguro

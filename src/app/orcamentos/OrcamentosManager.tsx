@@ -18,7 +18,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { waLinkToCustomer, scheduleLabel, PUBLIC_BASE_URL } from '@/lib/agenda';
+import { waLinkToCustomer, scheduleLabel, PUBLIC_BASE_URL, publicOriginForTenant } from '@/lib/agenda';
 import { useTenant } from '@/components/tenant/TenantProvider';
 import {
   msgProposal,
@@ -927,8 +927,8 @@ export default function OrcamentosManager({
     ? `/proposta?${refiningQuote.share_token ? `token=${refiningQuote.share_token}` : `numero=${refiningQuote.quote_number}`}`
     : '';
 
-  const fullProposalUrl =
-    typeof window !== 'undefined' && proposalUrl ? `${window.location.origin}${proposalUrl}` : proposalUrl;
+  const tenantPublicBase = publicOriginForTenant(tenant);
+  const fullProposalUrl = proposalUrl ? `${tenantPublicBase}${proposalUrl}` : proposalUrl;
 
   const waProposalUrl = refiningQuote
     ? waLinkToCustomer(
@@ -940,6 +940,8 @@ export default function OrcamentosManager({
           quoteToken: refiningQuote.share_token,
           totalPix,
           total: subtotal,
+          companyName: tenant?.company_name,
+          baseUrl: tenantPublicBase,
         })
       )
     : null;
@@ -961,7 +963,12 @@ export default function OrcamentosManager({
         const code = syncNotice.replyCode;
         const replyMsg =
           code === '1'
-            ? msgSchedulingLink({ customerName: q.customer_name, quoteNumber: q.quote_number, quoteToken: q.share_token })
+            ? msgSchedulingLink({
+                customerName: q.customer_name,
+                quoteNumber: q.quote_number,
+                quoteToken: q.share_token,
+                baseUrl: tenantPublicBase,
+              })
             : code === 'nr'
             ? msgNrDocs({ customerName: q.customer_name, quoteNumber: q.quote_number })
             : code === 'nr_sent'

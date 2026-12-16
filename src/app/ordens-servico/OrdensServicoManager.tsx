@@ -27,8 +27,9 @@ import {
 import { setActiveEquipment } from '@/lib/active-equipment';
 import { SignaturePadModal } from '@/components/SignaturePadModal';
 import { compressImage } from '@/lib/image-compress';
-import { scheduleLabel, waLinkToCustomer } from '@/lib/agenda';
+import { publicOriginForTenant, scheduleLabel, waLinkToCustomer } from '@/lib/agenda';
 import {
+  clientWorkOrderUrl,
   fieldAccessUrl,
   msgOnTheWay,
   msgReportReady,
@@ -142,13 +143,14 @@ export default function OrdensServicoManager({
         equipmentModel: wo.equipment_model,
         technicianName: wo.technician_name,
         workOrderToken: wo.share_token,
+        baseUrl: publicOriginForTenant(tenant),
       })
     );
   }
 
   async function handleCopyFieldLink(wo: WorkOrder) {
     if (!wo.share_token) return;
-    const url = fieldAccessUrl(wo.share_token);
+    const url = fieldAccessUrl(wo.share_token, publicOriginForTenant(tenant));
     try {
       await navigator.clipboard.writeText(url);
       setCopiedLinkId(wo.id);
@@ -689,6 +691,7 @@ export default function OrdensServicoManager({
                     customerName: activeWO.customer_name,
                     technicianName: activeWO.technician_name || tenant?.company_name || skill.labels.professional,
                     workOrderToken: activeWO.share_token,
+                    baseUrl: publicOriginForTenant(tenant),
                   })
                 );
                 if (!url) return null;
@@ -711,6 +714,7 @@ export default function OrdensServicoManager({
                     customerName: activeWO.customer_name,
                     orderNumber: activeWO.order_number,
                     workOrderToken: activeWO.share_token,
+                    baseUrl: publicOriginForTenant(tenant),
                   })
                 );
                 if (!url) return null;
@@ -1022,32 +1026,29 @@ export default function OrdensServicoManager({
                     </Link>
                   )}
 
-                  {!hidePrices && activeWO.share_token && (
-                    <a
-                      href={
-                        waLinkToCustomer(
-                          activeWO.customer_phone,
-                          `Olá, ${activeWO.customer_name}! Aqui é da *${
-                            tenant?.company_name || 'W.A. Climatização'
-                          }*.\n\nSegue a Ordem de Serviço *${activeWO.order_number}* com o escopo técnico programado para conferência e acompanhamento:\n\n${
-                            typeof window !== 'undefined' ? window.location.origin : 'https://www.sfsolution.com.br'
-                          }/ordem-servico?token=${activeWO.share_token}`
-                        ) ||
-                        `https://wa.me/?text=${encodeURIComponent(
-                          `Olá, ${activeWO.customer_name}! Aqui é da *${
-                            tenant?.company_name || 'W.A. Climatização'
-                          }*.\n\nSegue a Ordem de Serviço *${activeWO.order_number}* com o escopo técnico programado:\n\n${
-                            typeof window !== 'undefined' ? window.location.origin : 'https://www.sfsolution.com.br'
-                          }/ordem-servico?token=${activeWO.share_token}`
-                        )}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center justify-center gap-1.5 transition"
-                    >
-                      <Send className="w-3.5 h-3.5" /> Enviar OS p/ Cliente (WhatsApp)
-                    </a>
-                  )}
+                  {!hidePrices && activeWO.share_token && (() => {
+                    const clientOsLink = clientWorkOrderUrl(
+                      activeWO.share_token,
+                      activeWO.order_number,
+                      publicOriginForTenant(tenant)
+                    );
+                    const osMsg = `Olá, ${activeWO.customer_name}! Aqui é da *${
+                      tenant?.company_name || 'W.A. Climatização'
+                    }*.\n\nSegue a Ordem de Serviço *${activeWO.order_number}* com o escopo técnico programado para conferência e acompanhamento:\n\n${clientOsLink}`;
+                    return (
+                      <a
+                        href={
+                          waLinkToCustomer(activeWO.customer_phone, osMsg) ||
+                          `https://wa.me/?text=${encodeURIComponent(osMsg)}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Send className="w-3.5 h-3.5" /> Enviar OS p/ Cliente (WhatsApp)
+                      </a>
+                    );
+                  })()}
 
                   <button
                     type="button"

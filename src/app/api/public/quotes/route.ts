@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
+import { getTenantPublicBaseUrl } from '@/lib/tenant-domain';
 import { isAdminOrCommercial } from '@/lib/security';
 
 const CORS_HEADERS = {
@@ -236,7 +237,8 @@ export async function POST(request: Request) {
       savedQuote = data;
     }
 
-    const shareUrl = `https://www.sfsolution.com.br/proposta?token=${savedQuote.share_token}`;
+    const publicBase = await getTenantPublicBaseUrl(savedQuote.tenant_id);
+    const shareUrl = `${publicBase}/proposta?token=${savedQuote.share_token}`;
 
     return NextResponse.json(
       {

@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import { PmocContract, PmocEquipment } from '@/lib/pmoc';
 import type { LinkedContractWorkOrder } from '@/lib/contract-work-order';
+import { publicOriginForTenant } from '@/lib/agenda';
+import { useTenant } from '@/components/tenant/TenantProvider';
 
 interface Props {
   initialContracts: PmocContract[];
@@ -36,6 +38,7 @@ interface Props {
 
 export function PmocManager({ initialContracts, initialWorkOrdersByContract = {} }: Props) {
   const router = useRouter();
+  const { tenant } = useTenant();
   const [contracts, setContracts] = useState<PmocContract[]>(initialContracts);
   const [workOrdersByContract, setWorkOrdersByContract] =
     useState<Record<string, LinkedContractWorkOrder[]>>(initialWorkOrdersByContract);
@@ -344,7 +347,7 @@ export function PmocManager({ initialContracts, initialWorkOrdersByContract = {}
             const certFullUrl = certPath;
             const whatsUrl = contract.customer_phone
               ? `https://wa.me/${contract.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(
-                  `Olá, equipe ${contract.customer_name}! Segue o link do Certificado e Livro de Registros do PMOC atualizado da sua empresa:\n\n${typeof window !== 'undefined' ? window.location.origin : ''}${certFullUrl}`
+                  `Olá, equipe ${contract.customer_name}! Segue o link do Certificado e Livro de Registros do PMOC atualizado da sua empresa:\n\n${publicOriginForTenant(tenant)}${certFullUrl}`
                 )}`
               : null;
 

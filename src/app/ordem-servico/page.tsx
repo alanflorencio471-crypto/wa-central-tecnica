@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { getOrganizationSettings } from '@/lib/organization';
+import { getTenantPublicBaseUrl } from '@/lib/tenant-domain';
 import {
   Building2,
   Calendar,
@@ -21,7 +22,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: { token?: string };
+  searchParams: { token?: string; os?: string };
 }): Promise<Metadata> {
   try {
     const token = (searchParams?.token || '').trim();
@@ -34,19 +35,34 @@ export async function generateMetadata({
       .maybeSingle();
     if (!order) return { title: 'Ordem de Serviço' };
     const org = await getOrganizationSettings(order.tenant_id || 'wa-climatizacao');
+    const baseUrl = await getTenantPublicBaseUrl(order.tenant_id || 'wa-climatizacao');
     const company = org.company_name || 'W.A. Climatização';
     const title = `${company} — Ordem de Serviço ${order.order_number}`;
     const description = `Atendimento programado para ${order.customer_name}${
       order.equipment_brand ? ` (${order.equipment_brand})` : ''
     }`;
+    const osSuffix = searchParams?.os ? `&os=${encodeURIComponent(searchParams.os)}` : '';
+    const canonicalUrl = `${baseUrl}/ordem-servico?token=${encodeURIComponent(token)}${osSuffix}`;
     return {
+      metadataBase: new URL(baseUrl),
       title,
       description,
+      robots: { index: true, follow: true },
       openGraph: {
+        type: 'website',
+        url: canonicalUrl,
         title,
         description,
         siteName: company,
-        ...(org.logo_url ? { images: [{ url: org.logo_url }] } : {}),
+        ...(org.logo_url
+          ? { images: [{ url: org.logo_url, width: 512, height: 512, alt: company }] }
+          : {}),
+      },
+      twitter: {
+        card: 'summary',
+        title,
+        description,
+        ...(org.logo_url ? { images: [org.logo_url] } : {}),
       },
     };
   } catch {

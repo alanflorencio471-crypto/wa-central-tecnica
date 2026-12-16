@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { DashboardCommercialCard } from './DashboardCommercialCard';
 import { DashboardOnboardingCard } from './DashboardOnboardingCard';
-import { scheduleLabel, waLinkToCustomer, fromScheduledIso } from '@/lib/agenda';
+import { publicOriginForTenant, scheduleLabel, waLinkToCustomer, fromScheduledIso } from '@/lib/agenda';
 import { msgConfirmation } from '@/lib/whatsapp-messages';
 import { getOrganizationSettings } from '@/lib/organization';
 import { getBusinessSkill } from '@/lib/business-skills';
@@ -708,6 +708,7 @@ export default async function DashboardPage() {
                               technicianName: wo.technician_name || org.company_name || skill.labels.professional,
                               address: wo.customer_address || wo.customer_city || undefined,
                               workOrderToken: wo.share_token || wo.id,
+                              baseUrl: publicOriginForTenant(org),
                             })
                           )
                         : null;

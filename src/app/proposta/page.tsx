@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { getOrganizationSettings } from '@/lib/organization';
+import { getTenantPublicBaseUrl } from '@/lib/tenant-domain';
 import { 
   Snowflake, 
   CheckCircle2, 
@@ -20,10 +21,43 @@ import {
 } from 'lucide-react';
 import PropostaClientActions from './PropostaClientActions';
 
-export const metadata: Metadata = {
-  title: 'Proposta Comercial | Central Operacional',
-  description: 'Visualização da proposta comercial e orçamento.',
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: { token?: string; numero?: string };
+}): Promise<Metadata> {
+  try {
+    const resolved = await Promise.resolve(searchParams);
+    const supabase = createAdminSupabase();
+    let query = supabase.from('quotes').select('quote_number, customer_name, service_type, tenant_id, share_token');
+    if (resolved?.token) query = query.eq('share_token', resolved.token);
+    else if (resolved?.numero) query = query.eq('quote_number', resolved.numero);
+    else return { title: 'Proposta Comercial' };
+    const { data: q } = await query.maybeSingle();
+    if (!q) return { title: 'Proposta Comercial' };
+    const org = await getOrganizationSettings(q.tenant_id || 'wa-climatizacao');
+    const baseUrl = await getTenantPublicBaseUrl(q.tenant_id || 'wa-climatizacao');
+    const company = org.company_name || 'W.A. Climatização';
+    const title = `${company} — Proposta ${q.quote_number}`;
+    const description = `Orçamento e condições comerciais para ${q.customer_name}`;
+    return {
+      metadataBase: new URL(baseUrl),
+      title,
+      description,
+      robots: { index: true, follow: true },
+      openGraph: {
+        type: 'website',
+        url: `${baseUrl}/proposta?token=${encodeURIComponent(q.share_token || resolved?.token || '')}`,
+        title,
+        description,
+        siteName: company,
+        ...(org.logo_url ? { images: [{ url: org.logo_url, width: 512, height: 512, alt: company }] } : {}),
+      },
+    };
+  } catch {
+    return { title: 'Proposta Comercial' };
+  }
+}
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;

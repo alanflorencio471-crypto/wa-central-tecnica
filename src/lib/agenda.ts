@@ -19,6 +19,30 @@ export const PUBLIC_BASE_URL = (
   process.env.NEXT_PUBLIC_APP_URL || 'https://www.sfsolution.com.br'
 ).replace(/\/$/, '');
 
+export const WA_PUBLIC_DOMAIN_ORIGIN = 'https://waarcondicionado.com.br';
+export const WA_TENANT_ID = '631cc317-1b0e-4ab7-b222-cd61a51cce8c';
+
+/**
+ * Retorna a origem pública correta para links enviados a clientes/técnicos (WhatsApp, PDFs, etc.).
+ * Para W.A. Climatização sempre usa https://waarcondicionado.com.br (mesmo quando o painel administrativo
+ * foi aberto por https://www.sfsolution.com.br). Para demais empresas usa o domínio atual ou PUBLIC_BASE_URL.
+ */
+export function publicOriginForTenant(
+  tenant?: { id?: string | null; slug?: string | null; website?: string | null } | null
+): string {
+  if (
+    tenant?.slug === 'wa-climatizacao' ||
+    tenant?.id === WA_TENANT_ID ||
+    (tenant?.website && tenant.website.includes('waarcondicionado.com.br'))
+  ) {
+    return WA_PUBLIC_DOMAIN_ORIGIN;
+  }
+  if (typeof window !== 'undefined' && window.location.origin) {
+    return window.location.origin.replace(/\/$/, '');
+  }
+  return PUBLIC_BASE_URL;
+}
+
 const TZ = 'America/Sao_Paulo';
 
 export function periodInfo(id: string | null | undefined) {

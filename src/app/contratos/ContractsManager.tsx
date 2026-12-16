@@ -27,7 +27,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import type { LinkedContractWorkOrder } from '@/lib/contract-work-order';
-import { extractBrazilianWhatsApp, msgContract } from '@/lib/whatsapp-messages';
+import { clientWorkOrderUrl, extractBrazilianWhatsApp, msgContract } from '@/lib/whatsapp-messages';
+import { publicOriginForTenant } from '@/lib/agenda';
 import { useTenant } from '@/components/tenant/TenantProvider';
 import type {
   AccessType,
@@ -422,7 +423,8 @@ export function ContractsManager({
 
   function handleCopyPublicReport() {
     if (!selected) return;
-    const url = `${window.location.origin}/contratos/relatorio?token=${selected.share_token}&mes=${selectedMonth}`;
+    const base = publicOriginForTenant(tenant);
+    const url = `${base}/contratos/relatorio?token=${selected.share_token}&mes=${selectedMonth}`;
     navigator.clipboard.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2200);
@@ -452,6 +454,7 @@ export function ContractsManager({
       monthlyAmount: Number(selected.monthly_amount) || 0,
       contractToken: selected.share_token,
       companyName: tenant.company_name,
+      baseUrl: publicOriginForTenant(tenant),
       format: defaultFormat,
     });
     const url = waPhone
@@ -701,12 +704,10 @@ export function ContractsManager({
                       Ordens de Serviço deste Contrato:
                     </span>
                     {(workOrdersByContract[selected.id] || []).slice(0, 4).map((wo) => {
-                      const clientOsUrl =
-                        wo.share_token && typeof window !== 'undefined'
-                          ? `${window.location.origin}/ordem-servico?token=${wo.share_token}`
-                          : wo.share_token
-                          ? `/ordem-servico?token=${wo.share_token}`
-                          : '';
+                      const tenantBase = publicOriginForTenant(tenant);
+                      const clientOsUrl = wo.share_token
+                        ? clientWorkOrderUrl(wo.share_token, wo.order_number, tenantBase)
+                        : '';
                       const rawPhone =
                         extractBrazilianWhatsApp(selected.partner_contact) ||
                         extractBrazilianWhatsApp(selected.partner_phone) ||
