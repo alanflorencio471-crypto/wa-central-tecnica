@@ -303,14 +303,6 @@ export default async function OrdemServicoClientDocPage({
                   {order.equipment_model ? ` — ${order.equipment_model}` : ''}
                 </strong>
               </div>
-              {totalAmount > 0 && (
-                <div className="sm:text-right">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                    Valor Previsto / Ciclo
-                  </span>
-                  <strong className="text-sm font-black text-slate-900">{formatBRL(totalAmount)}</strong>
-                </div>
-              )}
             </div>
             {cleanNotes && (
               <p className="text-slate-700 leading-relaxed pt-2 border-t border-slate-100">
