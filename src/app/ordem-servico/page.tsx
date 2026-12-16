@@ -16,6 +16,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { PrintOsButton } from './PrintOsButton';
+import { OrdemServicoModeSwitch } from './OrdemServicoModeSwitch';
 
 export const dynamic = 'force-dynamic';
 
@@ -126,7 +127,7 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
 export default async function OrdemServicoClientDocPage({
   searchParams,
 }: {
-  searchParams: { token?: string };
+  searchParams: { token?: string; os?: string; tipo?: string };
 }) {
   const token = (searchParams?.token || '').trim();
   if (!token) notFound();
@@ -149,9 +150,28 @@ export default async function OrdemServicoClientDocPage({
     : [];
   const cleanNotes = stripInternalTags(order.technician_notes);
   const totalAmount = (Number(order.total_service) || 0) + (Number(order.total_additionals) || 0);
+  const initialMode: 'nr1' | 'tecnica' = searchParams?.tipo === 'tecnica' ? 'tecnica' : 'nr1';
+  const todayBr = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const defaultWorkerName = order.technician_name || org.responsible_name || 'William Andrade Mata';
+  const defaultActivities =
+    order.service_type && order.service_type.toLowerCase().includes('manuten')
+      ? 'Realiza manutenção preventiva e corretiva em equipamentos de Ar Condicionado, filtros de água gelada e dutos'
+      : 'Realiza instalações e manutenção de dutos e equipamentos de Ar Condicionado';
 
   return (
     <div className="min-h-screen bg-slate-100 py-6 px-3 sm:px-6 print:bg-white print:p-0">
+      <OrdemServicoModeSwitch
+        initialMode={initialMode}
+        nr1Props={{
+          org,
+          orderNumber: order.order_number,
+          token,
+          defaultWorkerName,
+          defaultActivities,
+          defaultDateBr: todayBr,
+        }}
+        technicalChildren={
+          <>
       {/* Barra superior para o Cliente (oculta na impressão) */}
       <div className="print:hidden max-w-4xl mx-auto mb-4 bg-white border border-slate-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
         <div className="text-xs text-slate-600">
@@ -350,6 +370,9 @@ export default async function OrdemServicoClientDocPage({
           </div>
         </section>
       </main>
+          </>
+        }
+      />
     </div>
   );
 }
