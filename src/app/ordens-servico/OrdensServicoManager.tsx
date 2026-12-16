@@ -1012,6 +1012,39 @@ export default function OrdensServicoManager({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {activeWO.share_token && (
+                    <Link
+                      href={`/ordem-servico?token=${activeWO.share_token}`}
+                      target="_blank"
+                      className="h-9 px-3 rounded-lg bg-[#0B2545] hover:bg-[#133563] text-white font-semibold inline-flex items-center justify-center gap-1.5 transition"
+                    >
+                      <FileText className="w-3.5 h-3.5" /> Ver OS do Cliente (PDF)
+                    </Link>
+                  )}
+
+                  {!hidePrices && activeWO.share_token && (
+                    <a
+                      href={
+                        waLinkToCustomer(
+                          activeWO.customer_phone,
+                          `Olá, ${activeWO.customer_name}! Segue a Ordem de Serviço *${activeWO.order_number}* com o escopo técnico programado para conferência e acompanhamento:\n\n${
+                            typeof window !== 'undefined' ? window.location.origin : 'https://www.sfsolution.com.br'
+                          }/ordem-servico?token=${activeWO.share_token}`
+                        ) ||
+                        `https://wa.me/?text=${encodeURIComponent(
+                          `Olá, ${activeWO.customer_name}! Segue a Ordem de Serviço *${activeWO.order_number}* com o escopo técnico programado:\n\n${
+                            typeof window !== 'undefined' ? window.location.origin : 'https://www.sfsolution.com.br'
+                          }/ordem-servico?token=${activeWO.share_token}`
+                        )}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center justify-center gap-1.5 transition"
+                    >
+                      <Send className="w-3.5 h-3.5" /> Enviar OS p/ Cliente (WhatsApp)
+                    </a>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => handleCarregarNoApp(activeWO)}

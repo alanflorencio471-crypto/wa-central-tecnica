@@ -28,6 +28,8 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/acompanhar/') ||
     pathname === '/laudo' ||
     pathname.startsWith('/laudo/') ||
+    pathname === '/ordem-servico' ||
+    pathname.startsWith('/ordem-servico/') ||
     pathname === '/pmoc/certificado' ||
     pathname.startsWith('/pmoc/certificado/') ||
     pathname === '/contratos/relatorio' ||

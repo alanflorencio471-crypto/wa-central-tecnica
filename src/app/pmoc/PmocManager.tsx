@@ -474,11 +474,20 @@ export function PmocManager({ initialContracts, initialWorkOrdersByContract = {}
                         className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white border border-emerald-200"
                       >
                         <strong className="font-mono text-slate-900">{wo.order_number}</strong>
+                        {wo.share_token && (
+                          <Link
+                            href={`/ordem-servico?token=${wo.share_token}`}
+                            target="_blank"
+                            className="text-emerald-800 font-bold hover:underline"
+                          >
+                            OS Cliente (PDF)
+                          </Link>
+                        )}
                         <Link
                           href={`/ordens-servico?os=${encodeURIComponent(wo.order_number)}`}
                           className="text-sky-700 font-bold hover:underline"
                         >
-                          Abrir OS
+                          Painel OS
                         </Link>
                       </span>
                     ))}

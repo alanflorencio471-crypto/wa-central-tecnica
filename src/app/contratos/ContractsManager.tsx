@@ -700,33 +700,75 @@ export function ContractsManager({
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                       Ordens de Serviço deste Contrato:
                     </span>
-                    {(workOrdersByContract[selected.id] || []).slice(0, 4).map((wo) => (
-                      <div
-                        key={wo.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-emerald-200"
-                      >
-                        <strong className="font-mono text-slate-900">{wo.order_number}</strong>
-                        <span className="text-[10px] uppercase font-bold text-emerald-800">
-                          ({wo.status})
-                        </span>
-                        <Link
-                          href={`/ordens-servico?os=${encodeURIComponent(wo.order_number)}`}
-                          className="text-[11px] font-bold text-sky-700 hover:underline ml-1"
+                    {(workOrdersByContract[selected.id] || []).slice(0, 4).map((wo) => {
+                      const clientOsUrl =
+                        wo.share_token && typeof window !== 'undefined'
+                          ? `${window.location.origin}/ordem-servico?token=${wo.share_token}`
+                          : wo.share_token
+                          ? `/ordem-servico?token=${wo.share_token}`
+                          : '';
+                      const rawPhone =
+                        extractBrazilianWhatsApp(selected.partner_contact) ||
+                        extractBrazilianWhatsApp(selected.partner_phone) ||
+                        '';
+                      const waMsg = `Olá! Segue a Ordem de Serviço *${wo.order_number}* referente ao contrato *${selected.contract_number}* (${selected.partner_name}) para conferência do escopo programado e liberação de acesso:\n\n${clientOsUrl}`;
+                      const clientWaHref = clientOsUrl
+                        ? rawPhone
+                          ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(waMsg)}`
+                          : `https://wa.me/?text=${encodeURIComponent(waMsg)}`
+                        : null;
+
+                      return (
+                        <div
+                          key={wo.id}
+                          className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-emerald-200 shadow-2xs"
                         >
-                          Abrir OS
-                        </Link>
-                        {wo.share_token && (
-                          <a
-                            href={`/campo?token=${wo.share_token}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[11px] font-bold text-emerald-800 hover:underline ml-1"
+                          <strong className="font-mono text-slate-900">{wo.order_number}</strong>
+                          <span className="text-[10px] uppercase font-bold text-emerald-800">
+                            ({wo.status})
+                          </span>
+                          {wo.share_token && (
+                            <a
+                              href={`/ordem-servico?token=${wo.share_token}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2 py-0.5 rounded-md bg-[#0B2545] text-white text-[11px] font-bold hover:bg-[#133563]"
+                              title="Abrir documento formal da Ordem de Serviço para o Cliente (PDF)"
+                            >
+                              📄 OS do Cliente (PDF)
+                            </a>
+                          )}
+                          {clientWaHref && (
+                            <a
+                              href={clientWaHref}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700"
+                              title="Enviar Ordem de Serviço para o Cliente no WhatsApp antes da execução"
+                            >
+                              📲 Enviar OS p/ Cliente
+                            </a>
+                          )}
+                          {wo.share_token && (
+                            <a
+                              href={`/campo?token=${wo.share_token}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-sky-900 text-[11px] font-bold hover:bg-sky-100"
+                              title="Link de execução em campo exclusivo para o Técnico"
+                            >
+                              🔧 Link Técnico
+                            </a>
+                          )}
+                          <Link
+                            href={`/ordens-servico?os=${encodeURIComponent(wo.order_number)}`}
+                            className="text-[11px] font-bold text-slate-700 hover:underline"
                           >
-                            Link Campo
-                          </a>
-                        )}
-                      </div>
-                    ))}
+                            Painel OS
+                          </Link>
+                        </div>
+                      );
+                    })}
                   </div>
                   <Link
                     href="/agenda"
