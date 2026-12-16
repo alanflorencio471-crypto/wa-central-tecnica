@@ -48,7 +48,7 @@ export function TrilhaRunnerClient({
   initialReviews: Mission[];
   initialBadges: EarnedBadge[];
   initialMissionId?: string;
-  contextMode?: 'aula' | 'casa';
+  contextMode?: 'aula' | 'casa' | 'crianca';
 }) {
   const [missions, setMissions] = useState<Mission[]>(initialMissions);
   const [reviews, setReviews] = useState<Mission[]>(initialReviews);
@@ -292,6 +292,8 @@ export function TrilhaRunnerClient({
       const formattedNote =
         contextMode === 'aula'
           ? `[EM AULA] ${parentNote.trim() || 'Sessão acompanhada pela profissional.'}`
+          : contextMode === 'crianca'
+          ? `[CELULAR DA CRIANÇA] Missão concluída de forma autônoma por ${childName}.`
           : `[EM CASA · ${caregiverRole}]${parentNote.trim() ? ` ${parentNote.trim()}` : ' Atividade realizada em casa.'}`;
 
       const res = await fetch('/api/trilhas', {
@@ -539,6 +541,20 @@ export function TrilhaRunnerClient({
                     <strong>4. No final (20s):</strong> marque quem acompanhou (<strong>Mãe, Pai ou Família</strong>) e
                     como ela reagiu — assim a professora e as duas casas mantêm a mesma continuidade.
                   </p>
+                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(
+                        `Oi, ${childName}! 🌟 Aqui está o seu link da missão de hoje:\n\n${
+                          typeof window !== 'undefined' ? window.location.origin : 'https://www.sfsolution.com.br'
+                        }/trilha?token=${token}&mode=crianca`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold"
+                    >
+                      📱 Enviar visão só da criança p/ celular dela
+                    </a>
+                  </div>
                 </div>
               )}
             </section>
@@ -1050,7 +1066,11 @@ export function TrilhaRunnerClient({
                     type="button"
                     onClick={() => {
                       setChildFeeling(k);
-                      setPhase('parent_log');
+                      if (contextMode === 'crianca') {
+                        handleFinishAndSave();
+                      } else {
+                        setPhase('parent_log');
+                      }
                     }}
                     className={`w-full min-h-[54px] rounded-2xl border-2 text-base font-bold transition ${
                       childFeeling === k ? fm.activeClass : 'bg-[#FAF8F5] border-[#E8E2D9] hover:border-slate-400'

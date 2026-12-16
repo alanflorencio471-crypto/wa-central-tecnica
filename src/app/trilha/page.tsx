@@ -35,7 +35,13 @@ export default async function TrilhaPublicPage({
       initialReviews={Array.isArray(trail.reviews) ? trail.reviews : []}
       initialBadges={Array.isArray(trail.badges) ? trail.badges : []}
       initialMissionId={searchParams.mission?.trim() || undefined}
-      contextMode={searchParams.mode === 'aula' ? 'aula' : 'casa'}
+      contextMode={
+        searchParams.mode === 'aula'
+          ? 'aula'
+          : searchParams.mode === 'crianca'
+          ? 'crianca'
+          : 'casa'
+      }
     />
   );
 }
