@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createAdminSupabase } from '@/lib/supabase/server';
 
 export interface OrganizationSettings {
@@ -79,7 +80,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  * Busca as configurações da empresa prestadora no Supabase pelo UUID (id) ou pelo slug.
  * Caso ocorra erro ou o registro não exista, retorna as configurações padrão da W.A.
  */
-export async function getOrganizationSettings(identifier = 'wa-climatizacao'): Promise<OrganizationSettings> {
+export const getOrganizationSettings = cache(async (identifier = 'wa-climatizacao'): Promise<OrganizationSettings> => {
   try {
     const supabase = createAdminSupabase();
 
@@ -129,4 +130,4 @@ export async function getOrganizationSettings(identifier = 'wa-climatizacao'): P
   }
 
   return DEFAULT_ORGANIZATION;
-}
+});

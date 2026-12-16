@@ -764,9 +764,56 @@ export default async function DashboardPage() {
               )}
             </section>
 
-            {/* COLUNA LATERAL (5 cols): NOVOS CONTATOS & PEDIDOS */}
-            <div className="lg:col-span-5">
-              <DashboardCommercialCard quotes={openCommercialQuotes} />
+            {/* COLUNA LATERAL (5 cols): TRILHAS & ALUNOS/PACIENTES (SEM VAZAR ORÇAMENTOS DE AR-CONDICIONADO) */}
+            <div className="lg:col-span-5 space-y-4">
+              <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-emerald-700" />
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                      Trilhas (Aula &amp; Casa)
+                    </h2>
+                  </div>
+                  <Link href="/trilhas" className="text-xs font-semibold text-emerald-800 hover:underline">
+                    Abrir tudo →
+                  </Link>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {isEdu
+                    ? 'Inicie exercícios interativos (1º ao 5º Ano) durante a aula com o aluno ou envie dever de casa pelo WhatsApp.'
+                    : 'Aplique atividades estruturadas na sessão ou envie acompanhamento familiar com Revisão D+1.'}
+                </p>
+                <div className="space-y-1.5">
+                  {allCustomers.slice(0, 4).map((c: any) => (
+                    <div
+                      key={c.id}
+                      className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <strong className="text-slate-900 truncate">{c.name}</strong>
+                      <Link
+                        href={`/trilhas?aluno=${c.id}`}
+                        className="h-7 px-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1 shrink-0"
+                      >
+                        Iniciar Aula →
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Link
+                    href="/trilhas"
+                    className="flex-1 min-h-[36px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    Abrir Painel de Trilhas
+                  </Link>
+                  <Link
+                    href="/clientes"
+                    className="min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center"
+                  >
+                    {skill.labels.customers}
+                  </Link>
+                </div>
+              </section>
             </div>
           </div>
         ) : (

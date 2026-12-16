@@ -73,7 +73,11 @@ export default async function AgendaPage() {
     (userRoles || []).map((r: any) => [r.user_id, r.role])
   );
 
-  // A princípio William Andrade e novos técnicos cadastrados em /admin (exclui contas seed de teste)
+  const isEdu = org.segment === 'educacao';
+  const isHealth = org.segment === 'saude_estetica';
+
+  // Na W.A. Climatização preserva filtro estrito (William + técnicos reais).
+  // Em Educação e Saúde inclui professores/psicólogos que também são owner/admin/manager do tenant.
   const SEED_NON_TECH = new Set([
     'tecnico@waarcondicionado.com.br',
     'testewa@waarcondicionado.com.br',
@@ -93,14 +97,15 @@ export default async function AgendaPage() {
         phone: phoneByUser.get(p.id) || null,
       };
     })
-    .filter(
-      (p: any) =>
-        p.email === 'william@waarcondicionado.com.br' ||
-        (p.role === 'technician' && !SEED_NON_TECH.has((p.email || '').toLowerCase()))
-    );
+    .filter((p: any) => {
+      const lowerEmail = (p.email || '').toLowerCase();
+      if (SEED_NON_TECH.has(lowerEmail)) return false;
+      if (isEdu || isHealth) {
+        return ['owner', 'admin', 'manager', 'technician'].includes(p.role);
+      }
+      return lowerEmail === 'william@waarcondicionado.com.br' || p.role === 'technician';
+    });
 
-  const isEdu = org.segment === 'educacao';
-  const isHealth = org.segment === 'saude_estetica';
   const pageTitle = isEdu ? 'Agenda de Aulas' : isHealth ? 'Agenda de Sessões' : 'Agenda & Escala';
   const pageSubtitle = isEdu
     ? 'Organize horários livres, marque aulas para alunos e acompanhe presenças.'

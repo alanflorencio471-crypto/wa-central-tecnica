@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
@@ -68,7 +69,7 @@ export interface AuthenticatedUserContext {
 
 const ACTIVE_TENANT_COOKIE = 'wa_active_tenant_id';
 
-export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserContext | null> {
+export const getAuthenticatedUserContext = cache(async (): Promise<AuthenticatedUserContext | null> => {
   const supabase = createServerSupabase();
   const {
     data: { user },
@@ -80,32 +81,30 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
   }
 
   const admin = createAdminSupabase();
-  const { data: profile } = await admin
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
+  const isMetaPlatformAdmin = user.app_metadata?.is_platform_admin === true;
+
+  // Executa profile + platform_admins + tenant_memberships em PARALELO (reduz 3 viagens sequenciais para 1)
+  const [{ data: profile }, platformAdminRes, membershipsRes] = await Promise.all([
+    admin.from('profiles').select('*').eq('id', user.id).single(),
+    isMetaPlatformAdmin
+      ? Promise.resolve({ data: { user_id: user.id } })
+      : Promise.resolve(
+          admin.from('platform_admins').select('user_id').eq('user_id', user.id).maybeSingle()
+        ).catch(() => ({ data: null })),
+    Promise.resolve(
+      admin
+        .from('tenant_memberships')
+        .select('tenant_id, role, status, tenants(id, slug, company_name, status)')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+    ).catch(() => ({ data: null, error: true })),
+  ]);
 
   if (!profile || profile.status !== 'active') {
     return null;
   }
 
-  // 1. Verifica se é ADM Master (Super-Admin) da plataforma SaaS
-  // Fonte primária: app_metadata.is_platform_admin (gravável apenas via service_role no servidor)
-  // Fonte secundária: tabela platform_admins (quando Fase 2 SQL estiver aplicada)
-  let isPlatformAdmin = user.app_metadata?.is_platform_admin === true;
-  if (!isPlatformAdmin) {
-    try {
-      const { data: pa } = await admin
-        .from('platform_admins')
-        .select('user_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      isPlatformAdmin = Boolean(pa?.user_id);
-    } catch {
-      isPlatformAdmin = false;
-    }
-  }
+  const isPlatformAdmin = isMetaPlatformAdmin || Boolean((platformAdminRes as any)?.data?.user_id);
 
   // 2. Tenta resolver contexto via tenant_memberships (arquitetura Multi-Tenant N:N)
   let memberships: TenantMembershipSummary[] = [];
@@ -114,11 +113,8 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
   let tenantId: string | null = null;
 
   try {
-    const { data: rows, error: mErr } = await admin
-      .from('tenant_memberships')
-      .select('tenant_id, role, status, tenants(id, slug, company_name, status)')
-      .eq('user_id', user.id)
-      .eq('status', 'active');
+    const rows = (membershipsRes as any)?.data;
+    const mErr = (membershipsRes as any)?.error;
 
     if (!mErr && Array.isArray(rows) && rows.length > 0) {
       memberships = rows
@@ -197,4 +193,4 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
     permissions,
     supabase,
   };
-}
+});
