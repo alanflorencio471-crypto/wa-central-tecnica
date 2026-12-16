@@ -711,7 +711,8 @@ export function ContractsManager({
                         extractBrazilianWhatsApp(selected.partner_contact) ||
                         extractBrazilianWhatsApp(selected.partner_phone) ||
                         '';
-                      const waMsg = `Olá! Segue a Ordem de Serviço *${wo.order_number}* referente ao contrato *${selected.contract_number}* (${selected.partner_name}) para conferência do escopo programado e liberação de acesso:\n\n${clientOsUrl}`;
+                      const brandName = tenant?.company_name || 'W.A. Climatização';
+                      const waMsg = `Olá! Aqui é da *${brandName}*.\n\nSegue a Ordem de Serviço *${wo.order_number}* referente ao contrato *${selected.contract_number}* (${selected.partner_name}) para conferência do escopo programado e liberação de acesso:\n\n${clientOsUrl}`;
                       const clientWaHref = clientOsUrl
                         ? rawPhone
                           ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(waMsg)}`
@@ -1815,6 +1816,7 @@ function ContractDetailsTab({
 
   const buildPayload = (): Partial<ServiceContract> => ({
     ...form,
+    start_date: form.start_date ? form.start_date : null,
     monthly_amount: Number(form.monthly_amount) || 0,
     late_fee_pct: Number(form.late_fee_pct) || 2,
     monthly_interest_pct: Number(form.monthly_interest_pct) || 1,

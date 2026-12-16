@@ -486,12 +486,16 @@ export async function updateServiceContract(
   updates: Partial<ServiceContract>
 ): Promise<ServiceContract> {
   const admin = createAdminSupabase();
+  const sanitizedUpdates: Record<string, any> = { ...updates };
+  if (sanitizedUpdates.start_date === '') {
+    sanitizedUpdates.start_date = null;
+  }
 
   // 1. Tenta tabela dedicada
   const { data: updated, error } = await admin
     .from('service_contracts')
     .update({
-      ...updates,
+      ...sanitizedUpdates,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)

@@ -489,7 +489,7 @@ export async function POST(request: Request) {
           is_locked: false,
           signed_at: current.signed_at || new Date().toISOString(),
           signed_by: current.signed_by || userName,
-          start_date: visitDate || current.start_date,
+          ...(visitDate !== undefined ? { start_date: visitDate || null } : {}),
           audit_trail: nextAudit,
         });
       }
@@ -497,7 +497,7 @@ export async function POST(request: Request) {
       const { workOrder, alreadyExisted } = await ensureWorkOrderForServiceContract({
         tenantId: authCtx.tenantId,
         contract: updatedContract,
-        visitDate: visitDate || updatedContract.start_date || null,
+        visitDate: visitDate ? visitDate : null,
         period: ['manha', 'tarde', 'noite'].includes(period) ? period : 'manha',
         forceNewCycle: Boolean(forceNewCycle),
       });

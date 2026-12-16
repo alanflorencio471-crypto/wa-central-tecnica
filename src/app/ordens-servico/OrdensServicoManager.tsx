@@ -1027,12 +1027,16 @@ export default function OrdensServicoManager({
                       href={
                         waLinkToCustomer(
                           activeWO.customer_phone,
-                          `Olá, ${activeWO.customer_name}! Segue a Ordem de Serviço *${activeWO.order_number}* com o escopo técnico programado para conferência e acompanhamento:\n\n${
+                          `Olá, ${activeWO.customer_name}! Aqui é da *${
+                            tenant?.company_name || 'W.A. Climatização'
+                          }*.\n\nSegue a Ordem de Serviço *${activeWO.order_number}* com o escopo técnico programado para conferência e acompanhamento:\n\n${
                             typeof window !== 'undefined' ? window.location.origin : 'https://www.sfsolution.com.br'
                           }/ordem-servico?token=${activeWO.share_token}`
                         ) ||
                         `https://wa.me/?text=${encodeURIComponent(
-                          `Olá, ${activeWO.customer_name}! Segue a Ordem de Serviço *${activeWO.order_number}* com o escopo técnico programado:\n\n${
+                          `Olá, ${activeWO.customer_name}! Aqui é da *${
+                            tenant?.company_name || 'W.A. Climatização'
+                          }*.\n\nSegue a Ordem de Serviço *${activeWO.order_number}* com o escopo técnico programado:\n\n${
                             typeof window !== 'undefined' ? window.location.origin : 'https://www.sfsolution.com.br'
                           }/ordem-servico?token=${activeWO.share_token}`
                         )}`

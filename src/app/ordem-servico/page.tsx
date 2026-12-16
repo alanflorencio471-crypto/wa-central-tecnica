@@ -16,12 +16,43 @@ import {
 } from 'lucide-react';
 import { PrintOsButton } from './PrintOsButton';
 
-export const metadata: Metadata = {
-  title: 'Ordem de Serviço | Documento do Cliente',
-  description: 'Ordem de Serviço formal para conferência, liberação de acesso e acompanhamento.',
-};
-
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: { token?: string };
+}): Promise<Metadata> {
+  try {
+    const token = (searchParams?.token || '').trim();
+    if (!token) return { title: 'Ordem de Serviço' };
+    const admin = createAdminSupabase();
+    const { data: order } = await admin
+      .from('work_orders')
+      .select('order_number, customer_name, service_type, equipment_brand, tenant_id')
+      .eq('share_token', token)
+      .maybeSingle();
+    if (!order) return { title: 'Ordem de Serviço' };
+    const org = await getOrganizationSettings(order.tenant_id || 'wa-climatizacao');
+    const company = org.company_name || 'W.A. Climatização';
+    const title = `${company} — Ordem de Serviço ${order.order_number}`;
+    const description = `Atendimento programado para ${order.customer_name}${
+      order.equipment_brand ? ` (${order.equipment_brand})` : ''
+    }`;
+    return {
+      title,
+      description,
+      openGraph: {
+        title,
+        description,
+        siteName: company,
+        ...(org.logo_url ? { images: [{ url: org.logo_url }] } : {}),
+      },
+    };
+  } catch {
+    return { title: 'Ordem de Serviço' };
+  }
+}
 
 function formatBRL(val?: number | null) {
   return (Number(val) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

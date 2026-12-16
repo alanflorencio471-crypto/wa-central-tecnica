@@ -280,7 +280,7 @@ export interface ServiceContract {
   monthly_hours_cap: number;
   additional_hour_rate?: number;
   parts_responsibility: string;
-  start_date: string;
+  start_date?: string | null;
 
   clauses: ContractClause[];
   scope_items: FilterPoint[];

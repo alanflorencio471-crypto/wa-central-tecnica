@@ -25,8 +25,8 @@ function isPendingValue(val?: string | null): boolean {
   return s.includes('[preencher') || s.includes('[definir') || s.includes('a mapear') || s.includes('a confirmar');
 }
 
-function formatDateBr(iso?: string): string {
-  if (!iso) return '—';
+function formatDateBr(iso?: string | null): string {
+  if (!iso) return 'A definir';
   const parts = iso.split('T')[0].split('-');
   if (parts.length !== 3) return iso;
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
