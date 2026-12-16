@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
           customer_city: cust.city || null,
           customer_address: cust.address || null,
           service_type: cust.metadata?.service_modality || 'Reforço Escolar',
-          status: 'agendada',
+          status: 'pendente',
           scheduled_for: `${dateIso}T${time}:00-03:00`,
           total_service: Number(cust.metadata?.lesson_price) || 0,
           share_token: crypto.randomBytes(12).toString('hex'),

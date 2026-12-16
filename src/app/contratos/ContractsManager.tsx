@@ -627,17 +627,18 @@ export function ContractsManager({
                     <button
                       type="button"
                       onClick={() => {
-                        const isAlreadyClosed =
-                          selected.status === 'ativo' || selected.status === 'assinado';
-                        setForceNewCycleOs(isAlreadyClosed);
+                        const hasExistingOs = (workOrdersByContract[selected.id] || []).length > 0;
+                        setForceNewCycleOs(hasExistingOs);
                         setCloseVisitDate(selected.start_date || '');
                         setCloseOsModalOpen(true);
                       }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 shadow-xs"
                     >
                       <Wrench className="w-3.5 h-3.5" />
-                      {selected.status === 'ativo' || selected.status === 'assinado'
+                      {(workOrdersByContract[selected.id] || []).length > 0
                         ? 'Gerar Nova OS de Visita'
+                        : selected.status === 'ativo' || selected.status === 'assinado'
+                        ? 'Gerar OS do Contrato'
                         : 'Fechar Contrato & Gerar OS'}
                     </button>
                   )}

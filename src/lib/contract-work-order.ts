@@ -133,7 +133,7 @@ export async function ensureWorkOrderForServiceContract(params: {
     technician_notes: `[CONTRATO_ID:${contract.id}] ${contract.title} · Janela: ${
       contract.execution_window || 'Comercial'
     } · Pagamento: ${contract.payment_terms || ''}${contract.notes ? ` · Obs: ${contract.notes}` : ''}`,
-    status: scheduledFor ? 'agendada' : 'pendente',
+    status: 'pendente',
     scheduled_for: scheduledFor,
     total_service: Number(contract.monthly_amount) || 0,
     share_token: crypto.randomBytes(16).toString('hex'),
@@ -214,7 +214,7 @@ export async function ensureWorkOrderForPmocContract(params: {
     equipment_brand: `Contrato ${contract.contract_number}`,
     equipment_model: `${eqList.length || 1} máquinas PMOC (${contract.frequency})`,
     technician_notes: `[CONTRATO_ID:${contract.id}] Visita Preventiva PMOC vinculada ao Contrato ${contract.contract_number}. Limpeza química de bandejas, filtros e verificação elétrica.`,
-    status: scheduledFor ? 'agendada' : 'pendente',
+    status: 'pendente',
     scheduled_for: scheduledFor,
     total_service: Number(contract.monthly_amount) || 0,
     share_token: crypto.randomBytes(16).toString('hex'),
