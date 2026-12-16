@@ -29,6 +29,7 @@ export default async function TrilhaPublicPage({
       customerId={trail.customer_id}
       childName={trail.child_name}
       companyName={org.company_name || 'Espaço Casa'}
+      schoolWhatsapp={org.whatsapp || org.phone || ''}
       primaryColor={org.primary_color || '#2F6F5E'}
       initialMissions={Array.isArray(trail.missions) ? trail.missions : []}
       initialReviews={Array.isArray(trail.reviews) ? trail.reviews : []}

@@ -30,6 +30,7 @@ export function TrilhaRunnerClient({
   customerId,
   childName,
   companyName,
+  schoolWhatsapp,
   primaryColor,
   initialMissions,
   initialReviews,
@@ -41,6 +42,7 @@ export function TrilhaRunnerClient({
   customerId?: string;
   childName: string;
   companyName: string;
+  schoolWhatsapp?: string;
   primaryColor: string;
   initialMissions: Mission[];
   initialReviews: Mission[];
@@ -71,12 +73,21 @@ export function TrilhaRunnerClient({
   const [seqWrong, setSeqWrong] = useState(false);
   const [collectedTelemetry, setCollectedTelemetry] = useState<StepTelemetry[]>([]);
 
-  // Fechamento em 2 passos
+  // Fechamento em 2 passos + Guia dos Pais em Casa
   const [childFeeling, setChildFeeling] = useState<ChildFeeling | undefined>(undefined);
   const [parentTags, setParentTags] = useState<ParentTag[]>([]);
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('tarde');
+  const [caregiverRole, setCaregiverRole] = useState<'Mãe' | 'Pai' | 'Avós/Família' | 'Outro'>('Mãe');
   const [parentNote, setParentNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [showParentGuide, setShowParentGuide] = useState(true);
+  const [showAdultTip, setShowAdultTip] = useState(false);
+  const [lastSavedSummary, setLastSavedSummary] = useState<{
+    missionTitle: string;
+    caregiver: string;
+    waHref: string | null;
+  } | null>(null);
 
   const stepStartRef = useRef<number>(Date.now());
   const firstActionMsRef = useRef<number | null>(null);
@@ -243,7 +254,13 @@ export function TrilhaRunnerClient({
   async function handleFinishAndSave() {
     if (!activeMission) return;
     setSaving(true);
+    setSaveError(null);
     try {
+      const formattedNote =
+        contextMode === 'aula'
+          ? `[EM AULA] ${parentNote.trim() || 'Sessão acompanhada pela profissional.'}`
+          : `[EM CASA · ${caregiverRole}]${parentNote.trim() ? ` ${parentNote.trim()}` : ' Atividade realizada em casa.'}`;
+
       const res = await fetch('/api/trilhas', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -262,22 +279,46 @@ export function TrilhaRunnerClient({
             childFeeling,
             parentTags,
             timeOfDay,
-            parentNote:
-              contextMode === 'aula'
-                ? `[EM AULA] ${parentNote.trim() || 'Sessão acompanhada pela profissional.'}`
-                : parentNote.trim()
-                ? `[EM CASA] ${parentNote.trim()}`
-                : undefined,
+            parentNote: formattedNote,
           },
         }),
       });
-      const json = await res.json();
-      if (res.ok && json.success) {
-        setMissions(json.missions || missions);
-        setReviews(json.reviews || reviews);
-        setBadges(json.badges || badges);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        setSaveError(json?.error || 'Não foi possível salvar agora. Tente novamente.');
+        return;
+      }
+      setMissions(json.missions || missions);
+      setReviews(json.reviews || reviews);
+      setBadges(json.badges || badges);
+
+      if (contextMode === 'casa') {
+        const digits = String(schoolWhatsapp || '').replace(/\D/g, '');
+        const fullPhone = digits.length >= 10 ? (digits.startsWith('55') ? digits : `55${digits}`) : '';
+        const tagsTxt =
+          parentTags.length > 0
+            ? parentTags.map((t) => PARENT_TAG_META[t].label).join(', ')
+            : 'Concluída com tranquilidade';
+        const waText = [
+          `Olá! Aqui é ${caregiverRole === 'Pai' ? 'o Pai' : caregiverRole === 'Mãe' ? 'a Mãe' : caregiverRole} de *${childName}*.`,
+          `Acabamos de fazer a missão *${activeMission.title}* em casa!`,
+          `Como foi: ${tagsTxt}.`,
+          parentNote.trim() ? `Observação: ${parentNote.trim()}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n');
+        const waHref = fullPhone
+          ? `https://wa.me/${fullPhone}?text=${encodeURIComponent(waText)}`
+          : `https://wa.me/?text=${encodeURIComponent(waText)}`;
+        setLastSavedSummary({
+          missionTitle: activeMission.title,
+          caregiver: caregiverRole,
+          waHref,
+        });
       }
       setActiveMission(null);
+    } catch {
+      setSaveError('Sem conexão ao salvar. Verifique a internet e toque novamente.');
     } finally {
       setSaving(false);
     }
@@ -313,6 +354,79 @@ export function TrilhaRunnerClient({
         </header>
 
         <main className="max-w-2xl mx-auto px-4 pt-5 space-y-5">
+          {/* Confirmação pós-sessão com retorno pronto p/ Professora */}
+          {lastSavedSummary && contextMode === 'casa' && (
+            <section className="bg-emerald-50 border-2 border-emerald-300 rounded-3xl p-4 space-y-2.5 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-bold text-emerald-950 text-sm">
+                    🎉 Sessão salva ({lastSavedSummary.caregiver})!
+                  </p>
+                  <p className="text-emerald-900 mt-0.5">
+                    A missão <strong>{lastSavedSummary.missionTitle}</strong> foi registrada no histórico de{' '}
+                    <strong>{childName}</strong> e a professora já consegue acompanhar a evolução.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLastSavedSummary(null)}
+                  className="text-emerald-700 font-bold px-2 py-0.5 rounded hover:bg-emerald-100"
+                >
+                  ✕
+                </button>
+              </div>
+              {lastSavedSummary.waHref && (
+                <a
+                  href={lastSavedSummary.waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition"
+                >
+                  📲 Avisar a Professora no WhatsApp (opcional)
+                </a>
+              )}
+            </section>
+          )}
+
+          {/* Guia Rápido para os Pais (Como conduzir em casa) */}
+          {contextMode === 'casa' && (
+            <section className="bg-white border border-[#E8E2D9] rounded-3xl p-4 space-y-2.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setShowParentGuide((v) => !v)}
+                className="w-full flex items-center justify-between gap-2 text-left"
+              >
+                <span className="font-bold text-slate-900 text-sm">
+                  👨‍👩‍👧 Guia rápido para Mãe / Pai — Como conduzir hoje (10 min)
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {showParentGuide ? 'Ocultar ▲' : 'Ver guia ▼'}
+                </span>
+              </button>
+              {showParentGuide && (
+                <div className="space-y-2 pt-2 border-t border-slate-100 text-slate-700 leading-relaxed">
+                  <p>
+                    <strong>1. Antes de começar:</strong> escolha um cantinho calmo (sem TV) e combine que será
+                    rapidinho — <strong>1 missão por dia</strong> já faz muita diferença.
+                  </p>
+                  <p>
+                    <strong>2. Durante a atividade:</strong> deixe {childName} tentar primeiro sem dar a resposta
+                    pronta. Usem o botão <strong>🔊 Ouvir</strong> e a <strong>💡 Dica</strong> juntos. Se cansar ou
+                    ficar agitada, use a <strong>Pausa da Calma</strong> sem culpa.
+                  </p>
+                  <p>
+                    <strong>3. Elogie o esforço:</strong> em vez de cobrar rapidez, valorize a calma (
+                    <em>&ldquo;Gostei de ver você olhando com atenção!&rdquo;</em>).
+                  </p>
+                  <p>
+                    <strong>4. No final (20s):</strong> marque quem acompanhou (<strong>Mãe, Pai ou Família</strong>) e
+                    como ela reagiu — assim a professora e as duas casas mantêm a mesma continuidade.
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
+
           {/* Figurinhas conquistadas */}
           <section className="bg-white border border-[#E8E2D9] rounded-3xl p-4 space-y-2">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -413,6 +527,39 @@ export function TrilhaRunnerClient({
           >
             ← Voltar ao Painel da Professora
           </a>
+        </div>
+      )}
+      {contextMode === 'casa' && !focusMode && (
+        <div className="bg-[#EFECE6] border-b border-[#E2DCD2] px-4 py-2 text-xs text-slate-800 mb-3">
+          <div className="max-w-2xl mx-auto flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-slate-700">
+                🏠 Em casa com {childName} · <strong>{activeMission.title}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAdultTip((v) => !v)}
+                className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 font-bold text-[11px] text-slate-800 shrink-0"
+              >
+                {showAdultTip ? 'Fechar dica ▲' : '👨‍👩‍👧 Dica p/ Pais'}
+              </button>
+            </div>
+            {showAdultTip && (
+              <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
+                <p>
+                  <strong>Objetivo desta missão:</strong> treinar <strong>{meta.trickTitle}</strong> ({activeMission.subject}).
+                </p>
+                <p>
+                  <strong>Se {childName} travar ou chutar rápido:</strong> diga com calma{' '}
+                  <em>&ldquo;Vamos ouvir de novo juntas e olhar com calma antes de escolher?&rdquo;</em> e aperte{' '}
+                  <strong>🔊 Ouvir</strong> ou <strong>💡 Dica</strong>.
+                </p>
+                <p>
+                  <strong>Se cansar:</strong> aperte <strong>Pausa</strong> para respirar — não force até o choro.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       )}
       <div className="max-w-xl mx-auto space-y-5 px-4 py-6">
@@ -780,6 +927,30 @@ export function TrilhaRunnerClient({
               </h2>
             </div>
 
+            {contextMode === 'casa' && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Quem acompanhou {childName} hoje?
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(['Mãe', 'Pai', 'Avós/Família', 'Outro'] as const).map((role) => (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => setCaregiverRole(role)}
+                      className={`h-9 px-3.5 rounded-xl border font-bold transition ${
+                        caregiverRole === role
+                          ? 'bg-emerald-700 text-white border-emerald-700'
+                          : 'bg-white border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {role === 'Mãe' ? '👩 Mãe' : role === 'Pai' ? '👨 Pai' : role === 'Avós/Família' ? '👵 Avós/Família' : '🧑 Outro'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap gap-2">
               {(Object.keys(PARENT_TAG_META) as ParentTag[]).map((tag) => {
                 const active = parentTags.includes(tag);
@@ -828,6 +999,12 @@ export function TrilhaRunnerClient({
               }
               className="w-full p-3 rounded-xl border border-slate-200"
             />
+
+            {saveError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-semibold">
+                {saveError}
+              </div>
+            )}
 
             <button
               type="button"
