@@ -17,8 +17,10 @@ import {
   Stethoscope,
   ShieldCheck,
   Camera,
+  ImagePlus,
 } from 'lucide-react';
 import { waLinkToCustomer } from '@/lib/agenda';
+import { encodeSummaryWithPhotos, parseSummaryAndPhotos } from '@/lib/record-photos';
 
 export interface ActivePackage {
   name: string;
@@ -118,12 +120,23 @@ export function CustomerDossierDrawer({
   });
 
   const typeOptions = isEdu
-    ? ['Reforço Escolar', 'Aula Particular', 'Simulado / Prova', 'Avaliação Diagnóstica', 'Mentoria']
+    ? [
+        'Alfabetização',
+        'Inglês',
+        'Reforço Escolar',
+        'Psicopedagogia',
+        'Neuropsicopedagogia',
+        'Preparação para Prova',
+        'Avaliação Diagnóstica',
+      ]
     : isHealth
     ? ['Sessão Presencial', 'Sessão Online', 'Avaliação Inicial', 'Devolutiva / Laudo']
     : ['Atendimento / Visita', 'Manutenção / Revisão', 'Laudo / Parecer', 'Entrega'];
 
   const [records, setRecords] = useState<CustomerRecord[]>([]);
+  const [resolvedShareToken, setResolvedShareToken] = useState<string>(customer.share_token || '');
+  const [lessonPhotos, setLessonPhotos] = useState<string[]>([]);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [loading, setLoading] = useState(true);
   const [migrationPending, setMigrationPending] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -138,8 +151,8 @@ export function CustomerDossierDrawer({
     summary: '',
     next_steps: '',
     status_tag: 'evolucao' as 'excelente' | 'evolucao' | 'atencao',
-    // Em Clínicas / Saúde, registros nascem privados por padrão (sigilo médico/CFP)
-    visible_to_client: !isHealth,
+    // Opcional por padrão (professora escolhe quando quer liberar para os pais; em clínica nasce em sigilo)
+    visible_to_client: false,
   });
 
   const savedAnamnesis = (customer.metadata?.anamnesis as Record<string, any>) || null;
@@ -167,6 +180,7 @@ export function CustomerDossierDrawer({
         if (!active) return;
         setRecords(d.records || []);
         setMigrationPending(Boolean(d.migrationPending));
+        if (d.shareToken) setResolvedShareToken(d.shareToken);
       })
       .catch(() => {})
       .finally(() => {
@@ -282,15 +296,56 @@ export function CustomerDossierDrawer({
     }
   }
 
+  async function handleUploadLessonPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    setUploadingPhoto(true);
+    setError(null);
+    try {
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/customers/records/upload', {
+          method: 'POST',
+          body: fd,
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setError(json?.error || 'Erro ao anexar foto.');
+        } else if (json.photoUrl) {
+          setLessonPhotos((prev) => [...prev, json.photoUrl]);
+        }
+      }
+    } catch {
+      setError('Erro de conexão ao anexar foto da aula.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  async function handleToggleVisibility(rec: CustomerRecord) {
+    const res = await fetch('/api/customers/records', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: rec.id, visible_to_client: !rec.visible_to_client }),
+    });
+    const json = await res.json();
+    if (res.ok && json.record) {
+      setRecords((prev) => prev.map((r) => (r.id === rec.id ? json.record : r)));
+    }
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
+      const encodedSummary = encodeSummaryWithPhotos(form.summary, lessonPhotos);
       const res = await fetch('/api/customers/records', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customerId: customer.id, ...form }),
+        body: JSON.stringify({ customerId: customer.id, ...form, summary: encodedSummary }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -315,8 +370,9 @@ export function CustomerDossierDrawer({
           summary: '',
           next_steps: '',
           status_tag: 'evolucao',
-          visible_to_client: !isHealth,
+          visible_to_client: false,
         });
+        setLessonPhotos([]);
         setShowForm(false);
       }
     } finally {
@@ -390,8 +446,9 @@ export function CustomerDossierDrawer({
     }
   }
 
-  const publicUrl = customer.share_token
-    ? `${typeof window !== 'undefined' ? window.location.origin : 'https://waarcondicionado.com.br'}/evolucao?token=${customer.share_token}`
+  const effectiveToken = resolvedShareToken || customer.share_token;
+  const publicUrl = effectiveToken
+    ? `${typeof window !== 'undefined' ? window.location.origin : 'https://www.sfsolution.com.br'}/evolucao?token=${effectiveToken}`
     : null;
 
   const waShareUrl =
@@ -1021,6 +1078,51 @@ export function CustomerDossierDrawer({
                 />
               </div>
 
+              {/* Upload de Fotos / Imagens da Aula (caderno, atividade, material) */}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-slate-700">
+                    {isEdu ? 'Fotos da aula / atividades (opcional)' : 'Imagens / anexos visuais (opcional)'}
+                  </span>
+                  <label className="h-8 px-3 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                    {uploadingPhoto ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Enviando foto...
+                      </>
+                    ) : (
+                      <>
+                        <ImagePlus className="w-3.5 h-3.5 text-emerald-700" /> Anexar Fotos
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={uploadingPhoto}
+                      onChange={handleUploadLessonPhoto}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                {lessonPhotos.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {lessonPhotos.map((url, idx) => (
+                      <div key={url} className="relative w-16 h-16 rounded-lg overflow-hidden border border-slate-200 bg-white">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt={`Foto ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setLessonPhotos((prev) => prev.filter((u) => u !== url))}
+                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-900/80 text-white text-[10px] flex items-center justify-center"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="block font-medium text-slate-700 mb-1">
                   {isEdu ? 'Tarefa de casa / Próxima aula' : 'Próximos passos / Recomendações'}
@@ -1054,7 +1156,7 @@ export function CustomerDossierDrawer({
                     className="rounded border-slate-300"
                   />
                   {isEdu
-                    ? 'Visível para os Pais'
+                    ? 'Compartilhar com os Pais (opcional)'
                     : isHealth
                     ? 'Liberar no link do paciente (desmarcado = sigilo)'
                     : 'Visível no link público'}
@@ -1098,6 +1200,22 @@ export function CustomerDossierDrawer({
             <div className="space-y-3">
               {records.map((rec) => {
                 const badge = STATUS_BADGE[rec.status_tag] || STATUS_BADGE.evolucao;
+                const parsedRec = parseSummaryAndPhotos(rec.summary);
+                const activeToken = resolvedShareToken || customer.share_token;
+                const recShareUrl =
+                  activeToken && typeof window !== 'undefined'
+                    ? `${window.location.origin}/evolucao?token=${activeToken}`
+                    : activeToken
+                    ? `/evolucao?token=${activeToken}`
+                    : '';
+                const recWaHref =
+                  rec.visible_to_client && recShareUrl
+                    ? waLinkToCustomer(
+                        customer.phone,
+                        `Olá! Registrei o resumo da aula de hoje (${rec.record_date}) de ${customer.name} — "${rec.title}". Você pode acompanhar o que trabalhamos${parsedRec.photos.length > 0 ? ' e ver as fotos' : ''} aqui:\n${recShareUrl}`
+                      )
+                    : null;
+
                 return (
                   <div key={rec.id} className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
@@ -1113,13 +1231,41 @@ export function CustomerDossierDrawer({
                         </div>
                         <h4 className="font-bold text-slate-900 text-xs mt-1">{rec.title}</h4>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <span
-                          title={rec.visible_to_client ? 'Visível no link compartilhado' : 'Privado (só equipe vê)'}
-                          className="p-1 text-slate-400"
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVisibility(rec)}
+                          title={
+                            rec.visible_to_client
+                              ? 'Liberado para os pais — clique para tornar privado'
+                              : 'Privado (só você vê) — clique se quiser liberar para os pais'
+                          }
+                          className={`h-7 px-2 rounded-lg border text-[10px] font-semibold inline-flex items-center gap-1 ${
+                            rec.visible_to_client
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              : 'bg-slate-50 border-slate-200 text-slate-600'
+                          }`}
                         >
-                          {rec.visible_to_client ? <Eye className="w-3.5 h-3.5 text-emerald-600" /> : <EyeOff className="w-3.5 h-3.5" />}
-                        </span>
+                          {rec.visible_to_client ? (
+                            <>
+                              <Eye className="w-3 h-3 text-emerald-600" /> Liberado p/ Pais
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3 h-3" /> Só Professora
+                            </>
+                          )}
+                        </button>
+                        {recWaHref && (
+                          <a
+                            href={recWaHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="h-7 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold inline-flex items-center gap-1"
+                          >
+                            <MessageSquare className="w-3 h-3" /> WhatsApp
+                          </a>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleDelete(rec.id)}
@@ -1130,8 +1276,25 @@ export function CustomerDossierDrawer({
                       </div>
                     </div>
 
-                    {rec.summary && (
-                      <p className="text-slate-700 leading-relaxed whitespace-pre-line">{rec.summary}</p>
+                    {parsedRec.text && (
+                      <p className="text-slate-700 leading-relaxed whitespace-pre-line">{parsedRec.text}</p>
+                    )}
+
+                    {parsedRec.photos.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {parsedRec.photos.map((url, idx) => (
+                          <a
+                            key={url}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block w-20 h-20 rounded-xl overflow-hidden border border-slate-200 hover:opacity-90"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={url} alt={`Atividade ${idx + 1}`} className="w-full h-full object-cover" />
+                          </a>
+                        ))}
+                      </div>
                     )}
 
                     {rec.next_steps && (

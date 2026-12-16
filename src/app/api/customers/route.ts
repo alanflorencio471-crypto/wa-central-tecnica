@@ -54,7 +54,8 @@ export async function POST(req: NextRequest) {
     const payload: Record<string, any> = {
       tenant_id: ctx.tenantId,
       name,
-      phone: String(body.phone || '').replace(/\D/g, '') || null,
+      // Coluna customers.phone é NOT NULL DEFAULT '' — nunca enviar null quando telefone ficar em branco
+      phone: String(body.phone || '').replace(/\D/g, ''),
       city: String(body.city || '').trim() || null,
       address: String(body.address || '').trim() || null,
       cpf_cnpj: String(body.cpf_cnpj || '').trim() || null,
@@ -63,11 +64,27 @@ export async function POST(req: NextRequest) {
       updated_at: new Date().toISOString(),
     };
 
+    const metaPatch =
+      body.metadata_patch && typeof body.metadata_patch === 'object' ? body.metadata_patch : null;
+
     const admin = createAdminSupabase();
     if (id) {
+      let mergedPayload: any = payload;
+      if (metaPatch) {
+        const { data: existing } = await admin
+          .from('customers')
+          .select('metadata')
+          .eq('id', id)
+          .eq('tenant_id', ctx.tenantId)
+          .maybeSingle();
+        const prevMeta =
+          existing?.metadata && typeof existing.metadata === 'object' ? existing.metadata : {};
+        mergedPayload = { ...payload, metadata: { ...prevMeta, ...metaPatch } };
+      }
+
       const { data, error } = await admin
         .from('customers')
-        .update(payload)
+        .update(mergedPayload)
         .eq('id', id)
         .eq('tenant_id', ctx.tenantId)
         .select('*')
@@ -76,7 +93,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, customer: data });
     }
 
-    const { data, error } = await admin.from('customers').insert(payload).select('*').single();
+    const insertPayload: any = metaPatch ? { ...payload, metadata: metaPatch } : payload;
+    const { data, error } = await admin.from('customers').insert(insertPayload).select('*').single();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ success: true, customer: data });
   } catch (e: any) {

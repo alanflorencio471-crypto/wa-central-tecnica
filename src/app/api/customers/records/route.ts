@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabase, getAuthenticatedUserContext } from '@/lib/supabase/server';
 import { isAdminOrCommercial } from '@/lib/security';
@@ -27,6 +28,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Paciente/aluno não encontrado.' }, { status: 404 });
   }
 
+  // Garante que o aluno/paciente possua share_token para compartilhamento opcional com os pais via WhatsApp
+  let shareToken = customer.share_token;
+  if (!shareToken) {
+    shareToken = crypto.randomBytes(12).toString('hex');
+    await admin.from('customers').update({ share_token: shareToken }).eq('id', customer.id);
+  }
+
   const access = canReadOrWriteClinicalData(
     { userId: ctx.user.id, role: ctx.role, tenantId: ctx.tenantId, isPlatformAdmin: ctx.isPlatformAdmin },
     customer,
@@ -53,7 +61,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ records: data || [], migrationPending: false });
+  return NextResponse.json({ records: data || [], migrationPending: false, shareToken });
 }
 
 export async function POST(req: NextRequest) {
@@ -186,4 +194,64 @@ export async function DELETE(req: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
+}
+
+export async function PATCH(req: NextRequest) {
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+  const isClinicalUser = ctx.user?.user_metadata?.is_clinical_professional === true;
+  if (!isAdminOrCommercial(ctx.role) && !isClinicalUser) {
+    return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 });
+  }
+
+  try {
+    const body = await req.json();
+    const id = String(body.id || '').trim();
+    if (!id) return NextResponse.json({ error: 'id obrigatório.' }, { status: 400 });
+
+    const admin = createAdminSupabase();
+    const [org, { data: rec }] = await Promise.all([
+      getOrganizationSettings(ctx.tenantId),
+      admin
+        .from('customer_records')
+        .select('id, customer_id, visible_to_client')
+        .eq('id', id)
+        .eq('tenant_id', ctx.tenantId)
+        .maybeSingle(),
+    ]);
+    if (!rec) return NextResponse.json({ error: 'Registro não encontrado.' }, { status: 404 });
+
+    if (org.segment === 'saude_estetica') {
+      const { data: customer } = await admin
+        .from('customers')
+        .select('*')
+        .eq('id', rec.customer_id)
+        .eq('tenant_id', ctx.tenantId)
+        .maybeSingle();
+      const access = canReadOrWriteClinicalData(
+        { userId: ctx.user.id, role: ctx.role, tenantId: ctx.tenantId, isPlatformAdmin: ctx.isPlatformAdmin },
+        customer,
+        org.segment
+      );
+      if (!access.allowed) {
+        return NextResponse.json({ error: access.reason || 'Acesso clínico restrito.' }, { status: 403 });
+      }
+    }
+
+    const nextVisible =
+      typeof body.visible_to_client === 'boolean' ? body.visible_to_client : !rec.visible_to_client;
+
+    const { data: updated, error } = await admin
+      .from('customer_records')
+      .update({ visible_to_client: nextVisible })
+      .eq('id', id)
+      .eq('tenant_id', ctx.tenantId)
+      .select('*')
+      .single();
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ success: true, record: updated });
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message || 'Erro ao atualizar visibilidade.' }, { status: 500 });
+  }
 }

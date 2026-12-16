@@ -21,6 +21,7 @@ import {
 import AvailabilityCalendarEditor from './AvailabilityCalendarEditor';
 import { QuickBookClassModal } from '@/components/agenda/QuickBookClassModal';
 import { PatientPaymentModal } from '@/components/agenda/PatientPaymentModal';
+import { EducationCalendarViews } from '@/components/agenda/EducationCalendarViews';
 import {
   AgendaAvailabilityConfig,
   DEFAULT_AGENDA_CONFIG,
@@ -91,6 +92,8 @@ export default function AgendaManager({
     tenant?.segment === 'educacao' || tenant?.segment === 'saude_estetica';
   const [orders, setOrders] = useState<AgendaOrder[]>(initialOrders);
   const [view, setView] = useState<'escala' | 'concluidas' | 'disponibilidade'>('escala');
+  const [eduCalSubView, setEduCalSubView] = useState<'dia' | 'lista' | 'mes'>('dia');
+  const [generatingRecurring, setGeneratingRecurring] = useState(false);
   const [mobilePane, setMobilePane] = useState<'aguardando' | 'confirmados'>(() =>
     initialOrders.some((o) => !o.scheduled_for && o.status !== 'concluida') ? 'aguardando' : 'confirmados'
   );
@@ -115,6 +118,37 @@ export default function AgendaManager({
   const [paymentCustomerName, setPaymentCustomerName] = useState<string | null>(null);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [uiNotice, setUiNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  async function handleGenerateRecurringMonth() {
+    setGeneratingRecurring(true);
+    setUiNotice(null);
+    try {
+      const res = await fetch('/api/agenda/recurring-month', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setUiNotice({ type: 'error', text: json.error || 'Erro ao gerar aulas recorrentes.' });
+      } else {
+        if (Array.isArray(json.orders) && json.orders.length > 0) {
+          setOrders((prev) => [...prev, ...json.orders]);
+        }
+        setUiNotice({
+          type: 'success',
+          text:
+            json.createdCount > 0
+              ? `${json.createdCount} horários recorrentes deste mês gerados na agenda!`
+              : json.message || 'Todos os horários recorrentes deste mês já estavam na agenda.',
+        });
+      }
+    } catch {
+      setUiNotice({ type: 'error', text: 'Erro de conexão ao gerar recorrência mensal.' });
+    } finally {
+      setGeneratingRecurring(false);
+    }
+  }
 
   async function handleCompleteClass(o: AgendaOrder) {
     setBusyOrderId(o.id);
@@ -437,7 +471,7 @@ export default function AgendaManager({
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              Disponibilidade
+              {isExactTimeSegment ? 'Dias, Horários & Vagas' : 'Disponibilidade'}
             </button>
           )}
 
@@ -546,6 +580,67 @@ export default function AgendaManager({
       {/* VISÃO 1: ESCALA EM SPLIT VIEW (PENDENTES À ESQUERDA + LINHA DO TEMPO À DIREITA) */}
       {view === 'escala' && (
         <div className="space-y-4">
+          {isExactTimeSegment && (
+            <div className="bg-white border border-slate-200 rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setEduCalSubView('dia')}
+                  className={`px-3 py-1.5 rounded-lg transition ${
+                    eduCalSubView === 'dia' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                  }`}
+                >
+                  📅 Dia (Horários &amp; Vagas)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEduCalSubView('mes')}
+                  className={`px-3 py-1.5 rounded-lg transition ${
+                    eduCalSubView === 'mes' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                  }`}
+                >
+                  🗓️ Mês (Calendário)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEduCalSubView('lista')}
+                  className={`px-3 py-1.5 rounded-lg transition ${
+                    eduCalSubView === 'lista' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                  }`}
+                >
+                  📋 Lista &amp; Remarcação
+                </button>
+              </div>
+
+              {canManage && (
+                <button
+                  type="button"
+                  disabled={generatingRecurring}
+                  onClick={handleGenerateRecurringMonth}
+                  className="h-8 px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {generatingRecurring && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  🔄 Gerar Mês dos Alunos Recorrentes
+                </button>
+              )}
+            </div>
+          )}
+
+          {isExactTimeSegment && (eduCalSubView === 'dia' || eduCalSubView === 'mes') ? (
+            <EducationCalendarViews
+              mode={eduCalSubView}
+              orders={orders}
+              agendaConfig={initialAgendaConfig}
+              unitSingular={tenant?.segment === 'educacao' ? 'Aula' : 'Sessão'}
+              onBookDate={(d) => {
+                setQuickBookDate(d);
+                setQuickBookOpen(true);
+              }}
+              onCompleteOrder={handleCompleteClass}
+              onSelectDayMode={() => setEduCalSubView('dia')}
+            />
+          ) : (
+            <>
           {/* Alternador Mobile */}
           <div className="lg:hidden grid grid-cols-2 bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs font-medium">
             <button
@@ -926,6 +1021,8 @@ export default function AgendaManager({
               )}
             </section>
           </div>
+            </>
+          )}
         </div>
       )}
 

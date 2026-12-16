@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ChargeAndNfseModal } from '@/components/payments/ChargeAndNfseModal';
 import { RepasseEquipePanel } from './RepasseEquipePanel';
+import { FechamentoMensalEscolaPanel } from './FechamentoMensalEscolaPanel';
 import { useTenant } from '@/components/tenant/TenantProvider';
 import { getBusinessSkill } from '@/lib/business-skills';
 import {
@@ -51,9 +52,13 @@ function formatDateBr(iso?: string | null): string {
 export function FinanceiroManager() {
   const { tenant } = useTenant();
   const skill = getBusinessSkill(tenant?.segment, tenant?.slug);
+  const isEdu = tenant?.segment === 'educacao';
+  const isHealth = tenant?.segment === 'saude_estetica';
   const receitaCats = skill.revenueCategories.length > 0 ? skill.revenueCategories : [...RECEITA_CATEGORIES];
   const despesaCats = skill.expenseCategories.length > 0 ? skill.expenseCategories : [...DESPESA_CATEGORIES];
-  const [activeTab, setActiveTab] = useState<'fluxo' | 'repasse' | 'participacao'>('fluxo');
+  const [activeTab, setActiveTab] = useState<'fechamento_aulas' | 'fluxo' | 'repasse' | 'participacao'>(() =>
+    tenant?.segment === 'educacao' ? 'fechamento_aulas' : 'fluxo'
+  );
   const [month, setMonth] = useState(currentFinancialMonth());
   const [showAllMonths, setShowAllMonths] = useState(false);
   const [commissionPct, setCommissionPct] = useState<number>(15);
@@ -431,6 +436,19 @@ export function FinanceiroManager() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5 bg-white text-xs font-semibold">
+            {(isEdu || isHealth) && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('fechamento_aulas')}
+                className={`px-3 py-1.5 rounded-md transition ${
+                  activeTab === 'fechamento_aulas'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {isEdu ? 'Fechamento por Aulas & PIX' : 'Fechamento por Sessões & PIX'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveTab('fluxo')}
@@ -452,18 +470,20 @@ export function FinanceiroManager() {
               <Users className="w-3.5 h-3.5" />
               Repasse Equipe
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('participacao')}
-              className={`px-3 py-1.5 rounded-md transition inline-flex items-center gap-1.5 ${
-                activeTab === 'participacao'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Percent className="w-3.5 h-3.5" />
-              Participação ({commissionPct}%) & Ads
-            </button>
+            {!isEdu && !isHealth && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('participacao')}
+                className={`px-3 py-1.5 rounded-md transition inline-flex items-center gap-1.5 ${
+                  activeTab === 'participacao'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Percent className="w-3.5 h-3.5" />
+                Participação ({commissionPct}%) & Ads
+              </button>
+            )}
           </div>
 
           {activeTab === 'fluxo' && (
@@ -537,7 +557,15 @@ export function FinanceiroManager() {
         </div>
       )}
 
-      {activeTab === 'repasse' ? (
+      {activeTab === 'fechamento_aulas' ? (
+        <FechamentoMensalEscolaPanel
+          month={month}
+          onChangeMonth={setMonth}
+          unitLabel={isEdu ? 'aula' : 'sessão'}
+          onOpenChargeOrNfse={(entry, mode) => setChargeModal({ entry, mode })}
+          onEntriesChanged={() => loadData(month)}
+        />
+      ) : activeTab === 'repasse' ? (
         <RepasseEquipePanel month={month} onExpenseCreated={() => loadData(month)} />
       ) : activeTab === 'fluxo' ? (
         <>

@@ -81,6 +81,13 @@ export function ClientesManager({
     city: '',
     address: '',
     notes: '',
+    guardian_name: '',
+    service_modality: 'Reforço Escolar',
+    billing_mode: 'fechamento_mensal' as 'fechamento_mensal' | 'por_aula_no_dia' | 'esporadico' | 'pacote',
+    lesson_price: '80',
+    due_business_day: 5 as 5 | 10,
+    recurring_weekdays: [] as number[],
+    recurring_time: '14:00',
   });
 
   const filtered = useMemo(() => {
@@ -142,7 +149,19 @@ export function ClientesManager({
         cpf_cnpj: cols[2] || '',
         city: cols[3] || '',
         notes: cols[4] || '',
-      });
+        ...(isEduOrHealth
+          ? {
+              metadata: {
+                ...(cols[5] ? { service_modality: cols[5] } : {}),
+                ...(cols[6] && !Number.isNaN(Number(cols[6].replace(',', '.')))
+                  ? { lesson_price: Number(cols[6].replace(',', '.')) }
+                  : {}),
+                billing_mode: cols[7] === 'por_aula' ? 'por_aula_no_dia' : 'fechamento_mensal',
+                due_business_day: 5,
+              },
+            }
+          : {}),
+      } as any);
     }
     return rows;
   }, [importText]);
@@ -186,10 +205,12 @@ export function ClientesManager({
   }
 
   function downloadTemplateCsv() {
-    const csv =
-      '\uFEFFNome;Telefone;CPF_CNPJ;Cidade;Observacoes\r\n' +
-      'Pedro Henrique (Mae Mariana);19999998888;;Indaiatuba;Reforco Matematica 7 ano\r\n' +
-      'Ana Clara Souza;19988887777;123.456.789-00;Campinas;Sessao semanal quinta 19h\r\n';
+    const csv = isEduOrHealth
+      ? '\uFEFFNome;Telefone;CPF_Responsavel;Cidade;Observacoes;Modalidade;Valor_Aula;Modelo_Cobranca\r\n' +
+        'Pedro Henrique (Mae Mariana);19999998888;;Indaiatuba;Ter e Qui 14h;Alfabetização;80;fechamento_mensal\r\n' +
+        'Sofia Mendes;19988887777;123.456.789-00;Indaiatuba;Qua 15h;Inglês;90;por_aula\r\n'
+      : '\uFEFFNome;Telefone;CPF_CNPJ;Cidade;Observacoes\r\n' +
+        'PGL Logistica Ltda;19999998888;12.345.678/0001-90;Indaiatuba;Manutencao preventiva\r\n';
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -208,12 +229,28 @@ export function ClientesManager({
 
   function openNew() {
     setEditingId(null);
-    setForm({ name: '', cpf_cnpj: '', phone: '', email: '', city: '', address: '', notes: '' });
+    setForm({
+      name: '',
+      cpf_cnpj: '',
+      phone: '',
+      email: '',
+      city: '',
+      address: '',
+      notes: '',
+      guardian_name: '',
+      service_modality: (segment || tenant?.segment) === 'saude_estetica' ? 'Psicoterapia Individual' : 'Alfabetização',
+      billing_mode: 'fechamento_mensal',
+      lesson_price: '80',
+      due_business_day: 5,
+      recurring_weekdays: [],
+      recurring_time: '14:00',
+    });
     setError(null);
     setModalOpen(true);
   }
 
   function openEdit(c: CustomerPortfolioItem) {
+    const meta = (c as any).metadata || {};
     setEditingId(c.id);
     setForm({
       name: c.name || '',
@@ -223,6 +260,15 @@ export function ClientesManager({
       city: c.city || '',
       address: c.address || '',
       notes: c.notes || '',
+      guardian_name: meta.guardian_name || '',
+      service_modality:
+        meta.service_modality ||
+        ((segment || tenant?.segment) === 'saude_estetica' ? 'Psicoterapia Individual' : 'Alfabetização'),
+      billing_mode: meta.billing_mode || 'fechamento_mensal',
+      lesson_price: meta.lesson_price !== undefined ? String(meta.lesson_price) : '80',
+      due_business_day: meta.due_business_day === 10 ? 10 : 5,
+      recurring_weekdays: Array.isArray(meta.recurring_weekdays) ? meta.recurring_weekdays : [],
+      recurring_time: meta.recurring_time || '14:00',
     });
     setError(null);
     setModalOpen(true);
@@ -233,10 +279,21 @@ export function ClientesManager({
     setSaving(true);
     setError(null);
     try {
+      const metadata_patch = isEduOrHealth
+        ? {
+            guardian_name: form.guardian_name.trim() || undefined,
+            service_modality: form.service_modality,
+            billing_mode: form.billing_mode,
+            lesson_price: Math.max(0, Number(String(form.lesson_price).replace(',', '.')) || 0),
+            due_business_day: form.due_business_day,
+            recurring_weekdays: form.recurring_weekdays,
+            recurring_time: form.recurring_time,
+          }
+        : undefined;
       const res = await fetch('/api/customers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: editingId, ...form }),
+        body: JSON.stringify({ id: editingId, ...form, metadata_patch }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -406,6 +463,32 @@ export function ClientesManager({
                           : 'OS'}
                       </span>
                     )}
+                    {(c as any)?.metadata?.service_modality && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        {(c as any).metadata.service_modality}
+                      </span>
+                    )}
+                    {typeof (c as any)?.metadata?.lesson_price === 'number' && (c as any).metadata.lesson_price > 0 && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
+                        {brl((c as any).metadata.lesson_price)}/{tenant?.segment === 'educacao' ? 'aula' : 'sessão'} ·{' '}
+                        {(c as any).metadata.billing_mode === 'por_aula_no_dia'
+                          ? 'Paga no dia'
+                          : (c as any).metadata.billing_mode === 'esporadico'
+                          ? 'Esporádico'
+                          : (c as any).metadata.billing_mode === 'pacote'
+                          ? 'Pacote'
+                          : `Fechamento Mensal (${(c as any).metadata.due_business_day || 5}º dia útil)`}
+                      </span>
+                    )}
+                    {Array.isArray((c as any)?.metadata?.recurring_weekdays) &&
+                      (c as any).metadata.recurring_weekdays.length > 0 && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">
+                          {((c as any).metadata.recurring_weekdays as number[])
+                            .map((d) => ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][d])
+                            .join(', ')}{' '}
+                          às {(c as any).metadata.recurring_time || '14:00'}
+                        </span>
+                      )}
                     {(c as any)?.metadata?.active_package &&
                       typeof (c as any).metadata.active_package.total_sessions === 'number' && (() => {
                         const pkg = (c as any).metadata.active_package;
@@ -604,6 +687,164 @@ export function ClientesManager({
                   />
                 </div>
               </div>
+
+              {isEduOrHealth && (
+                <div className="rounded-xl bg-emerald-50/50 border border-emerald-200/80 p-3 space-y-2.5">
+                  <p className="font-bold text-emerald-950 text-[11px]">
+                    Plano Pedagógico / Atendimento, Horário Fixo e Forma de Cobrança
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">
+                        {tenant?.segment === 'educacao' ? 'Nome do Responsável (Mãe/Pai)' : 'Responsável / Pagador'}
+                      </label>
+                      <input
+                        value={form.guardian_name}
+                        onChange={(e) => setForm({ ...form, guardian_name: e.target.value })}
+                        placeholder="Ex: Mariana Silva"
+                        className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">
+                        {tenant?.segment === 'educacao' ? 'Área / Modalidade' : 'Especialidade'}
+                      </label>
+                      <select
+                        value={form.service_modality}
+                        onChange={(e) => setForm({ ...form, service_modality: e.target.value })}
+                        className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white"
+                      >
+                        {(tenant?.segment === 'educacao'
+                          ? [
+                              'Alfabetização',
+                              'Inglês',
+                              'Reforço Escolar',
+                              'Psicopedagogia',
+                              'Neuropsicopedagogia',
+                              'Preparação para Provas',
+                            ]
+                          : [
+                              'Psicoterapia Individual',
+                              'Psicoterapia Infantil',
+                              'Avaliação Neuropsicológica',
+                              'Psicopedagogia / Neuropsicopedagogia',
+                              'Orientação Parental',
+                            ]
+                        ).map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="sm:col-span-2">
+                      <label className="block font-medium text-slate-700 mb-1">Modelo de Cobrança</label>
+                      <select
+                        value={form.billing_mode}
+                        onChange={(e) => setForm({ ...form, billing_mode: e.target.value as any })}
+                        className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white"
+                      >
+                        <option value="fechamento_mensal">
+                          Recorrente · Paga no fim do mês (pelas aulas realizadas)
+                        </option>
+                        <option value="por_aula_no_dia">
+                          Recorrente / Avulso · Paga ao final de cada aula
+                        </option>
+                        <option value="esporadico">
+                          Esporádico · Vai só em semana de prova / pontual
+                        </option>
+                        <option value="pacote">Pacote fechado de aulas</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">
+                        Valor da {tenant?.segment === 'educacao' ? 'Aula' : 'Sessão'} (R$)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={form.lesson_price}
+                        onChange={(e) => setForm({ ...form, lesson_price: e.target.value })}
+                        placeholder="80.00"
+                        className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {form.billing_mode === 'fechamento_mensal' && (
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">
+                        Prazo combinado de acerto (mês seguinte)
+                      </label>
+                      <div className="flex gap-2">
+                        {([5, 10] as const).map((bd) => (
+                          <button
+                            key={bd}
+                            type="button"
+                            onClick={() => setForm({ ...form, due_business_day: bd })}
+                            className={`h-8 px-3 rounded-lg border font-semibold ${
+                              form.due_business_day === bd
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white border-slate-200 text-slate-700'
+                            }`}
+                          >
+                            Até o {bd}º dia útil
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">
+                      Dias e horário fixo na agenda (opcional — para alunos recorrentes)
+                    </label>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[
+                        { d: 1, l: 'Seg' },
+                        { d: 2, l: 'Ter' },
+                        { d: 3, l: 'Qua' },
+                        { d: 4, l: 'Qui' },
+                        { d: 5, l: 'Sex' },
+                        { d: 6, l: 'Sáb' },
+                      ].map(({ d, l }) => {
+                        const active = form.recurring_weekdays.includes(d);
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                recurring_weekdays: active
+                                  ? prev.recurring_weekdays.filter((x) => x !== d)
+                                  : [...prev.recurring_weekdays, d].sort(),
+                              }))
+                            }
+                            className={`h-8 px-2.5 rounded-lg border font-semibold ${
+                              active
+                                ? 'bg-emerald-700 text-white border-emerald-700'
+                                : 'bg-white border-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {l}
+                          </button>
+                        );
+                      })}
+                      <input
+                        type="time"
+                        value={form.recurring_time}
+                        onChange={(e) => setForm({ ...form, recurring_time: e.target.value })}
+                        className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block font-medium text-slate-700 mb-1">Endereço completo</label>

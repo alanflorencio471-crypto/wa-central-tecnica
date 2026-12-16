@@ -1,5 +1,6 @@
 import { createAdminSupabase } from '@/lib/supabase/server';
 import { getOrganizationSettings } from '@/lib/organization';
+import { parseSummaryAndPhotos } from '@/lib/record-photos';
 import { BookOpen, CheckCircle2, Calendar, Package, MessageSquare, ShieldCheck } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -140,6 +141,7 @@ export default async function EvolucaoPublicPage({
         ) : (
           records.map((rec: any) => {
             const badge = STATUS_BADGE[rec.status_tag] || STATUS_BADGE.evolucao;
+            const parsedRec = parseSummaryAndPhotos(rec.summary);
             return (
               <article key={rec.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -158,9 +160,26 @@ export default async function EvolucaoPublicPage({
 
                 <h2 className="text-sm font-bold text-slate-900">{rec.title}</h2>
 
-                {rec.summary && (
+                {parsedRec.text && (
                   <div className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
-                    {rec.summary}
+                    {parsedRec.text}
+                  </div>
+                )}
+
+                {parsedRec.photos.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+                    {parsedRec.photos.map((url, idx) => (
+                      <a
+                        key={url}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-50"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt={`Registro da aula ${idx + 1}`} className="w-full h-full object-cover" />
+                      </a>
+                    ))}
                   </div>
                 )}
 

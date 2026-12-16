@@ -12,6 +12,7 @@ interface ImportCustomerInput {
   city?: string;
   address?: string;
   notes?: string;
+  metadata?: Record<string, any>;
 }
 
 export async function POST(req: NextRequest) {
@@ -28,12 +29,13 @@ export async function POST(req: NextRequest) {
       .map((item) => ({
         tenant_id: ctx.tenantId,
         name: String(item?.name || '').trim(),
-        phone: String(item?.phone || '').replace(/\D/g, '') || null,
+        phone: String(item?.phone || '').replace(/\D/g, ''),
         cpf_cnpj: String(item?.cpf_cnpj || '').trim() || null,
         email: String(item?.email || '').trim() || null,
         city: String(item?.city || '').trim() || null,
         address: String(item?.address || '').trim() || null,
         notes: String(item?.notes || '').trim() || null,
+        metadata: item?.metadata && typeof item.metadata === 'object' ? item.metadata : {},
         updated_at: new Date().toISOString(),
       }))
       .filter((x) => x.name.length >= 2)
