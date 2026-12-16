@@ -34,6 +34,12 @@ import {
   TRAIL_PROFILES_POOL,
   type SchoolGradeKey,
 } from '@/lib/learning-trails-pool';
+import {
+  NEURO_AGE_BANDS,
+  NEURO_FOCUS_PROFILES,
+  type NeuroAgeBand,
+  type NeuroFocusProfile,
+} from '@/lib/neuro-missions';
 
 export function TrilhasManager({
   initialTrails,
@@ -76,6 +82,35 @@ export function TrilhasManager({
   const [repoTab, setRepoTab] = useState<SchoolGradeKey | 'perfis'>('2_ano');
   const [applyingPoolKey, setApplyingPoolKey] = useState<string | null>(null);
   const [copiedHomeworkId, setCopiedHomeworkId] = useState<string | null>(null);
+  const [neuroAge, setNeuroAge] = useState<NeuroAgeBand>('8-9');
+  const [neuroFocus, setNeuroFocus] = useState<NeuroFocusProfile>('geral');
+  const [applyingMatrix, setApplyingMatrix] = useState(false);
+
+  async function handleApplyNeuroMatrix() {
+    if (!selected) return;
+    setApplyingMatrix(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/trilhas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'apply_neuro_matrix',
+          trailId: selected.id,
+          ageBand: neuroAge,
+          focusProfile: neuroFocus,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao aplicar roteiro técnico.');
+      setTrails((prev) => prev.map((t) => (t.id === json.trail.id ? json.trail : t)));
+      setFeedback(`Roteiro neuropsicopedagógico (${neuroAge} anos) aplicado para ${selected.child_name}!`);
+    } catch (e: any) {
+      setFeedback(e?.message || 'Erro ao aplicar roteiro técnico.');
+    } finally {
+      setApplyingMatrix(false);
+    }
+  }
 
   // Pilar 2: Construtor Visual de Missão (sem JSON)
   const [showBuilderPanel, setShowBuilderPanel] = useState(false);
@@ -766,7 +801,67 @@ export function TrilhasManager({
 
               {/* PILAR 1: REPOSITÓRIO CURRICULAR 1º AO 5º ANO + 5 PERFIS */}
               {showPoolPanel && (
-                <div className="bg-white border-2 border-emerald-200 rounded-2xl p-4 space-y-3">
+                <div className="bg-white border-2 border-emerald-200 rounded-2xl p-4 space-y-4">
+                  {/* Matriz Neuropsicopedagógica (Faixa Etária × Perfil Cognitivo) */}
+                  <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-3">
+                    <div>
+                      <h3 className="font-bold text-emerald-950 text-xs">
+                        🧠 Matriz Neuropsicopedagógica (Faixa Etária × Perfil Cognitivo)
+                      </h3>
+                      <p className="text-[11px] text-emerald-900/80">
+                        Baseada em PIAFEx, Adele Diamond, Dawson &amp; Guare e Flavell — independente do colégio.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {NEURO_AGE_BANDS.map((band) => (
+                        <button
+                          key={band.id}
+                          type="button"
+                          onClick={() => setNeuroAge(band.id)}
+                          className={`text-left p-2.5 rounded-xl border text-xs transition ${
+                            neuroAge === band.id
+                              ? 'bg-emerald-800 text-white border-emerald-800'
+                              : 'bg-white border-emerald-200 text-slate-800 hover:bg-emerald-50'
+                          }`}
+                        >
+                          <div className="font-bold">{band.label} · {band.minutes}</div>
+                          <div className={`text-[10px] mt-0.5 ${neuroAge === band.id ? 'text-emerald-100' : 'text-slate-500'}`}>
+                            {band.subtitle}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {NEURO_FOCUS_PROFILES.map((pf) => (
+                        <button
+                          key={pf.id}
+                          type="button"
+                          onClick={() => setNeuroFocus(pf.id)}
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition ${
+                            neuroFocus === pf.id
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {pf.emoji} {pf.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-emerald-900">
+                        {NEURO_FOCUS_PROFILES.find((p) => p.id === neuroFocus)?.description}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={applyingMatrix}
+                        onClick={handleApplyNeuroMatrix}
+                        className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0 disabled:opacity-50"
+                      >
+                        {applyingMatrix ? 'Aplicando...' : 'Aplicar Roteiro Técnico'}
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="font-bold text-slate-900">

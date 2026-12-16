@@ -363,3 +363,124 @@ export const NEURO_EXECUTIVE_MISSIONS: Mission[] = [
     ],
   },
 ];
+
+export type NeuroAgeBand = '6-7' | '8-9' | '10-12';
+export type NeuroFocusProfile =
+  | 'geral'
+  | 'impulsividade'
+  | 'desatencao'
+  | 'rigidez'
+  | 'interpretacao';
+
+export const NEURO_AGE_BANDS: Array<{ id: NeuroAgeBand; label: string; subtitle: string; minutes: string }> = [
+  { id: '6-7', label: '6 a 7 anos', subtitle: 'Iniciação Executiva (1 critério, 3 passos)', minutes: '5–7 min' },
+  { id: '8-9', label: '8 a 9 anos', subtitle: 'Consolidação (regra dupla, ordem inversa)', minutes: '7–10 min' },
+  { id: '10-12', label: '10 a 12 anos', subtitle: 'Autonomia (múltiplos critérios e estratégia)', minutes: '10–12 min' },
+];
+
+export const NEURO_FOCUS_PROFILES: Array<{ id: NeuroFocusProfile; label: string; emoji: string; description: string }> = [
+  {
+    id: 'geral',
+    label: 'Desenvolvimento Geral',
+    emoji: '🌟',
+    description: 'Mix equilibrado dos 6 pilares de Funções Executivas e Metacognição (com ou sem laudo).',
+  },
+  {
+    id: 'impulsividade',
+    label: 'Impulsividade / TDAH',
+    emoji: '🛑',
+    description: 'Prioriza Controle Inibitório, freio cognitivo, checagem e planejamento em blocos.',
+  },
+  {
+    id: 'desatencao',
+    label: 'Desatenção / Rastreamento',
+    emoji: '🔎',
+    description: 'Prioriza Atenção Seletiva (varredura organizada), Memória Operacional e decodificação.',
+  },
+  {
+    id: 'rigidez',
+    label: 'Rigidez / Travamento',
+    emoji: '🔄',
+    description: 'Prioriza Flexibilidade Cognitiva (troca de regra) e Iniciação de Tarefa sem sobrecarga.',
+  },
+  {
+    id: 'interpretacao',
+    label: 'Leitura & Enunciados',
+    emoji: '🧭',
+    description: 'Prioriza Protocolo STOP·VERBO·DADOS, Memória de Trabalho Verbal e revisão espaçada.',
+  },
+];
+
+const PROFILE_ORDER: Record<NeuroFocusProfile, string[]> = {
+  geral: [
+    'neuro-inibitorio-freio',
+    'neuro-atencao-varredura',
+    'neuro-memoria-operacional',
+    'neuro-flexibilidade-regras',
+    'neuro-protocolo-comando',
+    'neuro-planejamento-estudo',
+  ],
+  impulsividade: [
+    'neuro-inibitorio-freio',
+    'neuro-planejamento-estudo',
+    'neuro-protocolo-comando',
+    'neuro-flexibilidade-regras',
+    'neuro-atencao-varredura',
+    'neuro-memoria-operacional',
+  ],
+  desatencao: [
+    'neuro-atencao-varredura',
+    'neuro-memoria-operacional',
+    'neuro-protocolo-comando',
+    'neuro-inibitorio-freio',
+    'neuro-planejamento-estudo',
+    'neuro-flexibilidade-regras',
+  ],
+  rigidez: [
+    'neuro-flexibilidade-regras',
+    'neuro-planejamento-estudo',
+    'neuro-inibitorio-freio',
+    'neuro-memoria-operacional',
+    'neuro-protocolo-comando',
+    'neuro-atencao-varredura',
+  ],
+  interpretacao: [
+    'neuro-protocolo-comando',
+    'neuro-memoria-operacional',
+    'neuro-atencao-varredura',
+    'neuro-inibitorio-freio',
+    'neuro-flexibilidade-regras',
+    'neuro-planejamento-estudo',
+  ],
+};
+
+/**
+ * Monta um roteiro neuropsicopedagógico calibrado por Faixa Etária × Perfil Cognitivo.
+ * - 6-7 anos: sessões mais curtas (até 2 etapas por missão, 5-6 min) para evitar fadiga.
+ * - 8-9 anos: conjunto completo calibrado de consolidação (7-10 min).
+ * - 10-12 anos: conjunto completo com ênfase em autonomia, checagem e transferência para provas.
+ */
+export function buildNeuroTrailByProfile(
+  ageBand: NeuroAgeBand,
+  focusProfile: NeuroFocusProfile
+): Mission[] {
+  const order = PROFILE_ORDER[focusProfile] || PROFILE_ORDER.geral;
+  const byId = new Map(NEURO_EXECUTIVE_MISSIONS.map((m) => [m.id, m]));
+  const ordered = order.map((id) => byId.get(id)).filter(Boolean) as Mission[];
+
+  return ordered.map((m) => {
+    const calibratedSteps = ageBand === '6-7' ? m.steps.slice(0, 2) : m.steps;
+    const calibratedMinutes =
+      ageBand === '6-7'
+        ? Math.max(4, m.estimatedMinutes - 2)
+        : ageBand === '10-12'
+        ? m.estimatedMinutes + 2
+        : m.estimatedMinutes;
+    return {
+      ...m,
+      id: `${m.id}-${ageBand}`,
+      estimatedMinutes: calibratedMinutes,
+      steps: calibratedSteps,
+    };
+  });
+}

@@ -10,7 +10,12 @@ import {
   SessionCheckIn,
   StepTelemetry,
 } from '@/lib/learning-trails';
-import { NEURO_EXECUTIVE_MISSIONS } from '@/lib/neuro-missions';
+import {
+  buildNeuroTrailByProfile,
+  NEURO_EXECUTIVE_MISSIONS,
+  type NeuroAgeBand,
+  type NeuroFocusProfile,
+} from '@/lib/neuro-missions';
 import {
   analyzeReportTextLocally,
   getGradePack,
@@ -91,6 +96,38 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const admin = createAdminSupabase();
+
+    // Ação 0: aplicar Matriz Bibliográfica (Faixa Etária × Perfil Cognitivo)
+    if (body.action === 'apply_neuro_matrix' && body.trailId) {
+      const ageBand = (['6-7', '8-9', '10-12'].includes(body.ageBand) ? body.ageBand : '8-9') as NeuroAgeBand;
+      const focusProfile = (
+        ['geral', 'impulsividade', 'desatencao', 'rigidez', 'interpretacao'].includes(body.focusProfile)
+          ? body.focusProfile
+          : 'geral'
+      ) as NeuroFocusProfile;
+
+      const { data: trail } = await admin
+        .from('learning_trails')
+        .select('*')
+        .eq('id', body.trailId)
+        .eq('tenant_id', ctx.tenantId)
+        .single();
+      if (!trail) return NextResponse.json({ error: 'Trilha não encontrada.' }, { status: 404 });
+
+      const nextMissions = buildNeuroTrailByProfile(ageBand, focusProfile);
+      const { data: updated, error } = await admin
+        .from('learning_trails')
+        .update({
+          missions: nextMissions,
+          age_group: `${ageBand} anos`,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', trail.id)
+        .select('*')
+        .single();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true, trail: updated });
+    }
 
     // Ação 1: importar missão JSON (IA) em uma trilha existente
     if (body.action === 'add_mission' && body.trailId && body.mission) {

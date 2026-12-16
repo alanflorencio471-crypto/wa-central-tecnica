@@ -89,6 +89,39 @@ export function TrilhaRunnerClient({
     waHref: string | null;
   } | null>(null);
 
+  // Gamificação saudável: Bônus Real Combinado com os Pais (salvo localmente por trilha)
+  const [weeklyReward, setWeeklyReward] = useState('Escolher o filme ou brincadeira especial do fim de semana');
+  const [editingReward, setEditingReward] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = window.localStorage.getItem(`trilha_reward_${token}`);
+      if (saved && saved.trim()) setWeeklyReward(saved.trim());
+    } catch {}
+  }, [token]);
+
+  function saveWeeklyReward(next: string) {
+    const clean = next.trim() || 'Escolher o filme ou brincadeira especial do fim de semana';
+    setWeeklyReward(clean);
+    setEditingReward(false);
+    try {
+      window.localStorage.setItem(`trilha_reward_${token}`, clean);
+    } catch {}
+  }
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const completedTodayCount = [...missions, ...reviews].filter(
+    (m) => m.completedAt && String(m.completedAt).slice(0, 10) === todayIso
+  ).length;
+  const weekCutoffMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const completedThisWeekCount = [...missions, ...reviews].filter(
+    (m) => m.completedAt && Date.parse(m.completedAt) >= weekCutoffMs
+  ).length;
+  const weeklyGoal = 3;
+  const weeklyProgressPct = Math.min(100, Math.round((completedThisWeekCount / weeklyGoal) * 100));
+  const totalCalmStars = badges.length * 3 + collectedTelemetry.length;
+
   const stepStartRef = useRef<number>(Date.now());
   const firstActionMsRef = useRef<number | null>(null);
 
@@ -348,12 +381,96 @@ export function TrilhaRunnerClient({
             </p>
             <h1 className="text-2xl font-bold mt-0.5">Olá, {childName}! 🌟</h1>
             <p className="text-xs text-white/90 mt-1">
-              Escolha uma missão calma de hoje — um passinho de cada vez.
+              🦉 Corujinha diz: faça <strong>1 missão com calma por dia</strong> para ganhar Estrelas de Calma!
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 font-bold">
+                ⭐ {totalCalmStars} Estrelas de Calma
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 font-bold">
+                🏅 {badges.length} {badges.length === 1 ? 'Selo' : 'Selos'}
+              </span>
+              {completedTodayCount > 0 && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-400/25 border border-emerald-200/40 font-bold">
+                  ✅ Meta de hoje batida!
+                </span>
+              )}
+            </div>
           </div>
         </header>
 
         <main className="max-w-2xl mx-auto px-4 pt-5 space-y-5">
+          {/* Meta Diária Saudável (evita sobrecarga / cansaço) */}
+          {completedTodayCount > 0 && (
+            <section className="bg-amber-50 border-2 border-amber-200 rounded-3xl p-4 flex items-center gap-3 text-xs">
+              <div className="text-3xl shrink-0">🦉</div>
+              <div>
+                <p className="font-bold text-amber-950 text-sm">
+                  Meta de hoje batida, {childName}! 🌟
+                </p>
+                <p className="text-amber-900 mt-0.5">
+                  Você já treinou seu cérebro com calma hoje. Não precisa fazer tudo de uma vez — amanhã tem mais!
+                </p>
+              </div>
+            </section>
+          )}
+
+          {/* Meta da Semana com Bônus Real Combinado com Mãe/Pai */}
+          <section className="bg-white border-2 border-[#E8E2D9] rounded-3xl p-4 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-bold text-slate-900 text-sm">
+                🎁 Missão da Semana ({Math.min(completedThisWeekCount, weeklyGoal)}/{weeklyGoal})
+              </div>
+              {contextMode === 'casa' && !editingReward && (
+                <button
+                  type="button"
+                  onClick={() => setEditingReward(true)}
+                  className="text-[11px] font-bold text-emerald-800 hover:underline"
+                >
+                  ✏️ Combinar bônus
+                </button>
+              )}
+            </div>
+            <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{ width: `${weeklyProgressPct}%`, backgroundColor: primaryColor }}
+              />
+            </div>
+            {editingReward ? (
+              <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                <input
+                  type="text"
+                  defaultValue={weeklyReward}
+                  id="weekly-reward-input"
+                  className="flex-1 h-9 px-3 rounded-xl border border-slate-300 text-slate-900"
+                  placeholder="Ex: Escolher o filme de sexta, fazer bolo juntos..."
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById('weekly-reward-input') as HTMLInputElement | null;
+                    saveWeeklyReward(el?.value || weeklyReward);
+                  }}
+                  className="h-9 px-3.5 rounded-xl bg-slate-900 text-white font-bold"
+                >
+                  Salvar bônus
+                </button>
+              </div>
+            ) : (
+              <p className="text-slate-600">
+                {completedThisWeekCount >= weeklyGoal ? (
+                  <strong className="text-emerald-800">
+                    🎉 Bônus liberado! Prêmio combinado: {weeklyReward}
+                  </strong>
+                ) : (
+                  <>
+                    <strong>Bônus combinado com Mãe/Pai:</strong> {weeklyReward}
+                  </>
+                )}
+              </p>
+            )}
+          </section>
           {/* Confirmação pós-sessão com retorno pronto p/ Professora */}
           {lastSavedSummary && contextMode === 'casa' && (
             <section className="bg-emerald-50 border-2 border-emerald-300 rounded-3xl p-4 space-y-2.5 text-xs">
@@ -897,8 +1014,11 @@ export function TrilhaRunnerClient({
 
             {stepSolved && (
               <div className="space-y-3">
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-950 font-medium">
-                  🎉 {currentStep.explanation}
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-950 font-medium space-y-1.5">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                    {attempts <= 1 ? '⭐ +1 Estrela de Calma!' : '💪 +1 Estrela de Persistência!'}
+                  </div>
+                  <p>🦉 {currentStep.explanation}</p>
                 </div>
                 <button
                   type="button"
