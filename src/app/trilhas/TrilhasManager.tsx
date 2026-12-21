@@ -759,7 +759,7 @@ export function TrilhasManager({
                             uid: `grade-${g.gradeKey}-${m.id}`,
                             lessonOrder: idx + 1,
                             category: 'escolar',
-                            seriesLabel: g.label,
+                            seriesLabel: g.gradeLabel,
                             complexity: comp,
                             mission: m,
                           });
@@ -772,7 +772,7 @@ export function TrilhasManager({
                             uid: `profile-${p.key}-${m.id}`,
                             lessonOrder: idx + 1,
                             category: 'perfis',
-                            seriesLabel: p.label,
+                            seriesLabel: p.title,
                             complexity: idx === 0 ? 'iniciante' : 'intermediario',
                             mission: m,
                           });
