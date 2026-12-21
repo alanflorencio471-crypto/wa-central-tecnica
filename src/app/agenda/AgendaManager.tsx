@@ -92,6 +92,7 @@ export default function AgendaManager({
   const isExactTimeSegment =
     tenant?.segment === 'educacao' || tenant?.segment === 'saude_estetica';
   const [orders, setOrders] = useState<AgendaOrder[]>(initialOrders);
+  const [agendaConfig, setAgendaConfig] = useState<AgendaAvailabilityConfig>(initialAgendaConfig);
   const [view, setView] = useState<'escala' | 'concluidas' | 'disponibilidade'>('escala');
   const [eduCalSubView, setEduCalSubView] = useState<'dia' | 'lista' | 'mes'>('dia');
   const [generatingRecurring, setGeneratingRecurring] = useState(false);
@@ -631,7 +632,7 @@ export default function AgendaManager({
             <EducationCalendarViews
               mode={eduCalSubView}
               orders={orders}
-              agendaConfig={initialAgendaConfig}
+              agendaConfig={agendaConfig}
               unitSingular={tenant?.segment === 'educacao' ? 'Aula' : 'Sessão'}
               onBookDate={(d) => {
                 setQuickBookDate(d);
@@ -1083,8 +1084,9 @@ export default function AgendaManager({
       {/* VISÃO 3: DISPONIBILIDADE */}
       {view === 'disponibilidade' && canManage && (
         <AvailabilityCalendarEditor
-          initialConfig={initialAgendaConfig}
+          initialConfig={agendaConfig}
           orders={orders}
+          onSaved={(nextCfg) => setAgendaConfig(nextCfg)}
           onRequestBook={(d) => {
             setQuickBookDate(d);
             setQuickBookOpen(true);

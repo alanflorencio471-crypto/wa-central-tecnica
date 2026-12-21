@@ -54,6 +54,7 @@ export default function AvailabilityCalendarEditor({
   initialConfig,
   orders = [],
   onRequestBook,
+  onSaved,
 }: {
   initialConfig: AgendaAvailabilityConfig;
   orders?: Array<{
@@ -63,6 +64,7 @@ export default function AvailabilityCalendarEditor({
     status: string;
   }>;
   onRequestBook?: (date: string) => void;
+  onSaved?: (nextConfig: AgendaAvailabilityConfig) => void;
 }) {
   const { tenant } = useTenant();
   const isExactTimeSegment =
@@ -178,7 +180,8 @@ export default function AvailabilityCalendarEditor({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Erro ao salvar calendário.');
       setCfg(json.config);
-      setSavedMsg('Calendário de disponibilidade salvo! Já está valendo no agendamento dos clientes.');
+      onSaved?.(json.config);
+      setSavedMsg('Calendário de disponibilidade salvo e sincronizado com a agenda!');
     } catch (e: any) {
       alert(e.message);
     } finally {
