@@ -717,7 +717,7 @@ export function TrilhasManager({
                     </div>
 
                     {/* Abas horizontais limpas (estilo SaaS) */}
-                    <div className="flex items-center gap-6 border-b border-slate-200 overflow-x-auto">
+                    <div className="flex items-center gap-6 border-b border-slate-200 overflow-x-auto overflow-y-hidden">
                       {[
                         { id: 'evolucao' as const, label: 'Plano & Evolução' },
                         { id: 'atividades' as const, label: `Atividades (${allMissions.length})` },
@@ -912,7 +912,7 @@ export function TrilhasManager({
                               </div>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 text-xs">
                               <div className="space-y-1">
                                 <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                                   1. Especialidade
@@ -924,13 +924,13 @@ export function TrilhasManager({
                                     setCatSeries('todas');
                                     setCatComplexity('todas');
                                   }}
-                                  className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
+                                  className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 truncate"
                                 >
-                                  <option value="todos">Todas as especialidades ({catalogRows.length})</option>
+                                  <option value="todos">Todas ({catalogRows.length})</option>
                                   <option value="neuro">Neuropsicopedagogia ({countByType('neuro')})</option>
-                                  <option value="perfis">Psicopedagogia · Intervenção ({countByType('perfis')})</option>
-                                  <option value="escolar">Reforço Escolar · 1º ao 5º ({countByType('escolar')})</option>
-                                  <option value="ingles">Inglês · A1–A2 Kids ({countByType('ingles')})</option>
+                                  <option value="perfis">Psicopedagogia ({countByType('perfis')})</option>
+                                  <option value="escolar">Reforço Escolar ({countByType('escolar')})</option>
+                                  <option value="ingles">Inglês Kids ({countByType('ingles')})</option>
                                 </select>
                               </div>
 
@@ -945,15 +945,13 @@ export function TrilhasManager({
                                     setCatSeries(e.target.value);
                                     setCatComplexity('todas');
                                   }}
-                                  className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                                  className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 truncate disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                                 >
                                   {!isSpecialtySelected ? (
-                                    <option value="todas">Selecione a especialidade 1º</option>
+                                    <option value="todas">Escolha o item 1 primeiro</option>
                                   ) : (
                                     <>
-                                      <option value="todas">
-                                        Todos desta especialidade ({rowsByType.length})
-                                      </option>
+                                      <option value="todas">Todos ({rowsByType.length})</option>
                                       {seriesOptions.map((opt) => (
                                         <option key={opt} value={opt}>
                                           {opt} ({countBySeries(opt)})
@@ -972,13 +970,13 @@ export function TrilhasManager({
                                   value={effectiveComplexity}
                                   disabled={!isSpecialtySelected}
                                   onChange={(e) => setCatComplexity(e.target.value as any)}
-                                  className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                                  className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 truncate disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                                 >
                                   {!isSpecialtySelected ? (
-                                    <option value="todas">Selecione a especialidade 1º</option>
+                                    <option value="todas">Escolha o item 1 primeiro</option>
                                   ) : (
                                     <>
-                                      <option value="todas">Todos os níveis ({rowsBySeries.length})</option>
+                                      <option value="todas">Todos ({rowsBySeries.length})</option>
                                       {availableComplexities.includes('iniciante') && (
                                         <option value="iniciante">
                                           Nível 1 · Iniciante ({countByComplexity('iniciante')})
@@ -1007,7 +1005,7 @@ export function TrilhasManager({
                                   type="text"
                                   value={catSearch}
                                   onChange={(e) => setCatSearch(e.target.value)}
-                                  placeholder="Tema, autor ou habilidade..."
+                                  placeholder="Buscar tema ou autor..."
                                   className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white text-slate-800"
                                 />
                               </div>
