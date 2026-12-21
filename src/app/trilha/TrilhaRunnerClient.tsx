@@ -35,6 +35,7 @@ export function TrilhaRunnerClient({
   initialMissions,
   initialReviews,
   initialBadges,
+  initialTelemetry = [],
   initialMissionId,
   contextMode = 'casa',
 }: {
@@ -47,13 +48,25 @@ export function TrilhaRunnerClient({
   initialMissions: Mission[];
   initialReviews: Mission[];
   initialBadges: EarnedBadge[];
+  initialTelemetry?: StepTelemetry[];
   initialMissionId?: string;
   contextMode?: 'aula' | 'casa' | 'crianca';
 }) {
   const [missions, setMissions] = useState<Mission[]>(initialMissions);
   const [reviews, setReviews] = useState<Mission[]>(initialReviews);
   const [badges, setBadges] = useState<EarnedBadge[]>(initialBadges);
+  const [savedTelemetry, setSavedTelemetry] = useState<StepTelemetry[]>(initialTelemetry);
   const [speechRate, setSpeechRate] = useState<SpeechRate>(1);
+  const currentStage: 'aula' | 'casa' = contextMode === 'aula' ? 'aula' : 'casa';
+
+  function getStepsForStage(m: Mission | null) {
+    if (!m) return [];
+    if (m.isReview) return m.steps || [];
+    if (currentStage === 'casa' && Array.isArray(m.homeSteps) && m.homeSteps.length > 0) {
+      return m.homeSteps;
+    }
+    return m.steps || [];
+  }
 
   // Estado da missão ativa (1 foco por tela)
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
@@ -111,16 +124,29 @@ export function TrilhaRunnerClient({
   }
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const completedTodayCount = [...missions, ...reviews].filter(
-    (m) => m.completedAt && String(m.completedAt).slice(0, 10) === todayIso
-  ).length;
+  const completedTodayCount = [...missions, ...reviews].filter((m) => {
+    const stamps = [m.completedAt, m.completedClassAt, m.completedHomeAt].filter(Boolean) as string[];
+    return stamps.some((s) => String(s).slice(0, 10) === todayIso);
+  }).length;
   const weekCutoffMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const completedThisWeekCount = [...missions, ...reviews].filter(
-    (m) => m.completedAt && Date.parse(m.completedAt) >= weekCutoffMs
-  ).length;
+  const completedThisWeekCount = [...missions, ...reviews].filter((m) => {
+    const stamps = [m.completedAt, m.completedClassAt, m.completedHomeAt].filter(Boolean) as string[];
+    return stamps.some((s) => Date.parse(s) >= weekCutoffMs);
+  }).length;
   const weeklyGoal = 3;
   const weeklyProgressPct = Math.min(100, Math.round((completedThisWeekCount / weeklyGoal) * 100));
-  const totalCalmStars = badges.length * 3 + collectedTelemetry.length;
+
+  const classBadgesCount = badges.filter((b) => b.stage === 'aula').length;
+  const homeBadgesCount = badges.filter((b) => b.stage !== 'aula').length;
+  const classTelCount =
+    savedTelemetry.filter((t) => t.stage === 'aula').length +
+    (currentStage === 'aula' ? collectedTelemetry.length : 0);
+  const homeTelCount =
+    savedTelemetry.filter((t) => t.stage !== 'aula').length +
+    (currentStage === 'casa' ? collectedTelemetry.length : 0);
+  const classStars = classBadgesCount * 3 + classTelCount;
+  const homeStars = homeBadgesCount * 3 + homeTelCount;
+  const totalCalmStars = classStars + homeStars;
 
   const stepStartRef = useRef<number>(Date.now());
   const firstActionMsRef = useRef<number | null>(null);
@@ -171,7 +197,9 @@ export function TrilhaRunnerClient({
 
   function recordStepSolved(nextAttempts: number) {
     if (!activeMission) return;
-    const step = activeMission.steps[stepIdx];
+    const activeStepsList = getStepsForStage(activeMission);
+    const step = activeStepsList[stepIdx];
+    if (!step) return;
     const now = Date.now();
     setStepSolved(true);
     const durationMs = now - stepStartRef.current;
@@ -182,6 +210,7 @@ export function TrilhaRunnerClient({
       missionId: activeMission.id,
       missionTitle: activeMission.title,
       format: activeMission.format,
+      stage: currentStage,
       isReview: Boolean(activeMission.isReview),
       timestamp: new Date().toISOString(),
       firstAttemptCorrect: nextAttempts === 1,
@@ -199,7 +228,8 @@ export function TrilhaRunnerClient({
 
   function handleSelectOption(idx: number) {
     if (!activeMission || stepSolved || paused) return;
-    const step = activeMission.steps[stepIdx];
+    const step = getStepsForStage(activeMission)[stepIdx];
+    if (!step) return;
     const now = Date.now();
     if (firstActionMsRef.current === null) {
       firstActionMsRef.current = now - stepStartRef.current;
@@ -219,7 +249,8 @@ export function TrilhaRunnerClient({
   function handleGridTap(itemId: string, isTarget: boolean) {
     if (!activeMission || stepSolved || paused) return;
     if (gridFoundIds.includes(itemId)) return;
-    const step = activeMission.steps[stepIdx];
+    const step = getStepsForStage(activeMission)[stepIdx];
+    if (!step) return;
     const now = Date.now();
     if (firstActionMsRef.current === null) {
       firstActionMsRef.current = now - stepStartRef.current;
@@ -241,7 +272,8 @@ export function TrilhaRunnerClient({
   function handleSeqTap(itemId: string) {
     if (!activeMission || stepSolved || paused) return;
     if (seqPickedIds.includes(itemId)) return;
-    const step = activeMission.steps[stepIdx];
+    const step = getStepsForStage(activeMission)[stepIdx];
+    if (!step) return;
     const now = Date.now();
     if (firstActionMsRef.current === null) {
       firstActionMsRef.current = now - stepStartRef.current;
@@ -265,7 +297,8 @@ export function TrilhaRunnerClient({
   function nextStep() {
     if (!activeMission) return;
     stopSpeech();
-    if (stepIdx + 1 < activeMission.steps.length) {
+    const activeStepsList = getStepsForStage(activeMission);
+    if (stepIdx + 1 < activeStepsList.length) {
       setStepIdx((i) => i + 1);
       setSelectedOpt(null);
       setShowHint(false);
@@ -302,13 +335,16 @@ export function TrilhaRunnerClient({
         body: JSON.stringify({
           token,
           missionId: activeMission.id,
+          stage: currentStage,
           isReview: Boolean(activeMission.isReview),
-          stepTelemetry: collectedTelemetry.map((t) => ({ ...t, parentTags })),
+          stepTelemetry: collectedTelemetry.map((t) => ({ ...t, stage: currentStage, parentTags })),
           checkIn: {
             id: `ci-${Date.now()}`,
             missionId: activeMission.id,
-            missionTitle: activeMission.title,
+            missionTitle:
+              currentStage === 'casa' && activeMission.homeTitle ? activeMission.homeTitle : activeMission.title,
             format: activeMission.format,
+            stage: currentStage,
             isReview: Boolean(activeMission.isReview),
             timestamp: new Date().toISOString(),
             childFeeling,
@@ -326,6 +362,10 @@ export function TrilhaRunnerClient({
       setMissions(json.missions || missions);
       setReviews(json.reviews || reviews);
       setBadges(json.badges || badges);
+      setSavedTelemetry((prev) => [
+        ...prev,
+        ...collectedTelemetry.map((t) => ({ ...t, stage: currentStage, parentTags })),
+      ]);
 
       if (contextMode === 'casa') {
         const digits = String(schoolWhatsapp || '').replace(/\D/g, '');
@@ -386,8 +426,14 @@ export function TrilhaRunnerClient({
               🦉 Corujinha diz: faça <strong>1 missão com calma por dia</strong> para ganhar Estrelas de Calma!
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 font-bold">
-                ⭐ {totalCalmStars} Estrelas de Calma
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 font-bold">
+                ⭐ {totalCalmStars} Estrelas no Total
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 font-semibold">
+                👩‍🏫 Sala: {classStars}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 font-semibold">
+                🏠 Casa: {homeStars}
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 font-bold">
                 🏅 {badges.length} {badges.length === 1 ? 'Selo' : 'Selos'}
@@ -605,36 +651,76 @@ export function TrilhaRunnerClient({
             </section>
           )}
 
-          {/* Missões nos 4 formatos */}
+          {/* Missões em Par Duplo (Sala <-> Casa) */}
           <section className="space-y-3">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Missões (4 Truques de Aprendizagem)
-            </h2>
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                {currentStage === 'aula'
+                  ? '👩‍🏫 Etapa 1 · Atividades de Sala com a Professora'
+                  : '🏠 Etapa 2 · Exercícios-Pares Complementares de Casa'}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {currentStage === 'aula'
+                  ? 'Ao concluir uma aula aqui na sala, o exercício-par complementar fica liberado para ganhar estrelas em casa.'
+                  : 'Cada aula feita na sala tem um exercício-par diferente aqui em casa — ganhe estrelas nas duas etapas!'}
+              </p>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {missions.map((m) => {
                 const meta = FORMAT_META[m.format];
+                const classDone = Boolean(m.completedClassAt);
+                const homeDone = Boolean(m.completedHomeAt || (!m.completedClassAt && m.completedAt));
+                const readyForHomePair = currentStage === 'casa' && classDone && !homeDone;
+                const displayTitle =
+                  currentStage === 'casa' && m.homeTitle ? m.homeTitle : m.title;
                 return (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => startMission(m)}
-                    className={`text-left rounded-3xl border-2 p-4 space-y-2 transition ${meta.bgCard} ${meta.border}`}
+                    className={`text-left rounded-3xl border-2 p-4 space-y-2 transition ${meta.bgCard} ${
+                      readyForHomePair ? 'border-emerald-500 ring-2 ring-emerald-200' : meta.border
+                    }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${meta.badgeBg}`}>
                         {meta.emoji} {meta.label}
                       </span>
-                      {m.completedAt && (
-                        <span className="text-[11px] font-bold text-emerald-700 inline-flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Feita
+                      {readyForHomePair && (
+                        <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-700 text-white">
+                          ✨ Par da Aula liberado!
                         </span>
                       )}
                     </div>
-                    <h3 className="text-base font-bold text-slate-900">{m.badgeIcon} {m.title}</h3>
+                    <h3 className="text-base font-bold text-slate-900">
+                      {m.badgeIcon} {displayTitle}
+                    </h3>
+                    {currentStage === 'casa' && m.homeTitle && (
+                      <p className="text-[11px] font-semibold text-slate-500">
+                        Complementa a aula de sala: {m.title}
+                      </p>
+                    )}
                     <p className="text-xs text-slate-600">{m.description}</p>
-                    <p className="text-[11px] font-semibold text-slate-500">
-                      {m.subject} · ~{m.estimatedMinutes} min · {meta.trickTitle}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          classDone
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-white/80 text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        👩‍🏫 Sala: {classDone ? '✓ Estrelas ganhas' : 'Com a professora'}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          homeDone
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-50 text-amber-900 border-amber-200'
+                        }`}
+                      >
+                        🏠 Casa: {homeDone ? '✓ Estrelas ganhas' : 'Ganhar +Estrelas'}
+                      </span>
+                    </div>
                   </button>
                 );
               })}
@@ -646,7 +732,8 @@ export function TrilhaRunnerClient({
   }
 
   const meta = FORMAT_META[activeMission.format];
-  const currentStep = activeMission.steps[stepIdx];
+  const activeSteps = getStepsForStage(activeMission);
+  const currentStep = activeSteps[stepIdx];
 
   // ==================== EXECUÇÃO DA MISSÃO (1 FOCO POR TELA) ====================
   return (
@@ -679,6 +766,11 @@ export function TrilhaRunnerClient({
             </div>
             {showAdultTip && (
               <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
+                {activeMission.homeParentGoal && (
+                  <p className="bg-amber-50 border border-amber-200 rounded-lg p-2 text-amber-950">
+                    <strong>🏠 Supervisão deste Par de Casa:</strong> {activeMission.homeParentGoal}
+                  </p>
+                )}
                 <p>
                   <strong>Função treinada:</strong>{' '}
                   {activeMission.cognitiveDomain || `${meta.trickTitle} (${activeMission.subject})`}
@@ -727,16 +819,21 @@ export function TrilhaRunnerClient({
           <div className="bg-white border-2 border-[#E8E2D9] rounded-3xl p-6 space-y-4 text-center">
             <div className="text-4xl">{meta.emoji}</div>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Truque de Aprendizagem de Hoje
+              {currentStage === 'aula'
+                ? 'Etapa 1 · Prática em Sala com a Professora'
+                : 'Etapa 2 · Par Complementar de Casa'}
             </p>
-            <h2 className="text-2xl font-bold text-slate-900">{meta.trickTitle}</h2>
+            <h2 className="text-2xl font-bold text-slate-900">
+              {currentStage === 'casa' && activeMission.homeTitle ? activeMission.homeTitle : meta.trickTitle}
+            </h2>
             <p className="text-base text-slate-700 leading-relaxed">{meta.trickDescription}</p>
             <button
               type="button"
               onClick={beginSteps}
               className={`w-full min-h-[52px] rounded-2xl text-base font-bold transition ${meta.buttonBg}`}
             >
-              Começar missão ({activeMission.steps.length} etapas)
+              Começar {currentStage === 'aula' ? 'aula de sala' : 'par de casa'} ({activeSteps.length}{' '}
+              {activeSteps.length === 1 ? 'etapa' : 'etapas'})
             </button>
           </div>
         )}
@@ -747,7 +844,7 @@ export function TrilhaRunnerClient({
             {/* Progresso + Apoios */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-bold text-slate-500">
-                Etapa {stepIdx + 1} de {activeMission.steps.length}
+                Etapa {stepIdx + 1} de {activeSteps.length}
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -827,7 +924,7 @@ export function TrilhaRunnerClient({
               <div
                 className="h-full rounded-full transition-all duration-500"
                 style={{
-                  width: `${Math.round(((stepIdx + (stepSolved ? 1 : 0)) / Math.max(1, activeMission.steps.length)) * 100)}%`,
+                  width: `${Math.round(((stepIdx + (stepSolved ? 1 : 0)) / Math.max(1, activeSteps.length)) * 100)}%`,
                   backgroundColor: primaryColor,
                 }}
               />
@@ -1041,7 +1138,7 @@ export function TrilhaRunnerClient({
                   onClick={nextStep}
                   className={`w-full min-h-[52px] rounded-2xl text-base font-bold ${meta.buttonBg}`}
                 >
-                  {stepIdx + 1 < activeMission.steps.length ? 'Próxima etapa →' : 'Concluir missão 🎉'}
+                  {stepIdx + 1 < activeSteps.length ? 'Próxima etapa →' : 'Concluir e ganhar estrelas 🎉'}
                 </button>
               </div>
             )}

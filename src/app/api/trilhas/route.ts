@@ -9,6 +9,7 @@ import {
   SEED_MISSIONS,
   SessionCheckIn,
   StepTelemetry,
+  TrailStage,
 } from '@/lib/learning-trails';
 import {
   buildNeuroTrailByProfile,
@@ -16,6 +17,7 @@ import {
   type NeuroAgeBand,
   type NeuroFocusProfile,
 } from '@/lib/neuro-missions';
+import { enrichMissionsWithHomePairs } from '@/lib/home-companion-pairs';
 import {
   analyzeReportTextLocally,
   getGradePack,
@@ -42,7 +44,10 @@ export async function GET(req: NextRequest) {
     }
     const org = await getOrganizationSettings(trail.tenant_id);
     return NextResponse.json({
-      trail,
+      trail: {
+        ...trail,
+        missions: enrichMissionsWithHomePairs(Array.isArray(trail.missions) ? trail.missions : []),
+      },
       company: {
         name: org.company_name,
         primaryColor: org.primary_color || '#2F6F5E',
@@ -73,13 +78,18 @@ export async function GET(req: NextRequest) {
   ]);
 
   const custMap = new Map<string, any>((customers || []).map((c: any) => [c.id, c]));
-  const visibleTrails = (trails || []).filter((t: any) => {
-    if (org.segment !== 'saude_estetica') return true;
-    const c = custMap.get(t.customer_id);
-    if (!c) return false;
-    const assignedProfId = c.assigned_professional_id || c.metadata?.assigned_professional_id || null;
-    return Boolean(assignedProfId && assignedProfId === ctx.user.id);
-  });
+  const visibleTrails = (trails || [])
+    .filter((t: any) => {
+      if (org.segment !== 'saude_estetica') return true;
+      const c = custMap.get(t.customer_id);
+      if (!c) return false;
+      const assignedProfId = c.assigned_professional_id || c.metadata?.assigned_professional_id || null;
+      return Boolean(assignedProfId && assignedProfId === ctx.user.id);
+    })
+    .map((t: any) => ({
+      ...t,
+      missions: enrichMissionsWithHomePairs(Array.isArray(t.missions) ? t.missions : []),
+    }));
 
   return NextResponse.json({ trails: visibleTrails, customers: customers || [] });
 }
@@ -626,8 +636,10 @@ export async function PATCH(req: NextRequest) {
     const token = String(body.token || '').trim();
     const missionId = String(body.missionId || '').trim();
     const isReview = Boolean(body.isReview);
-    const stepTelemetry: StepTelemetry[] = Array.isArray(body.stepTelemetry) ? body.stepTelemetry : [];
-    const checkIn: SessionCheckIn | null = body.checkIn || null;
+    const stage: TrailStage = body.stage === 'aula' ? 'aula' : 'casa';
+    const rawTelemetry: StepTelemetry[] = Array.isArray(body.stepTelemetry) ? body.stepTelemetry : [];
+    const stepTelemetry: StepTelemetry[] = rawTelemetry.map((t) => ({ ...t, stage: t.stage || stage }));
+    const checkIn: SessionCheckIn | null = body.checkIn ? { ...body.checkIn, stage: body.checkIn.stage || stage } : null;
 
     if (!token || !missionId) {
       return NextResponse.json({ error: 'token e missionId são obrigatórios.' }, { status: 400 });
@@ -661,25 +673,57 @@ export async function PATCH(req: NextRequest) {
     } else {
       const idx = missions.findIndex((m) => m.id === missionId);
       if (idx !== -1) {
-        missions[idx] = { ...missions[idx], completedAt: nowIso };
+        const prev = missions[idx];
+        const nextClassAt = stage === 'aula' ? nowIso : prev.completedClassAt;
+        const nextHomeAt = stage === 'casa' ? nowIso : prev.completedHomeAt;
+        const bothDone = Boolean(nextClassAt && nextHomeAt);
+        missions[idx] = {
+          ...prev,
+          ...(nextClassAt ? { completedClassAt: nextClassAt } : {}),
+          ...(nextHomeAt ? { completedHomeAt: nextHomeAt } : {}),
+          ...(bothDone ? { completedAt: prev.completedAt || nowIso } : {}),
+        };
         completedMission = missions[idx];
-        // Gera Revisão D+1 automática se ainda não existir revisão pendente para esta missão
-        const alreadyHasReview = reviews.some((r) => r.sourceMissionId === missionId && !r.completedAt);
-        if (!alreadyHasReview) {
-          reviews.push(buildD1ReviewMission(missions[idx]));
+
+        // Gera Revisão D+1 quando conclui o Par Complementar de Casa (consolidação do ciclo)
+        if (stage === 'casa') {
+          const alreadyHasReview = reviews.some((r) => r.sourceMissionId === missionId && !r.completedAt);
+          if (!alreadyHasReview) {
+            reviews.push(buildD1ReviewMission(missions[idx]));
+          }
         }
       }
     }
 
-    if (completedMission && !badges.some((b) => b.missionId === completedMission!.id)) {
-      badges.push({
-        id: `badge-${Date.now()}`,
-        missionId: completedMission.id,
-        name: completedMission.badgeName,
-        icon: completedMission.badgeIcon,
-        format: completedMission.format,
-        earnedAt: nowIso,
-      });
+    if (completedMission) {
+      if (isReview) {
+        if (!badges.some((b) => b.missionId === completedMission!.id)) {
+          badges.push({
+            id: `badge-rev-${Date.now()}`,
+            missionId: completedMission.id,
+            stage,
+            name: completedMission.badgeName,
+            icon: completedMission.badgeIcon,
+            format: completedMission.format,
+            earnedAt: nowIso,
+          });
+        }
+      } else {
+        const alreadyEarnedForStage = badges.some(
+          (b) => b.missionId === completedMission!.id && (b.stage || 'casa') === stage
+        );
+        if (!alreadyEarnedForStage) {
+          badges.push({
+            id: `badge-${stage}-${Date.now()}`,
+            missionId: completedMission.id,
+            stage,
+            name: `${completedMission.badgeName} (${stage === 'aula' ? 'Sala' : 'Casa'})`,
+            icon: stage === 'aula' ? completedMission.badgeIcon : '🏡',
+            format: completedMission.format,
+            earnedAt: nowIso,
+          });
+        }
+      }
     }
 
     const { error: updErr } = await admin

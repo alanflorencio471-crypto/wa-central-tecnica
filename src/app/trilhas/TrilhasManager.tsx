@@ -42,6 +42,10 @@ import {
   type NeuroAgeBand,
   type NeuroFocusProfile,
 } from '@/lib/neuro-missions';
+import {
+  enrichMissionWithHomePair,
+  enrichMissionsWithHomePairs,
+} from '@/lib/home-companion-pairs';
 
 export function TrilhasManager({
   initialTrails,
@@ -187,6 +191,11 @@ export function TrilhasManager({
   const [bCorrect, setBCorrect] = useState(0);
   const [bHint, setBHint] = useState('');
   const [bExplanation, setBExplanation] = useState('');
+  const [bHomePrompt, setBHomePrompt] = useState('');
+  const [bHomeOpt0, setBHomeOpt0] = useState('');
+  const [bHomeOpt1, setBHomeOpt1] = useState('');
+  const [bHomeOpt2, setBHomeOpt2] = useState('');
+  const [bHomeCorrect, setBHomeCorrect] = useState(0);
   const [savingBuilder, setSavingBuilder] = useState(false);
 
   // Pilar 3: Upload / Análise de Laudo ou Relato -> Trilha Automática
@@ -409,37 +418,44 @@ export function TrilhasManager({
     if (!selected) return;
     const cust: any = customerList.find((c: any) => c.id === selected.customer_id);
     const rawPhone = String(cust?.phone || '').replace(/\D/g, '');
-    const url = mission
-      ? `${familyLink(selected.share_token)}&mission=${encodeURIComponent(mission.id)}`
+    const paired = mission && !mission.isReview ? enrichMissionWithHomePair(mission) : mission;
+    const url = paired
+      ? `${familyLink(selected.share_token)}&mission=${encodeURIComponent(paired.id)}`
       : familyLink(selected.share_token);
-    const msg = mission
-      ? `Olá! Separei o exercício "${mission.title}" (~${mission.estimatedMinutes || 5} min) da trilha de ${selected.child_name} para praticarem em casa com calma:\n${url}`
-      : `Olá! Segue o link da trilha de atividades de ${selected.child_name} para praticarem em casa:\n${url}`;
+    const homeLabel = paired?.homeTitle || paired?.title;
+    const parentTip = paired?.homeParentGoal ? `\n💡 Supervisão dos pais: ${paired.homeParentGoal}` : '';
+    const msg = paired
+      ? `Olá! Concluímos/preparamos a etapa de sala e liberamos o Exercício-Par Complementar de Casa "${homeLabel}" (~${paired.estimatedMinutes || 5} min) da trilha de ${selected.child_name} para praticarem juntos valendo mais estrelas ⭐:${parentTip}\n${url}`
+      : `Olá! Segue o link da trilha complementar de casa de ${selected.child_name} (exercícios-par das aulas com supervisão dos pais, valendo estrelas ⭐):\n${url}`;
 
     if (rawPhone.length >= 10) {
       const waPhone = rawPhone.startsWith('55') ? rawPhone : `55${rawPhone}`;
       window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
     } else {
       navigator.clipboard?.writeText(msg).catch(() => {});
-      const cid = mission ? mission.id : 'all';
+      const cid = paired ? paired.id : 'all';
       setCopiedHomeworkId(cid);
       setTimeout(() => setCopiedHomeworkId(null), 2500);
-      setFeedback('Mensagem + link de dever de casa copiados! Cole no WhatsApp dos pais.');
+      setFeedback('Mensagem + link do Exercício-Par de Casa copiados! Cole no WhatsApp dos pais.');
     }
   }
 
   async function handleSaveVisualMission() {
     if (!selected || !bTitle.trim() || !bPrompt.trim() || !bOpt0.trim() || !bOpt1.trim()) {
-      setFeedback('Preencha Título, Pergunta e pelo menos 2 alternativas.');
+      setFeedback('Preencha Título, Pergunta da Sala e pelo menos 2 alternativas.');
       return;
     }
     setSavingBuilder(true);
     setFeedback(null);
     try {
       const options = [bOpt0.trim(), bOpt1.trim(), bOpt2.trim()].filter(Boolean);
-      const mission = {
+      const homeOptions = [bHomeOpt0.trim(), bHomeOpt1.trim(), bHomeOpt2.trim()].filter(Boolean);
+      const hasCustomHome = Boolean(bHomePrompt.trim() && homeOptions.length >= 2);
+      const baseMission: any = {
         id: `prof-${Date.now()}`,
         title: bTitle.trim(),
+        homeTitle: `Par de Casa · ${bTitle.trim()}`,
+        homeParentGoal: `Praticar em casa, com supervisão acolhedora dos pais, um exercício complementar distinto sobre "${bTitle.trim()}".`,
         subject: bSubject.trim() || 'Reforço',
         format: bFormat,
         estimatedMinutes: 5,
@@ -459,7 +475,23 @@ export function TrilhasManager({
             explanation: bExplanation.trim() || 'Muito bem! Você mandou super bem nessa etapa.',
           },
         ],
+        ...(hasCustomHome
+          ? {
+              homeSteps: [
+                {
+                  id: `hst-${Date.now()}`,
+                  kind: 'choice',
+                  prompt: bHomePrompt.trim(),
+                  options: homeOptions,
+                  correctIndex: Math.min(bHomeCorrect, homeOptions.length - 1),
+                  hint: 'Converse com calma com o responsável e releia a pista antes de marcar.',
+                  explanation: 'Excelente! Você completou também o exercício-par de casa e ganhou mais estrelas!',
+                },
+              ],
+            }
+          : {}),
       };
+      const mission = enrichMissionWithHomePair(baseMission);
       const res = await fetch('/api/trilhas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -477,8 +509,12 @@ export function TrilhasManager({
       setBOpt2('');
       setBHint('');
       setBExplanation('');
+      setBHomePrompt('');
+      setBHomeOpt0('');
+      setBHomeOpt1('');
+      setBHomeOpt2('');
       setShowBuilderPanel(false);
-      setFeedback(`Missão "${mission.title}" adicionada à trilha de ${selected.child_name}!`);
+      setFeedback(`Aula + Exercício-Par de Casa "${mission.title}" adicionados à trilha de ${selected.child_name}!`);
     } catch (e: any) {
       setFeedback(e?.message || 'Erro ao salvar missão.');
     } finally {
@@ -666,28 +702,70 @@ export function TrilhasManager({
             <div className="space-y-4">
               {/* HERO CARD DA PROFESSORA: INICIAR AULA AGORA OU ENVIAR PARA CASA */}
               {(() => {
-                const allMissions: any[] = Array.isArray(selected.missions) ? selected.missions : [];
+                const allMissions: any[] = enrichMissionsWithHomePairs(
+                  Array.isArray(selected.missions) ? selected.missions : []
+                );
                 const pendingRevs: any[] = (Array.isArray(selected.reviews) ? selected.reviews : []).filter(
                   (r: any) => !r.completedAt
                 );
-                const nextInClass =
-                  pendingRevs[0] || allMissions.find((m) => !m.completedAt) || allMissions[0] || null;
+                const isClassStageDone = (m: any) => Boolean(m.completedClassAt);
+                const isHomeStageDone = (m: any) =>
+                  Boolean(m.completedHomeAt || (!m.completedClassAt && m.completedAt));
 
-                const doneCount = allMissions.filter((m) => Boolean(m.completedAt)).length;
-                const progressPct = allMissions.length > 0 ? Math.round((doneCount / allMissions.length) * 100) : 0;
+                const nextInClass =
+                  pendingRevs[0] ||
+                  allMissions.find((m) => !isClassStageDone(m)) ||
+                  allMissions[0] ||
+                  null;
+                const unlockedHomePair =
+                  allMissions.find((m) => isClassStageDone(m) && !isHomeStageDone(m)) ||
+                  allMissions.find((m) => !isHomeStageDone(m)) ||
+                  null;
+
+                const classDoneCount = allMissions.filter(isClassStageDone).length;
+                const homeDoneCount = allMissions.filter(isHomeStageDone).length;
+                const totalStages = allMissions.length * 2;
+                const completedStages = classDoneCount + homeDoneCount;
+                const progressPct = totalStages > 0 ? Math.round((completedStages / totalStages) * 100) : 0;
+
+                const telAll: any[] = Array.isArray(selected.telemetry) ? selected.telemetry : [];
+                const calcStarsForStage = (st: 'aula' | 'casa') => {
+                  const stageTel = telAll.filter((t) =>
+                    st === 'aula' ? t.stage === 'aula' : t.stage === 'casa' || !t.stage
+                  );
+                  const stepStars = stageTel.reduce(
+                    (acc, t) => acc + (t.firstAttemptCorrect && !t.isFastGuess ? 3 : t.firstAttemptCorrect ? 2 : 1),
+                    0
+                  );
+                  const bonusStars = (st === 'aula' ? classDoneCount : homeDoneCount) * 3;
+                  return stepStars + bonusStars;
+                };
+                const classStars = calcStarsForStage('aula');
+                const homeStars = calcStarsForStage('casa');
+                const totalStars = classStars + homeStars;
 
                 return (
                   <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5 shadow-2xs">
-                    {/* Cabeçalho limpo e minimalista */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex items-center gap-2.5">
+                    {/* Cabeçalho limpo com dupla etapa (Sala + Par de Casa) e Estrelas somadas */}
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div className="space-y-2 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2.5">
                           <h2 className="text-lg font-bold text-slate-900 truncate">{selected.child_name}</h2>
-                          <span className="text-xs font-medium text-slate-500">
-                            {doneCount} de {allMissions.length} aulas ({progressPct}%)
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
+                            ⭐ {totalStars} estrelas ({classStars} Sala + {homeStars} Casa)
                           </span>
                         </div>
-                        <div className="w-56 max-w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                          <span className="inline-flex items-center gap-1 font-medium">
+                            👩‍🏫 Trilha em Sala: <strong className="text-slate-900">{classDoneCount}/{allMissions.length}</strong>
+                          </span>
+                          <span className="text-slate-300">·</span>
+                          <span className="inline-flex items-center gap-1 font-medium">
+                            🏠 Par Complementar (Casa): <strong className="text-slate-900">{homeDoneCount}/{allMissions.length}</strong>
+                          </span>
+                          <span className="text-slate-400">({progressPct}%)</span>
+                        </div>
+                        <div className="w-64 max-w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                           <div
                             className="h-full rounded-full bg-emerald-600 transition-all"
                             style={{ width: `${progressPct}%` }}
@@ -695,23 +773,25 @@ export function TrilhasManager({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {nextInClass && (
                           <a
                             href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(nextInClass.id)}&mode=aula`}
                             className="h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
                           >
                             <Play className="w-3.5 h-3.5 fill-current" />
-                            Iniciar Próxima Aula
+                            Iniciar Aula em Sala
                           </a>
                         )}
                         <button
                           type="button"
-                          onClick={() => sendHomeworkToParents()}
+                          onClick={() => sendHomeworkToParents(unlockedHomePair || undefined)}
                           className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition"
                         >
                           <Home className="w-3.5 h-3.5 text-slate-500" />
-                          {copiedHomeworkId === 'all' ? 'Link copiado' : 'Enviar p/ Casa'}
+                          {copiedHomeworkId === (unlockedHomePair?.id || 'all')
+                            ? 'Link do Par copiado'
+                            : 'Enviar Par p/ Casa'}
                         </button>
                       </div>
                     </div>
@@ -1060,6 +1140,16 @@ export function TrilhasManager({
                                       {row.mission.badgeIcon || '✨'} {row.mission.title}
                                     </p>
                                     <p className="text-slate-600">{row.mission.description}</p>
+                                    {(() => {
+                                      const pairedRow = enrichMissionWithHomePair(row.mission);
+                                      return (
+                                        <p className="text-[11px] text-emerald-900 bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-2.5 py-1 inline-flex flex-wrap items-center gap-1.5">
+                                          <span>👩‍🏫 <strong>Sala:</strong> {(pairedRow.steps || []).length} etapas</span>
+                                          <span className="text-emerald-400">↔</span>
+                                          <span>🏠 <strong>{pairedRow.homeTitle}:</strong> {(pairedRow.homeSteps || []).length} etapas inéditas c/ supervisão dos pais</span>
+                                        </p>
+                                      );
+                                    })()}
                                     {(row.mission.cognitiveDomain || row.mission.scientificBasis) && (
                                       <p className="text-[11px] text-slate-500 pt-0.5">
                                         {row.mission.cognitiveDomain && (
@@ -1117,7 +1207,9 @@ export function TrilhasManager({
                     {mainTab === 'evolucao' && allMissions.length > 0 && (() => {
                       const telList: any[] = Array.isArray(selected.telemetry) ? selected.telemetry : [];
                       const ciList: any[] = Array.isArray(selected.check_ins) ? selected.check_ins : [];
-                      const nextIdx = allMissions.findIndex((m) => !m.completedAt);
+                      const nextIdx = allMissions.findIndex(
+                        (m) => !(isClassStageDone(m) && isHomeStageDone(m))
+                      );
                       const fastTotal = telList.filter((t) => t.isFastGuess).length;
                       const firstTryCount = telList.filter((t) => t.firstAttemptCorrect).length;
                       const firstTryPct = telList.length > 0 ? Math.round((firstTryCount / telList.length) * 100) : null;
@@ -1134,7 +1226,8 @@ export function TrilhasManager({
                           <div className="flex flex-wrap items-center justify-between gap-3 py-3 px-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
                             <div className="flex flex-wrap items-center gap-4 text-slate-600">
                               <span>
-                                Ritmo: <strong className="text-slate-900">1 aula/semana</strong> + revisão em casa
+                                Dupla etapa: <strong className="text-slate-900">👩‍🏫 Aula em Sala (+⭐)</strong> ↔{' '}
+                                <strong className="text-slate-900">🏠 Exercício-Par Complementar c/ Pais (+⭐)</strong>
                               </span>
                               {firstTryPct !== null && (
                                 <span>
@@ -1156,7 +1249,7 @@ export function TrilhasManager({
                             </button>
                           </div>
 
-                          {/* Linha do Tempo vertical única (sem duplicação) */}
+                          {/* Linha do Tempo vertical única com pares Sala ↔ Casa */}
                           <div className="space-y-6">
                             {months.map((group) => (
                               <div key={group.num} className="space-y-2">
@@ -1166,7 +1259,9 @@ export function TrilhasManager({
                                 <div className="border-l-2 border-slate-200 ml-2.5 pl-5 space-y-3">
                                   {group.items.map((m, localIdx) => {
                                     const idx = group.offset + localIdx;
-                                    const isDone = Boolean(m.completedAt);
+                                    const classDone = isClassStageDone(m);
+                                    const homeDone = isHomeStageDone(m);
+                                    const isDone = classDone && homeDone;
                                     const isCurrent = idx === nextIdx;
                                     const ci = [...ciList].reverse().find((c: any) => c.missionId === m.id);
                                     const mTel = telList.filter((t) => t.missionId === m.id);
@@ -1177,17 +1272,23 @@ export function TrilhasManager({
                                     let statusTone = 'text-slate-400';
                                     if (isDone) {
                                       if (mTel.length > 0 && mFirst < mTel.length / 2) {
-                                        statusText = 'Reforçar em aula';
+                                        statusText = 'Par Sala + Casa concluído · reforçar';
                                         statusTone = 'text-rose-700';
                                       } else if (mFast > 0 || (mTel.length > 0 && mFirst < mTel.length)) {
-                                        statusText = 'Concluída · atenção à pressa';
+                                        statusText = 'Par Sala + Casa concluído · atenção à pressa';
                                         statusTone = 'text-amber-700';
                                       } else {
-                                        statusText = 'Concluída · foi bem';
+                                        statusText = 'Par Sala + Casa concluído · ⭐ 2 etapas';
                                         statusTone = 'text-emerald-700';
                                       }
+                                    } else if (classDone && !homeDone) {
+                                      statusText = 'Sala concluída · aguardando Par de Casa c/ pais';
+                                      statusTone = 'text-sky-700';
+                                    } else if (!classDone && homeDone) {
+                                      statusText = 'Par de Casa feito · falta prática em Sala';
+                                      statusTone = 'text-amber-700';
                                     } else if (isCurrent) {
-                                      statusText = 'Aula atual';
+                                      statusText = 'Semana atual';
                                       statusTone = 'text-emerald-800';
                                     }
 
@@ -1204,40 +1305,69 @@ export function TrilhasManager({
                                           className={`w-3 h-3 rounded-full absolute -left-[27px] top-4 border-2 border-white ${
                                             isDone
                                               ? 'bg-emerald-600'
+                                              : classDone || homeDone
+                                              ? 'bg-sky-500'
                                               : isCurrent
                                               ? 'bg-emerald-600 ring-4 ring-emerald-100'
                                               : 'bg-slate-300'
                                           }`}
                                         />
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                          <div className="min-w-0 space-y-0.5">
-                                            <div className="flex items-center gap-2 text-[11px]">
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                          <div className="min-w-0 space-y-1">
+                                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
                                               <span className="font-semibold text-slate-400">Semana {idx + 1}</span>
                                               <span className="text-slate-300">·</span>
                                               <span className={`font-semibold ${statusTone}`}>{statusText}</span>
                                             </div>
                                             <p className="text-sm font-semibold text-slate-900">{m.title}</p>
+                                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+                                              <span
+                                                className={`px-2 py-0.5 rounded-full border font-medium ${
+                                                  classDone
+                                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                                    : 'bg-slate-50 border-slate-200 text-slate-600'
+                                                }`}
+                                              >
+                                                👩‍🏫 Sala ({(m.steps || []).length}): {classDone ? '✓ Concluída (+⭐)' : 'Pendente'}
+                                              </span>
+                                              <span
+                                                className={`px-2 py-0.5 rounded-full border font-medium ${
+                                                  homeDone
+                                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                                    : classDone
+                                                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                                                    : 'bg-slate-50 border-slate-200 text-slate-600'
+                                                }`}
+                                              >
+                                                🏠 {m.homeTitle || 'Par de Casa'} ({(m.homeSteps || []).length}):{' '}
+                                                {homeDone
+                                                  ? '✓ Concluído (+⭐)'
+                                                  : classDone
+                                                  ? '✨ Liberado p/ Pais'
+                                                  : 'Complementar'}
+                                              </span>
+                                            </div>
                                             {ci?.parentNote && (
-                                              <p className="text-xs text-slate-600 pt-1">{ci.parentNote}</p>
+                                              <p className="text-xs text-slate-600 pt-1">💬 Família: {ci.parentNote}</p>
                                             )}
                                           </div>
-                                          <div className="flex items-center gap-2 shrink-0">
-                                            {isCurrent && (
-                                              <>
-                                                <a
-                                                  href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
-                                                  className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center"
-                                                >
-                                                  Iniciar
-                                                </a>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => sendHomeworkToParents(m)}
-                                                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
-                                                >
-                                                  Mandar p/ Casa
-                                                </button>
-                                              </>
+                                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                            {(isCurrent || (!classDone && homeDone)) && (
+                                              <a
+                                                href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
+                                                className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center"
+                                              >
+                                                {classDone ? 'Rever Sala' : 'Aula em Sala'}
+                                              </a>
+                                            )}
+                                            {(isCurrent || (classDone && !homeDone)) && (
+                                              <button
+                                                type="button"
+                                                onClick={() => sendHomeworkToParents(m)}
+                                                className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
+                                              >
+                                                {copiedHomeworkId === m.id ? 'Par copiado!' : 'Enviar Par p/ Casa'}
+                                              </button>
                                             )}
                                           </div>
                                         </div>
@@ -1356,43 +1486,80 @@ export function TrilhasManager({
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                         {allMissions.map((m) => {
                           const fMeta = FORMAT_META[m.format as LearningFormat] || FORMAT_META.micropassos;
+                          const classDone = isClassStageDone(m);
+                          const homeDone = isHomeStageDone(m);
                           return (
                             <div
                               key={m.id}
                               className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between gap-2.5"
                             >
-                              <div className="flex items-start justify-between gap-2">
-                                <div>
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="text-base">{m.badgeIcon || fMeta.emoji}</span>
-                                    <strong className="text-slate-900 text-xs">{m.title}</strong>
+                              <div className="space-y-1.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-base">{m.badgeIcon || fMeta.emoji}</span>
+                                      <strong className="text-slate-900 text-xs">{m.title}</strong>
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 mt-0.5">
+                                      {m.subject} · {fMeta.label} · ~{m.estimatedMinutes || 5} min por etapa
+                                    </p>
                                   </div>
-                                  <p className="text-[11px] text-slate-500 mt-0.5">
-                                    {m.subject} · {fMeta.label} · {(m.steps || []).length} etapas (~{m.estimatedMinutes || 5} min)
-                                  </p>
+                                  {classDone && homeDone && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
+                                      ✓ Par Completo
+                                    </span>
+                                  )}
                                 </div>
-                                {m.completedAt && (
-                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
-                                    ✓ Feita
-                                  </span>
-                                )}
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                                  <div
+                                    className={`px-2.5 py-1.5 rounded-lg border ${
+                                      classDone
+                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                        : 'bg-white border-slate-200 text-slate-700'
+                                    }`}
+                                  >
+                                    <div className="font-semibold">
+                                      👩‍🏫 Etapa 1 · Sala {classDone ? '✓ (+⭐)' : ''}
+                                    </div>
+                                    <div className="text-[10px] opacity-80">
+                                      {(m.steps || []).length} etapas com a professora
+                                    </div>
+                                  </div>
+                                  <div
+                                    className={`px-2.5 py-1.5 rounded-lg border ${
+                                      homeDone
+                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                        : classDone
+                                        ? 'bg-amber-50 border-amber-200 text-amber-950'
+                                        : 'bg-white border-slate-200 text-slate-700'
+                                    }`}
+                                  >
+                                    <div className="font-semibold truncate">
+                                      🏠 Etapa 2 · Casa {homeDone ? '✓ (+⭐)' : classDone ? '✨ Liberado' : ''}
+                                    </div>
+                                    <div className="text-[10px] opacity-80 truncate" title={m.homeTitle}>
+                                      {(m.homeSteps || []).length} etapas inéditas c/ pais
+                                    </div>
+                                  </div>
+                                </div>
                               </div>
 
                               <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
                                 <a
                                   href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
-                                  className="flex-1 min-w-[130px] h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center justify-center gap-1.5"
+                                  className="flex-1 min-w-[130px] h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                                 >
-                                  <Play className="w-3 h-3 fill-current" /> Fazer Agora na Aula
+                                  <Play className="w-3 h-3 fill-current" /> {classDone ? 'Rever em Sala' : 'Fazer em Sala'}
                                 </a>
                                 <button
                                   type="button"
                                   onClick={() => sendHomeworkToParents(m)}
-                                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold inline-flex items-center gap-1"
-                                  title="Enviar este exercício para fazer em casa com os pais"
+                                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1"
+                                  title="Enviar o Exercício-Par Complementar para fazer em casa com supervisão dos pais"
                                 >
                                   <Home className="w-3 h-3 text-slate-500" />
-                                  {copiedHomeworkId === m.id ? 'Copiado!' : 'Mandar p/ Casa'}
+                                  {copiedHomeworkId === m.id ? 'Copiado!' : 'Enviar Par p/ Casa'}
                                 </button>
                               </div>
                             </div>
@@ -1703,6 +1870,50 @@ export function TrilhasManager({
                       onChange={(e) => setBExplanation(e.target.value)}
                       className="h-9 px-3 rounded-lg border border-slate-200 text-xs"
                     />
+                  </div>
+                  <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-200/80 space-y-2">
+                    <p className="text-[11px] font-bold text-amber-950">
+                      🏠 Etapa 2 · Exercício-Par Complementar de Casa (opcional — se deixar em branco, geramos automaticamente um par distinto c/ guia para os pais)
+                    </p>
+                    <input
+                      type="text"
+                      placeholder="Pergunta distinta para praticar em casa com supervisão dos pais"
+                      value={bHomePrompt}
+                      onChange={(e) => setBHomePrompt(e.target.value)}
+                      className="w-full h-9 px-3 rounded-lg border border-amber-200 bg-white text-xs"
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Alternativa Casa 1"
+                        value={bHomeOpt0}
+                        onChange={(e) => setBHomeOpt0(e.target.value)}
+                        className="h-9 px-3 rounded-lg border border-amber-200 bg-white text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Alternativa Casa 2"
+                        value={bHomeOpt1}
+                        onChange={(e) => setBHomeOpt1(e.target.value)}
+                        className="h-9 px-3 rounded-lg border border-amber-200 bg-white text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Alternativa Casa 3 (opc.)"
+                        value={bHomeOpt2}
+                        onChange={(e) => setBHomeOpt2(e.target.value)}
+                        className="h-9 px-3 rounded-lg border border-amber-200 bg-white text-xs"
+                      />
+                      <select
+                        value={bHomeCorrect}
+                        onChange={(e) => setBHomeCorrect(Number(e.target.value))}
+                        className="h-9 px-3 rounded-lg border border-amber-200 bg-white text-xs"
+                      >
+                        <option value={0}>Certa Casa: Alt. 1</option>
+                        <option value={1}>Certa Casa: Alt. 2</option>
+                        <option value={2}>Certa Casa: Alt. 3</option>
+                      </select>
+                    </div>
                   </div>
                   <div className="flex justify-end gap-2">
                     <button

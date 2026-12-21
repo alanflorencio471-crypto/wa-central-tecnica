@@ -5,6 +5,7 @@
 
 export type LearningFormat = 'micropassos' | 'visual' | 'narrativa' | 'auditivo';
 export type DifficultyLevel = 'iniciante' | 'intermediario' | 'avancado';
+export type TrailStage = 'aula' | 'casa';
 export type ParentTag = 'foco_fluido' | 'precisou_ajuda' | 'dispersou';
 export type ChildFeeling = 'gostei' | 'mais_ou_menos' | 'cansou';
 export type TimeOfDay = 'manha' | 'tarde' | 'noite';
@@ -65,9 +66,14 @@ export interface Mission {
   scientificBasis?: string;
   schoolTransferTip?: string;
   steps: MissionStep[];
+  homeSteps?: MissionStep[];
+  homeTitle?: string;
+  homeParentGoal?: string;
   isReview?: boolean;
   sourceMissionId?: string;
   scheduledFor?: string;
+  completedClassAt?: string;
+  completedHomeAt?: string;
   completedAt?: string;
 }
 
@@ -77,6 +83,7 @@ export interface StepTelemetry {
   missionId: string;
   missionTitle: string;
   format: LearningFormat;
+  stage?: TrailStage;
   isReview: boolean;
   timestamp: string;
   firstAttemptCorrect: boolean;
@@ -95,6 +102,7 @@ export interface SessionCheckIn {
   missionId: string;
   missionTitle: string;
   format: LearningFormat;
+  stage?: TrailStage;
   isReview: boolean;
   timestamp: string;
   childFeeling?: ChildFeeling;
@@ -106,6 +114,7 @@ export interface SessionCheckIn {
 export interface EarnedBadge {
   id: string;
   missionId: string;
+  stage?: TrailStage;
   name: string;
   icon: string;
   format: LearningFormat;
