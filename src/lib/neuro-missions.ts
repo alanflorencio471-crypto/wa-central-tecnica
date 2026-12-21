@@ -825,3 +825,151 @@ export function buildNeuroTrailByProfile(
     };
   });
 }
+
+export const ENGLISH_KIDS_MISSIONS: Mission[] = [
+  {
+    id: 'eng-kids-1-chunks',
+    title: 'English 1: Greetings & Polite Chunks',
+    subject: 'Inglês Infantil',
+    format: 'auditivo',
+    estimatedMinutes: 6,
+    badgeIcon: '🇬🇧',
+    badgeName: 'First Words',
+    cognitiveDomain: 'Aquisição Lexical por Blocos Funcionais (Lexical Approach / Krashen)',
+    scientificBasis: 'Comprehensible Input (Stephen Krashen) · Lexical Chunks para crianças',
+    schoolTransferTip:
+      'Use expressões inteiras no dia a dia ("Good morning", "Thank you", "Please") sem traduzir palavra por palavra.',
+    description:
+      'Aprende cumprimentos e expressões de educação em inglês por blocos de sentido (sem decoreba isolada).',
+    steps: [
+      {
+        id: 'ek1-1',
+        kind: 'choice',
+        contextText:
+          'Você chegou na escola de manhã e encontrou a professora. Em inglês, usamos uma expressão pronta de bom dia!',
+        highlightWord: 'de manhã',
+        prompt: 'Qual expressão significa "Bom dia" em inglês?',
+        options: ['Good night', 'Good morning', 'Goodbye', 'See you later'],
+        correctIndex: 1,
+        hint: 'Morning = manhã! Good morning = Bom dia.',
+        explanation: 'Very good! "Good morning" é usado sempre pela manhã.',
+      },
+      {
+        id: 'ek1-2',
+        kind: 'choice',
+        contextText:
+          'Um colega te emprestou o lápis na sala. Qual expressão educada usamos em inglês para agradecer?',
+        highlightWord: 'agradecer',
+        prompt: 'Como dizemos "Obrigado(a)" em inglês?',
+        options: ['Excuse me', 'Please', 'Thank you', 'Hello'],
+        correctIndex: 2,
+        hint: 'Please = por favor; Thank you = obrigado(a)!',
+        explanation: 'Perfeito! "Thank you" (obrigado) e "Please" (por favor) são blocos essenciais.',
+      },
+    ],
+  },
+  {
+    id: 'eng-kids-2-colors-school',
+    title: 'English 2: School Objects & Visual Association',
+    subject: 'Inglês Infantil',
+    format: 'visual',
+    estimatedMinutes: 6,
+    badgeIcon: '🎒',
+    badgeName: 'School Explorer',
+    cognitiveDomain: 'Associação Visual Direta (Palavra ↔ Objeto sem Tradução Intermediária)',
+    scientificBasis: 'Dual Coding Theory (Paivio) · Ensino Visual de Língua Estrangeira',
+    schoolTransferTip:
+      'Cole etiquetas pequenas em 3 objetos da mesa (Book, Pencil, Eraser) para o cérebro associar a imagem direto à palavra em inglês.',
+    description:
+      'Treina reconhecer materiais escolares em inglês por associação visual direta e varredura.',
+    steps: [
+      {
+        id: 'ek2-1',
+        kind: 'visual_grid',
+        contextText: 'Observe os objetos escolares em inglês e encontre apenas os cartões de "Book" (livro).',
+        highlightWord: 'Book',
+        prompt: 'Toque nos 3 cartões com a palavra "Book":',
+        gridItems: [
+          { id: 'e1', emoji: '✏️', label: 'Pencil', isTarget: false },
+          { id: 'e2', emoji: '📘', label: 'Book', isTarget: true },
+          { id: 'e3', emoji: '🎒', label: 'Bag', isTarget: false },
+          { id: 'e4', emoji: '📘', label: 'Book', isTarget: true },
+          { id: 'e5', emoji: '📏', label: 'Ruler', isTarget: false },
+          { id: 'e6', emoji: '🧽', label: 'Eraser', isTarget: false },
+          { id: 'e7', emoji: '📘', label: 'Book', isTarget: true },
+          { id: 'e8', emoji: '✂️', label: 'Scissors', isTarget: false },
+          { id: 'e9', emoji: '✏️', label: 'Pencil', isTarget: false },
+        ],
+        hint: 'Procure a palavra "Book" (começa com B e termina com K).',
+        explanation: 'Awesome! Você associou "Book" direto à imagem do livro.',
+      },
+    ],
+  },
+  {
+    id: 'eng-kids-3-routine',
+    title: 'English 3: Daily Routine Verbs (Sequência)',
+    subject: 'Inglês Infantil',
+    format: 'micropassos',
+    estimatedMinutes: 7,
+    badgeIcon: '⏰',
+    badgeName: 'Routine Master',
+    cognitiveDomain: 'Verbos de Ação & Sequenciamento Temporal em L2 (TPR — James Asher)',
+    scientificBasis: 'Total Physical Response — TPR (James Asher)',
+    schoolTransferTip:
+      'Faça o gesto da ação enquanto fala o verbo em inglês ("Wake up", "Brush teeth", "Study", "Sleep") — o movimento fixa 2x mais rápido.',
+    description:
+      'Organiza a rotina diária em inglês conectando verbos de ação à ordem natural do dia.',
+    steps: [
+      {
+        id: 'ek3-1',
+        kind: 'sequence',
+        contextText: 'Monte a rotina do dia em inglês na ordem em que acontece:',
+        highlightWord: 'ordem',
+        prompt: 'Toque nas 4 ações em inglês do começo até o final do dia:',
+        sequenceItems: [
+          { id: 'wake', emoji: '🌅', label: '1. Wake up (acordar)' },
+          { id: 'brush', emoji: '🪥', label: '2. Brush teeth (escovar os dentes)' },
+          { id: 'study', emoji: '📚', label: '3. Study (estudar)' },
+          { id: 'sleep', emoji: '🌙', label: '4. Sleep (dormir)' },
+        ],
+        correctOrder: ['wake', 'brush', 'study', 'sleep'],
+        hint: 'Comece por Wake up (acordar) e termine com Sleep (dormir).',
+        explanation: 'Great job! Associar verbos à rotina real fixa o vocabulário sem esforço.',
+      },
+    ],
+  },
+  {
+    id: 'eng-kids-4-clues',
+    title: 'English 4: Reading Clues & Classroom Commands',
+    subject: 'Inglês Infantil',
+    format: 'narrativa',
+    estimatedMinutes: 7,
+    badgeIcon: '🧭',
+    badgeName: 'English Detective',
+    cognitiveDomain: 'Inferência por Contexto & Comandos de Sala em Inglês',
+    scientificBasis: 'Estratégias Metacognitivas em L2 (Oxford, 1990)',
+    schoolTransferTip:
+      'Quando não conhecer uma palavra em inglês, não trave: procure palavras parecidas com o português (cognatos) e o contexto da frase.',
+    description:
+      'Treina entender comandos escolares em inglês e usar pistas do contexto sem travar em palavras novas.',
+    steps: [
+      {
+        id: 'ek4-1',
+        kind: 'choice',
+        contextText:
+          'A professora de inglês disse na sala: "Please, OPEN YOUR BOOK on page ten."',
+        highlightWord: 'OPEN YOUR BOOK',
+        prompt: 'O que a professora pediu para a turma fazer?',
+        options: [
+          'Fechar a mochila e ir embora',
+          'Abrir o livro na página 10',
+          'Guardar o caderno na gaveta',
+          'Levantar da cadeira',
+        ],
+        correctIndex: 1,
+        hint: 'Open = abrir · Book = livro · Page ten = página 10!',
+        explanation: 'Excelente! Mesmo que uma palavra seja nova, juntar as pistas (open + book + page) resolve o comando.',
+      },
+    ],
+  },
+];

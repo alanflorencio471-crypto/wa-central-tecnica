@@ -35,6 +35,7 @@ import {
   type SchoolGradeKey,
 } from '@/lib/learning-trails-pool';
 import {
+  ENGLISH_KIDS_MISSIONS,
   NEURO_AGE_BANDS,
   NEURO_EXECUTIVE_MISSIONS,
   NEURO_FOCUS_PROFILES,
@@ -84,7 +85,7 @@ export function TrilhasManager({
   const [applyingPoolKey, setApplyingPoolKey] = useState<string | null>(null);
   const [copiedHomeworkId, setCopiedHomeworkId] = useState<string | null>(null);
   const [mainTab, setMainTab] = useState<'evolucao' | 'atividades' | 'ficha' | 'catalogo'>('evolucao');
-  const [catType, setCatType] = useState<'todos' | 'neuro' | 'escolar' | 'perfis'>('todos');
+  const [catType, setCatType] = useState<'todos' | 'neuro' | 'escolar' | 'perfis' | 'ingles'>('todos');
   const [catSeries, setCatSeries] = useState<string>('todas');
   const [catComplexity, setCatComplexity] = useState<'todas' | 'iniciante' | 'intermediario' | 'avancado'>('todas');
   const [catSearch, setCatSearch] = useState('');
@@ -712,7 +713,7 @@ export function TrilhasManager({
                       const catalogRows: Array<{
                         uid: string;
                         lessonOrder: number;
-                        category: 'neuro' | 'escolar' | 'perfis';
+                        category: 'neuro' | 'escolar' | 'perfis' | 'ingles';
                         seriesLabel: string;
                         complexity: 'iniciante' | 'intermediario' | 'avancado';
                         mission: any;
@@ -764,12 +765,35 @@ export function TrilhasManager({
                         });
                       });
 
-                      const seriesOptions = Array.from(new Set(catalogRows.map((r) => r.seriesLabel)));
+                      ENGLISH_KIDS_MISSIONS.forEach((m, idx) => {
+                        catalogRows.push({
+                          uid: `eng-${m.id}`,
+                          lessonOrder: idx + 1,
+                          category: 'ingles',
+                          seriesLabel: 'Inglês Infantil · A1 Kids',
+                          complexity: idx < 2 ? 'iniciante' : idx === 2 ? 'intermediario' : 'avancado',
+                          mission: m,
+                        });
+                      });
+
+                      // Regra de validação em cascata: cada filtro só mostra opções válidas da seleção anterior
+                      const rowsByType =
+                        catType === 'todos' ? catalogRows : catalogRows.filter((r) => r.category === catType);
+                      const seriesOptions = Array.from(new Set(rowsByType.map((r) => r.seriesLabel)));
+                      const effectiveSeries = seriesOptions.includes(catSeries) ? catSeries : 'todas';
+
+                      const rowsBySeries =
+                        effectiveSeries === 'todas'
+                          ? rowsByType
+                          : rowsByType.filter((r) => r.seriesLabel === effectiveSeries);
+                      const availableComplexities = Array.from(new Set(rowsBySeries.map((r) => r.complexity)));
+                      const effectiveComplexity = availableComplexities.includes(catComplexity as any)
+                        ? catComplexity
+                        : 'todas';
+
                       const q = catSearch.trim().toLowerCase();
-                      const filteredRows = catalogRows.filter((r) => {
-                        if (catType !== 'todos' && r.category !== catType) return false;
-                        if (catSeries !== 'todas' && r.seriesLabel !== catSeries) return false;
-                        if (catComplexity !== 'todas' && r.complexity !== catComplexity) return false;
+                      const filteredRows = rowsBySeries.filter((r) => {
+                        if (effectiveComplexity !== 'todas' && r.complexity !== effectiveComplexity) return false;
                         if (q) {
                           const hay = `${r.mission.title} ${r.mission.subject || ''} ${r.mission.description || ''} ${r.seriesLabel}`.toLowerCase();
                           if (!hay.includes(q)) return false;
@@ -809,21 +833,29 @@ export function TrilhasManager({
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                               <select
                                 value={catType}
-                                onChange={(e) => setCatType(e.target.value as any)}
+                                onChange={(e) => {
+                                  setCatType(e.target.value as any);
+                                  setCatSeries('todas');
+                                  setCatComplexity('todas');
+                                }}
                                 className="h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
                               >
-                                <option value="todos">Tipo: Todos ({catalogRows.length})</option>
-                                <option value="neuro">🧠 Funções Executivas (Neuro)</option>
-                                <option value="escolar">📖 Currículo Escolar (1º ao 5º)</option>
-                                <option value="perfis">🎯 Perfis de Apoio (TDAH, etc.)</option>
+                                <option value="todos">Especialidade: Todas ({catalogRows.length})</option>
+                                <option value="neuro">🧠 Neuropsicopedagogia (12)</option>
+                                <option value="perfis">🎯 Psicopedagogia · Perfis</option>
+                                <option value="escolar">📖 Reforço Escolar (1º ao 5º)</option>
+                                <option value="ingles">🇬🇧 Inglês Infantil (A1 Kids)</option>
                               </select>
 
                               <select
-                                value={catSeries}
-                                onChange={(e) => setCatSeries(e.target.value)}
+                                value={effectiveSeries}
+                                onChange={(e) => {
+                                  setCatSeries(e.target.value);
+                                  setCatComplexity('todas');
+                                }}
                                 className="h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
                               >
-                                <option value="todas">Série / Faixa: Todas</option>
+                                <option value="todas">Módulo / Série: Todos ({seriesOptions.length})</option>
                                 {seriesOptions.map((opt) => (
                                   <option key={opt} value={opt}>
                                     {opt}
@@ -832,14 +864,20 @@ export function TrilhasManager({
                               </select>
 
                               <select
-                                value={catComplexity}
+                                value={effectiveComplexity}
                                 onChange={(e) => setCatComplexity(e.target.value as any)}
                                 className="h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
                               >
-                                <option value="todas">Complexidade: Todas</option>
-                                <option value="iniciante">🟢 Nível 1 · Iniciante</option>
-                                <option value="intermediario">🟡 Nível 2 · Intermediário</option>
-                                <option value="avancado">🔵 Nível 3 · Avançado</option>
+                                <option value="todas">Nível: Todos</option>
+                                {availableComplexities.includes('iniciante') && (
+                                  <option value="iniciante">🟢 Nível 1 · Iniciante</option>
+                                )}
+                                {availableComplexities.includes('intermediario') && (
+                                  <option value="intermediario">🟡 Nível 2 · Intermediário</option>
+                                )}
+                                {availableComplexities.includes('avancado') && (
+                                  <option value="avancado">🔵 Nível 3 · Avançado</option>
+                                )}
                               </select>
 
                               <input
