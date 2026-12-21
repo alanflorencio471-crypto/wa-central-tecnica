@@ -17,6 +17,7 @@ import {
   EXACT_TIME_SLOTS,
   PERIODS,
   PeriodId,
+  periodFromTime,
   buildDefaultWeeklySchedule,
   capacityForDatePeriod,
   formatDateLong,
@@ -120,6 +121,7 @@ export default function AvailabilityCalendarEditor({
     const freeHoursCount = closed
       ? 0
       : EXACT_TIME_SLOTS.filter((t) => {
+          if (!periods.includes(periodFromTime(t))) return false;
           if (blockedTimes.includes(t)) return false;
           return !orders.some((o) => {
             if (!o.scheduled_for || o.status === 'cancelada') return false;
@@ -379,7 +381,7 @@ export default function AvailabilityCalendarEditor({
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
-                  {EXACT_TIME_SLOTS.map((t) => {
+                  {EXACT_TIME_SLOTS.filter((t) => selEffective.periods.includes(periodFromTime(t))).map((t) => {
                     const bookedOrder = orders.find((o) => {
                       if (!o.scheduled_for || o.status === 'cancelada') return false;
                       const s = fromScheduledIso(o.scheduled_for);
