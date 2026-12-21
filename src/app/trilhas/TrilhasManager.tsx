@@ -640,88 +640,70 @@ export function TrilhasManager({
                 const nextInClass =
                   pendingRevs[0] || allMissions.find((m) => !m.completedAt) || allMissions[0] || null;
 
+                const doneCount = allMissions.filter((m) => Boolean(m.completedAt)).length;
+                const progressPct = allMissions.length > 0 ? Math.round((doneCount / allMissions.length) * 100) : 0;
+
                 return (
-                  <div className="bg-white border-2 border-emerald-700/30 rounded-2xl p-4 space-y-4 shadow-2xs">
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                      <div>
-                        <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200 mb-1">
-                          👩‍🏫 Sessão de Aula &amp; Dever de Casa
-                        </span>
-                        <h2 className="text-base font-bold text-slate-900">
-                          Aulas da Trilha de {selected.child_name}
-                        </h2>
-                        <p className="text-[11px] text-slate-600">
-                          Escolha uma atividade abaixo para <strong>fazer agora na aula junto com {selected.child_name}</strong> ou <strong>enviar de tarefa para casa</strong>.
-                        </p>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5 shadow-2xs">
+                    {/* Cabeçalho limpo e minimalista */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex items-center gap-2.5">
+                          <h2 className="text-lg font-bold text-slate-900 truncate">{selected.child_name}</h2>
+                          <span className="text-xs font-medium text-slate-500">
+                            {doneCount} de {allMissions.length} aulas ({progressPct}%)
+                          </span>
+                        </div>
+                        <div className="w-56 max-w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-emerald-600 transition-all"
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         {nextInClass && (
                           <a
                             href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(nextInClass.id)}&mode=aula`}
-                            className="h-10 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center gap-2 shadow-xs"
+                            className="h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
                           >
-                            <Play className="w-4 h-4 fill-current" />
-                            Iniciar Aula Agora ({nextInClass.title})
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                            Iniciar Próxima Aula
                           </a>
                         )}
                         <button
                           type="button"
                           onClick={() => sendHomeworkToParents()}
-                          className="h-10 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold inline-flex items-center gap-1.5"
+                          className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition"
                         >
-                          <Home className="w-3.5 h-3.5 text-emerald-700" />
-                          {copiedHomeworkId === 'all' ? 'Copiado p/ WhatsApp!' : 'Enviar Trilha p/ Casa'}
+                          <Home className="w-3.5 h-3.5 text-slate-500" />
+                          {copiedHomeworkId === 'all' ? 'Link copiado' : 'Enviar p/ Casa'}
                         </button>
                       </div>
                     </div>
 
-                    {/* BARRA DE 3 ABAS SIMPLES (1 ASSUNTO POR VEZ) */}
-                    <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-                      <button
-                        type="button"
-                        onClick={() => setMainTab('evolucao')}
-                        className={`h-10 px-4 rounded-xl text-xs font-bold transition ${
-                          mainTab === 'evolucao'
-                            ? 'bg-emerald-800 text-white shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        📊 1. Evolução &amp; Próximo Passo ({(selected.check_ins || []).length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMainTab('atividades')}
-                        className={`h-10 px-4 rounded-xl text-xs font-bold transition ${
-                          mainTab === 'atividades'
-                            ? 'bg-emerald-800 text-white shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        🎯 2. Atividades (Aula &amp; Casa) ({allMissions.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMainTab('ficha')}
-                        className={`h-10 px-4 rounded-xl text-xs font-bold transition ${
-                          mainTab === 'ficha'
-                            ? 'bg-emerald-800 text-white shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        📁 3. Ficha &amp; Níveis (N1–N5)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMainTab('catalogo')}
-                        className={`h-10 px-4 rounded-xl text-xs font-bold transition ${
-                          mainTab === 'catalogo'
-                            ? 'bg-emerald-800 text-white shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        📚 4. Catálogo &amp; Sequência de Aulas
-                      </button>
+                    {/* Abas horizontais limpas (estilo SaaS) */}
+                    <div className="flex items-center gap-6 border-b border-slate-200 overflow-x-auto">
+                      {[
+                        { id: 'evolucao' as const, label: 'Plano & Evolução' },
+                        { id: 'atividades' as const, label: `Atividades (${allMissions.length})` },
+                        { id: 'catalogo' as const, label: 'Catálogo' },
+                        { id: 'ficha' as const, label: 'Ficha & Níveis' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setMainTab(tab.id)}
+                          className={`pb-2.5 text-xs font-semibold whitespace-nowrap border-b-2 transition -mb-px ${
+                            mainTab === tab.id
+                              ? 'border-emerald-700 text-emerald-800'
+                              : 'border-transparent text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
                     </div>
 
                     {/* ABA 4: CATÁLOGO COMPLETO COM SEQUÊNCIA DE AULAS (AULA 1, 2, 3...) E FILTROS */}
@@ -947,215 +929,140 @@ export function TrilhasManager({
                       </div>
                     )}
 
-                    {mainTab === 'evolucao' && ((selected.check_ins || []).length > 0 || (selected.telemetry || []).length > 0) && (() => {
+                    {mainTab === 'evolucao' && allMissions.length > 0 && (() => {
                       const telList: any[] = Array.isArray(selected.telemetry) ? selected.telemetry : [];
                       const ciList: any[] = Array.isArray(selected.check_ins) ? selected.check_ins : [];
-                      const totalMissions = allMissions.length;
-                      const doneMissions = allMissions.filter((m) => Boolean(m.completedAt)).length;
+                      const nextIdx = allMissions.findIndex((m) => !m.completedAt);
                       const fastTotal = telList.filter((t) => t.isFastGuess).length;
-                      const totalSteps = telList.length;
                       const firstTryCount = telList.filter((t) => t.firstAttemptCorrect).length;
-                      const firstTryPct = totalSteps > 0 ? Math.round((firstTryCount / totalSteps) * 100) : 0;
+                      const firstTryPct = telList.length > 0 ? Math.round((firstTryCount / telList.length) * 100) : null;
 
-                      const teacherSummary =
-                        doneMissions >= totalMissions && totalMissions > 0
-                          ? `${selected.child_name} já concluiu todas as ${totalMissions} atividades desta trilha.`
-                          : `${selected.child_name} concluiu ${doneMissions} de ${totalMissions} atividades até agora.`;
-
-                      const teacherActionText =
-                        pendingRevs.length > 0
-                          ? `Próximo passo recomendado: fazer a revisão rápida de memória (${pendingRevs[0].title}) na próxima aula para fixar o que ela aprendeu.`
-                          : nextInClass
-                          ? `Próximo passo recomendado: aplicar "${nextInClass.title}" com ela na próxima aula ou enviar para fazer em casa.`
-                          : `Próximo passo recomendado: abrir a aba "2. Atividades" → "Repositório" para escolher a próxima trilha ou subir o nível.`;
+                      const months = [
+                        { num: 1, title: 'Mês 1 · Base Executiva', items: allMissions.slice(0, 4), offset: 0 },
+                        { num: 2, title: 'Mês 2 · Estratégia de Estudo', items: allMissions.slice(4, 8), offset: 4 },
+                        { num: 3, title: 'Mês 3 · Autonomia & Performance', items: allMissions.slice(8), offset: 8 },
+                      ].filter((g) => g.items.length > 0);
 
                       return (
-                        <div className="space-y-4">
-                          {/* CARTÃO 1: O QUE A PROFESSORA PRECISA FAZER AGORA */}
-                          <div className="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 space-y-2.5">
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                              👩‍🏫 Resumo para a Professora
-                            </p>
-                            <p className="text-sm font-bold text-slate-900">{teacherSummary}</p>
-                            <p className="text-xs text-slate-700 leading-relaxed">{teacherActionText}</p>
-                            <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
-                              <span className="px-2.5 py-1 rounded-full bg-white border border-emerald-200 font-semibold text-slate-800">
-                                Aproveitamento geral: <strong>{firstTryPct}%</strong> sem precisar repetir
+                        <div className="space-y-6">
+                          {/* Faixa discreta de resumo */}
+                          <div className="flex flex-wrap items-center justify-between gap-3 py-3 px-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                            <div className="flex flex-wrap items-center gap-4 text-slate-600">
+                              <span>
+                                Ritmo: <strong className="text-slate-900">1 aula/semana</strong> + revisão em casa
                               </span>
-                              {fastTotal > 0 ? (
-                                <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 font-semibold text-amber-900">
-                                  ⚠️ Sinal de pressa em {fastTotal} {fastTotal === 1 ? 'questão' : 'questões'} (trabalhar calma ao ler)
+                              {firstTryPct !== null && (
+                                <span>
+                                  Aproveitamento: <strong className="text-emerald-800">{firstTryPct}%</strong>
                                 </span>
-                              ) : (
-                                <span className="px-2.5 py-1 rounded-full bg-white border border-emerald-200 font-semibold text-emerald-800">
-                                  ✅ Respondeu com calma, sem chutes apressados
+                              )}
+                              {fastTotal > 0 && (
+                                <span className="text-amber-800 font-medium">
+                                  Atenção: pressa em {fastTotal} {fastTotal === 1 ? 'etapa' : 'etapas'}
                                 </span>
                               )}
                             </div>
+                            <button
+                              type="button"
+                              onClick={() => setMainTab('catalogo')}
+                              className="text-emerald-800 font-semibold hover:underline"
+                            >
+                              Customizar plano →
+                            </button>
                           </div>
 
-                          {/* CARTÃO 1B: PLANO SEMANAL AUTOMÁTICO (LINHA DO TEMPO DO TRIMESTRE) */}
-                          {allMissions.length > 0 && (() => {
-                            const nextIdx = allMissions.findIndex((m) => !m.completedAt);
-                            return (
-                              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div>
-                                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                                      🗓️ Plano Semanal Automático ({allMissions.length} semanas · ~{Math.max(1, Math.ceil(allMissions.length / 4))} {Math.ceil(allMissions.length / 4) === 1 ? 'mês' : 'meses'})
-                                    </h3>
-                                    <p className="text-[11px] text-slate-500">
-                                      Ritmo sugerido: <strong>1 aula/semana (10 min em sala) + Revisão D+1 em casa (5 min)</strong>. Adapta-se automaticamente ao que você customizar.
-                                    </p>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => setMainTab('catalogo')}
-                                    className="h-8 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-[11px] font-bold shrink-0"
-                                  >
-                                    ✏️ Trocar / Customizar Plano
-                                  </button>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                                  {allMissions.map((m, idx) => {
+                          {/* Linha do Tempo vertical única (sem duplicação) */}
+                          <div className="space-y-6">
+                            {months.map((group) => (
+                              <div key={group.num} className="space-y-2">
+                                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                  {group.title}
+                                </h3>
+                                <div className="border-l-2 border-slate-200 ml-2.5 pl-5 space-y-3">
+                                  {group.items.map((m, localIdx) => {
+                                    const idx = group.offset + localIdx;
                                     const isDone = Boolean(m.completedAt);
                                     const isCurrent = idx === nextIdx;
-                                    const monthNum = Math.floor(idx / 4) + 1;
+                                    const ci = [...ciList].reverse().find((c: any) => c.missionId === m.id);
+                                    const mTel = telList.filter((t) => t.missionId === m.id);
+                                    const mFirst = mTel.filter((t) => t.firstAttemptCorrect).length;
+                                    const mFast = mTel.filter((t) => t.isFastGuess).length;
+
+                                    let statusText = 'Planejada';
+                                    let statusTone = 'text-slate-400';
+                                    if (isDone) {
+                                      if (mTel.length > 0 && mFirst < mTel.length / 2) {
+                                        statusText = 'Reforçar em aula';
+                                        statusTone = 'text-rose-700';
+                                      } else if (mFast > 0 || (mTel.length > 0 && mFirst < mTel.length)) {
+                                        statusText = 'Concluída · atenção à pressa';
+                                        statusTone = 'text-amber-700';
+                                      } else {
+                                        statusText = 'Concluída · foi bem';
+                                        statusTone = 'text-emerald-700';
+                                      }
+                                    } else if (isCurrent) {
+                                      statusText = 'Aula atual';
+                                      statusTone = 'text-emerald-800';
+                                    }
+
                                     return (
                                       <div
                                         key={m.id}
-                                        className={`p-3 rounded-xl border text-xs space-y-1.5 transition ${
+                                        className={`relative rounded-xl p-3.5 border transition ${
                                           isCurrent
-                                            ? 'bg-emerald-50/80 border-emerald-400 ring-1 ring-emerald-300'
-                                            : isDone
-                                            ? 'bg-slate-50 border-slate-200 opacity-85'
-                                            : 'bg-white border-slate-200'
+                                            ? 'bg-emerald-50/50 border-emerald-300'
+                                            : 'bg-white border-slate-200/80'
                                         }`}
                                       >
-                                        <div className="flex items-center justify-between gap-1.5">
-                                          <span className="text-[10px] font-black uppercase text-slate-500">
-                                            Semana {idx + 1} · Mês {monthNum}
-                                          </span>
-                                          {isDone ? (
-                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                                              ✅ Feita
-                                            </span>
-                                          ) : isCurrent ? (
-                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-700 text-white">
-                                              👉 Aula Atual
-                                            </span>
-                                          ) : (
-                                            <span className="text-[10px] font-semibold text-slate-400">
-                                              ⏳ Planejada
-                                            </span>
-                                          )}
-                                        </div>
-                                        <p className="font-bold text-slate-900 leading-snug">
-                                          {m.badgeIcon || '✨'} {m.title}
-                                        </p>
-                                        {isCurrent && (
-                                          <div className="flex flex-wrap gap-1.5 pt-1">
-                                            <a
-                                              href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
-                                              className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold"
-                                            >
-                                              ▶ Fazer na Aula
-                                            </a>
-                                            <button
-                                              type="button"
-                                              onClick={() => sendHomeworkToParents(m)}
-                                              className="px-2.5 py-1 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-900 text-[11px] font-bold"
-                                            >
-                                              🏠 Mandar p/ Casa
-                                            </button>
+                                        <span
+                                          className={`w-3 h-3 rounded-full absolute -left-[27px] top-4 border-2 border-white ${
+                                            isDone
+                                              ? 'bg-emerald-600'
+                                              : isCurrent
+                                              ? 'bg-emerald-600 ring-4 ring-emerald-100'
+                                              : 'bg-slate-300'
+                                          }`}
+                                        />
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                          <div className="min-w-0 space-y-0.5">
+                                            <div className="flex items-center gap-2 text-[11px]">
+                                              <span className="font-semibold text-slate-400">Semana {idx + 1}</span>
+                                              <span className="text-slate-300">·</span>
+                                              <span className={`font-semibold ${statusTone}`}>{statusText}</span>
+                                            </div>
+                                            <p className="text-sm font-semibold text-slate-900">{m.title}</p>
+                                            {ci?.parentNote && (
+                                              <p className="text-xs text-slate-600 pt-1">{ci.parentNote}</p>
+                                            )}
                                           </div>
-                                        )}
+                                          <div className="flex items-center gap-2 shrink-0">
+                                            {isCurrent && (
+                                              <>
+                                                <a
+                                                  href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
+                                                  className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center"
+                                                >
+                                                  Iniciar
+                                                </a>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => sendHomeworkToParents(m)}
+                                                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
+                                                >
+                                                  Mandar p/ Casa
+                                                </button>
+                                              </>
+                                            )}
+                                          </div>
+                                        </div>
                                       </div>
                                     );
                                   })}
                                 </div>
                               </div>
-                            );
-                          })()}
-
-                          {/* CARTÃO 2: COMO FOI CADA ATIVIDADE (EM LINGUAGEM DE PROFESSORA) */}
-                          {ciList.length > 0 && (
-                            <div className="space-y-2">
-                              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                                Como {selected.child_name} se saiu em cada atividade ({ciList.length})
-                              </h3>
-                              <div className="space-y-2">
-                                {[...ciList].reverse().map((ci: any) => {
-                                  const mTel = telList.filter((t) => t.missionId === ci.missionId);
-                                  const mFirst = mTel.filter((t) => t.firstAttemptCorrect).length;
-                                  const mFast = mTel.filter((t) => t.isFastGuess).length;
-                                  const mHints = mTel.filter((t) => t.hintUsed).length;
-                                  const feeling = ci.childFeeling
-                                    ? CHILD_FEELING_META[ci.childFeeling as keyof typeof CHILD_FEELING_META]
-                                    : null;
-
-                                  let statusBadge = { label: '🟢 Foi bem', cls: 'bg-emerald-100 text-emerald-900' };
-                                  let humanReading = 'Concluiu com tranquilidade e boa compreensão.';
-                                  if (mTel.length > 0 && mFirst < mTel.length / 2) {
-                                    statusBadge = { label: '🔴 Reforçar em aula', cls: 'bg-rose-100 text-rose-900' };
-                                    humanReading =
-                                      'Teve dificuldade em mais da metade das etapas — vale retomar essa estratégia juntas na próxima aula.';
-                                  } else if (mFast > 0 || mHints > 0 || (mTel.length > 0 && mFirst < mTel.length)) {
-                                    statusBadge = { label: '🟡 Atenção', cls: 'bg-amber-100 text-amber-900' };
-                                    humanReading =
-                                      mFast > 0
-                                        ? 'Respondeu rápido demais em algum ponto — lembrar de ler a regra até o fim antes de escolher.'
-                                        : 'Precisou de ajuda/dica para concluir — está no caminho certo, vale reforçar o hábito.';
-                                  }
-
-                                  return (
-                                    <div
-                                      key={ci.id}
-                                      className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-1.5 text-xs"
-                                    >
-                                      <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <div className="flex items-center gap-2">
-                                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${statusBadge.cls}`}>
-                                            {statusBadge.label}
-                                          </span>
-                                          <strong className="text-slate-900 text-sm">{ci.missionTitle}</strong>
-                                        </div>
-                                        <span className="text-[11px] text-slate-400">
-                                          {ci.timestamp ? new Date(ci.timestamp).toLocaleDateString('pt-BR') : ''}
-                                        </span>
-                                      </div>
-                                      <p className="text-slate-700">{humanReading}</p>
-                                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                                        {feeling && (
-                                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                            Criança disse: {feeling.emoji} {feeling.label}
-                                          </span>
-                                        )}
-                                        {Array.isArray(ci.parentTags) &&
-                                          ci.parentTags.map((tag: any) => {
-                                            const pm = PARENT_TAG_META[tag as keyof typeof PARENT_TAG_META];
-                                            return pm ? (
-                                              <span
-                                                key={tag}
-                                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${pm.activeClass}`}
-                                              >
-                                                Família: {pm.emoji} {pm.label}
-                                              </span>
-                                            ) : null;
-                                          })}
-                                      </div>
-                                      {ci.parentNote && (
-                                        <p className="text-[11px] text-slate-700 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
-                                          <strong>Observação:</strong> {ci.parentNote}
-                                        </p>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
+                            ))}
+                          </div>
                         </div>
                       );
                     })()}
