@@ -648,6 +648,122 @@ export function TrilhasManager({
                       </div>
                     </div>
 
+                    {/* PAINEL DIRETO NO TOPO: EVOLUÇÃO, CORREÇÃO POR MISSÃO & PRÓXIMOS PASSOS */}
+                    {((selected.check_ins || []).length > 0 || (selected.telemetry || []).length > 0) && (() => {
+                      const telList: any[] = Array.isArray(selected.telemetry) ? selected.telemetry : [];
+                      const ciList: any[] = Array.isArray(selected.check_ins) ? selected.check_ins : [];
+                      const totalSteps = telList.length;
+                      const firstTryCount = telList.filter((t) => t.firstAttemptCorrect).length;
+                      const firstTryPct = totalSteps > 0 ? Math.round((firstTryCount / totalSteps) * 100) : 0;
+                      const fastGuesses = telList.filter((t) => t.isFastGuess).length;
+                      const hintsUsed = telList.filter((t) => t.hintUsed).length;
+
+                      return (
+                        <div className="p-4 rounded-2xl bg-emerald-50/70 border-2 border-emerald-200 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h3 className="text-sm font-bold text-emerald-950">
+                                📊 Evolução, Correção &amp; Próximos Passos de {selected.child_name}
+                              </h3>
+                              <p className="text-[11px] text-emerald-900/80">
+                                Resumo real do que já foi preenchido (acertos, impulsividade, dicas e registros da família).
+                              </p>
+                            </div>
+                            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-emerald-200 text-emerald-900">
+                              {ciList.length} {ciList.length === 1 ? 'sessão concluída' : 'sessões concluídas'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div className="bg-white rounded-xl p-2.5 border border-emerald-200">
+                              <div className="text-[10px] font-bold uppercase text-slate-500">Acerto de 1ª</div>
+                              <div className="text-lg font-black text-emerald-800">{firstTryPct}%</div>
+                              <div className="text-[10px] text-slate-500">{firstTryCount}/{totalSteps} etapas</div>
+                            </div>
+                            <div className="bg-white rounded-xl p-2.5 border border-emerald-200">
+                              <div className="text-[10px] font-bold uppercase text-slate-500">Chutes Rápidos</div>
+                              <div className="text-lg font-black text-amber-700">{fastGuesses}</div>
+                              <div className="text-[10px] text-slate-500">respostas &lt; 1,5s</div>
+                            </div>
+                            <div className="bg-white rounded-xl p-2.5 border border-emerald-200">
+                              <div className="text-[10px] font-bold uppercase text-slate-500">Uso de Dicas</div>
+                              <div className="text-lg font-black text-sky-800">{hintsUsed}</div>
+                              <div className="text-[10px] text-slate-500">buscou estratégia</div>
+                            </div>
+                            <div className="bg-white rounded-xl p-2.5 border border-emerald-200">
+                              <div className="text-[10px] font-bold uppercase text-slate-500">Selos / Figurinhas</div>
+                              <div className="text-lg font-black text-slate-900">{(selected.badges || []).length}</div>
+                              <div className="text-[10px] text-slate-500">conquistados</div>
+                            </div>
+                          </div>
+
+                          {/* Detalhamento por missão preenchida */}
+                          {ciList.length > 0 && (
+                            <div className="space-y-1.5">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-950">
+                                Como foi cada atividade preenchida:
+                              </p>
+                              <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                                {[...ciList].reverse().map((ci: any) => {
+                                  const mTel = telList.filter((t) => t.missionId === ci.missionId);
+                                  const mFirst = mTel.filter((t) => t.firstAttemptCorrect).length;
+                                  const mFast = mTel.filter((t) => t.isFastGuess).length;
+                                  const feeling = ci.childFeeling ? CHILD_FEELING_META[ci.childFeeling as keyof typeof CHILD_FEELING_META] : null;
+                                  return (
+                                    <div key={ci.id} className="bg-white rounded-xl p-2.5 border border-emerald-200/80 text-xs space-y-1">
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <strong className="text-slate-900">{ci.missionTitle}</strong>
+                                        <span className="text-[10px] text-slate-500">
+                                          {ci.timestamp ? new Date(ci.timestamp).toLocaleDateString('pt-BR') : ''}
+                                          {mTel.length > 0 ? ` · ${mFirst}/${mTel.length} de 1ª` : ''}
+                                          {mFast > 0 ? ` · ⚡ ${mFast} rápido(s)` : ''}
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        {feeling && (
+                                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                            {feeling.emoji} {feeling.label}
+                                          </span>
+                                        )}
+                                        {Array.isArray(ci.parentTags) &&
+                                          ci.parentTags.map((tag: any) => {
+                                            const pm = PARENT_TAG_META[tag as keyof typeof PARENT_TAG_META];
+                                            return pm ? (
+                                              <span key={tag} className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${pm.activeClass}`}>
+                                                {pm.emoji} {pm.label}
+                                              </span>
+                                            ) : null;
+                                          })}
+                                      </div>
+                                      {ci.parentNote && (
+                                        <p className="text-[11px] text-slate-700 bg-slate-50 rounded-lg px-2 py-1">
+                                          {ci.parentNote}
+                                        </p>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Próximos Passos recomendados */}
+                          {insights && insights.nextSteps.length > 0 && (
+                            <div className="bg-white rounded-xl p-3 border border-emerald-200 space-y-1">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+                                🧭 Próximos Passos recomendados:
+                              </p>
+                              <ul className="list-disc pl-4 text-xs text-slate-700 space-y-0.5">
+                                {insights.nextSteps.map((step, i) => (
+                                  <li key={i}>{step}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
                     {/* Revisões D+1 Pendentes */}
                     {pendingRevs.length > 0 && (
                       <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
