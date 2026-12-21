@@ -36,6 +36,7 @@ import {
 } from '@/lib/learning-trails-pool';
 import {
   NEURO_AGE_BANDS,
+  NEURO_EXECUTIVE_MISSIONS,
   NEURO_FOCUS_PROFILES,
   type NeuroAgeBand,
   type NeuroFocusProfile,
@@ -82,8 +83,34 @@ export function TrilhasManager({
   const [repoTab, setRepoTab] = useState<SchoolGradeKey | 'perfis'>('2_ano');
   const [applyingPoolKey, setApplyingPoolKey] = useState<string | null>(null);
   const [copiedHomeworkId, setCopiedHomeworkId] = useState<string | null>(null);
-  const [mainTab, setMainTab] = useState<'evolucao' | 'atividades' | 'ficha'>('evolucao');
+  const [mainTab, setMainTab] = useState<'evolucao' | 'atividades' | 'ficha' | 'catalogo'>('evolucao');
+  const [catType, setCatType] = useState<'todos' | 'neuro' | 'escolar' | 'perfis'>('todos');
+  const [catSeries, setCatSeries] = useState<string>('todas');
+  const [catComplexity, setCatComplexity] = useState<'todas' | 'iniciante' | 'intermediario' | 'avancado'>('todas');
+  const [catSearch, setCatSearch] = useState('');
+  const [addingCatalogId, setAddingCatalogId] = useState<string | null>(null);
   const [neuroAge, setNeuroAge] = useState<NeuroAgeBand>('8-9');
+
+  async function handleAddCatalogMission(mission: any) {
+    if (!selected) return;
+    setAddingCatalogId(mission.id);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/trilhas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'add_mission', trailId: selected.id, mission }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao adicionar atividade.');
+      setTrails((prev) => prev.map((t) => (t.id === json.trail.id ? json.trail : t)));
+      setFeedback(`"${mission.title}" adicionada à trilha de ${selected.child_name}!`);
+    } catch (e: any) {
+      setFeedback(e?.message || 'Erro ao adicionar atividade.');
+    } finally {
+      setAddingCatalogId(null);
+    }
+  }
   const [neuroFocus, setNeuroFocus] = useState<NeuroFocusProfile>('geral');
   const [applyingMatrix, setApplyingMatrix] = useState(false);
 
@@ -684,7 +711,209 @@ export function TrilhasManager({
                       >
                         📁 3. Ficha &amp; Níveis (N1–N5)
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setMainTab('catalogo')}
+                        className={`h-10 px-4 rounded-xl text-xs font-bold transition ${
+                          mainTab === 'catalogo'
+                            ? 'bg-emerald-800 text-white shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        📚 4. Catálogo &amp; Sequência de Aulas
+                      </button>
                     </div>
+
+                    {/* ABA 4: CATÁLOGO COMPLETO COM SEQUÊNCIA DE AULAS (AULA 1, 2, 3...) E FILTROS */}
+                    {mainTab === 'catalogo' && (() => {
+                      const existingIds = new Set(allMissions.map((m) => m.id));
+                      const catalogRows: Array<{
+                        uid: string;
+                        lessonOrder: number;
+                        category: 'neuro' | 'escolar' | 'perfis';
+                        seriesLabel: string;
+                        complexity: 'iniciante' | 'intermediario' | 'avancado';
+                        mission: any;
+                      }> = [];
+
+                      NEURO_EXECUTIVE_MISSIONS.forEach((m, idx) => {
+                        catalogRows.push({
+                          uid: `neuro-${m.id}`,
+                          lessonOrder: idx + 1,
+                          category: 'neuro',
+                          seriesLabel: '6–12 anos (Todas as séries)',
+                          complexity: idx < 2 ? 'iniciante' : idx < 4 ? 'intermediario' : 'avancado',
+                          mission: m,
+                        });
+                      });
+
+                      GRADE_CURRICULUM_POOL.forEach((g) => {
+                        const comp: 'iniciante' | 'intermediario' | 'avancado' =
+                          g.gradeKey === '1_ano' || g.gradeKey === '2_ano'
+                            ? 'iniciante'
+                            : g.gradeKey === '3_ano' || g.gradeKey === '4_ano'
+                            ? 'intermediario'
+                            : 'avancado';
+                        g.missions.forEach((m, idx) => {
+                          catalogRows.push({
+                            uid: `grade-${g.gradeKey}-${m.id}`,
+                            lessonOrder: idx + 1,
+                            category: 'escolar',
+                            seriesLabel: g.label,
+                            complexity: comp,
+                            mission: m,
+                          });
+                        });
+                      });
+
+                      TRAIL_PROFILES_POOL.forEach((p) => {
+                        p.missions.forEach((m, idx) => {
+                          catalogRows.push({
+                            uid: `profile-${p.key}-${m.id}`,
+                            lessonOrder: idx + 1,
+                            category: 'perfis',
+                            seriesLabel: p.label,
+                            complexity: idx === 0 ? 'iniciante' : 'intermediario',
+                            mission: m,
+                          });
+                        });
+                      });
+
+                      const seriesOptions = Array.from(new Set(catalogRows.map((r) => r.seriesLabel)));
+                      const q = catSearch.trim().toLowerCase();
+                      const filteredRows = catalogRows.filter((r) => {
+                        if (catType !== 'todos' && r.category !== catType) return false;
+                        if (catSeries !== 'todas' && r.seriesLabel !== catSeries) return false;
+                        if (catComplexity !== 'todas' && r.complexity !== catComplexity) return false;
+                        if (q) {
+                          const hay = `${r.mission.title} ${r.mission.subject || ''} ${r.mission.description || ''} ${r.seriesLabel}`.toLowerCase();
+                          if (!hay.includes(q)) return false;
+                        }
+                        return true;
+                      });
+
+                      const compBadge = (c: 'iniciante' | 'intermediario' | 'avancado') =>
+                        c === 'iniciante'
+                          ? { label: '🟢 Nível 1 · Iniciante', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' }
+                          : c === 'intermediario'
+                          ? { label: '🟡 Nível 2 · Intermediário', cls: 'bg-amber-50 text-amber-900 border-amber-200' }
+                          : { label: '🔵 Nível 3 · Avançado', cls: 'bg-sky-50 text-sky-900 border-sky-200' };
+
+                      return (
+                        <div className="space-y-4">
+                          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                            <div>
+                              <h3 className="text-sm font-bold text-slate-900">
+                                📚 Catálogo Completo &amp; Ordem Sugerida de Aplicação (Aula 1, 2, 3...)
+                              </h3>
+                              <p className="text-xs text-slate-600">
+                                Filtre por tipo, série/faixa ou complexidade, veja a ordem sugerida de aplicação e adicione em 1 clique na trilha de <strong>{selected.child_name}</strong>.
+                              </p>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                              <select
+                                value={catType}
+                                onChange={(e) => setCatType(e.target.value as any)}
+                                className="h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
+                              >
+                                <option value="todos">Tipo: Todos ({catalogRows.length})</option>
+                                <option value="neuro">🧠 Funções Executivas (Neuro)</option>
+                                <option value="escolar">📖 Currículo Escolar (1º ao 5º)</option>
+                                <option value="perfis">🎯 Perfis de Apoio (TDAH, etc.)</option>
+                              </select>
+
+                              <select
+                                value={catSeries}
+                                onChange={(e) => setCatSeries(e.target.value)}
+                                className="h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
+                              >
+                                <option value="todas">Série / Faixa: Todas</option>
+                                {seriesOptions.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+
+                              <select
+                                value={catComplexity}
+                                onChange={(e) => setCatComplexity(e.target.value as any)}
+                                className="h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
+                              >
+                                <option value="todas">Complexidade: Todas</option>
+                                <option value="iniciante">🟢 Nível 1 · Iniciante</option>
+                                <option value="intermediario">🟡 Nível 2 · Intermediário</option>
+                                <option value="avancado">🔵 Nível 3 · Avançado</option>
+                              </select>
+
+                              <input
+                                type="text"
+                                value={catSearch}
+                                onChange={(e) => setCatSearch(e.target.value)}
+                                placeholder="Buscar por tema ou habilidade..."
+                                className="h-9 px-3 rounded-xl border border-slate-300 bg-white text-slate-800"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="text-xs text-slate-500 font-semibold">
+                            Mostrando {filteredRows.length} atividades ordenadas pela sequência recomendada de aula:
+                          </div>
+
+                          <div className="space-y-2">
+                            {filteredRows.map((row) => {
+                              const alreadyIn = existingIds.has(row.mission.id);
+                              const cb = compBadge(row.complexity);
+                              return (
+                                <div
+                                  key={row.uid}
+                                  className="p-3.5 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                                >
+                                  <div className="space-y-1 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-black text-[10px] uppercase">
+                                        Aula {row.lessonOrder}
+                                      </span>
+                                      <span className={`px-2 py-0.5 rounded-full border font-bold text-[10px] ${cb.cls}`}>
+                                        {cb.label}
+                                      </span>
+                                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-[10px]">
+                                        {row.seriesLabel}
+                                      </span>
+                                      <span className="text-[10px] text-slate-400">
+                                        ~{row.mission.estimatedMinutes || 6} min
+                                      </span>
+                                    </div>
+                                    <p className="font-bold text-slate-900 text-sm">
+                                      {row.mission.badgeIcon || '✨'} {row.mission.title}
+                                    </p>
+                                    <p className="text-slate-600">{row.mission.description}</p>
+                                  </div>
+
+                                  <div className="shrink-0">
+                                    {alreadyIn ? (
+                                      <span className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                                        ✓ Já está na trilha
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        disabled={addingCatalogId === row.mission.id}
+                                        onClick={() => handleAddCatalogMission(row.mission)}
+                                        className="h-9 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold disabled:opacity-50"
+                                      >
+                                        {addingCatalogId === row.mission.id ? 'Adicionando...' : '+ Adicionar à Trilha'}
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* ABA 1: EVOLUÇÃO, CORREÇÃO POR MISSÃO & PRÓXIMOS PASSOS */}
                     {mainTab === 'evolucao' && ((selected.check_ins || []).length === 0 && (selected.telemetry || []).length === 0) && (
