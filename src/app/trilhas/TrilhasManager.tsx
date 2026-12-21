@@ -994,6 +994,91 @@ export function TrilhasManager({
                             </div>
                           </div>
 
+                          {/* CARTÃO 1B: PLANO SEMANAL AUTOMÁTICO (LINHA DO TEMPO DO TRIMESTRE) */}
+                          {allMissions.length > 0 && (() => {
+                            const nextIdx = allMissions.findIndex((m) => !m.completedAt);
+                            return (
+                              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div>
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                      🗓️ Plano Semanal Automático ({allMissions.length} semanas · ~{Math.max(1, Math.ceil(allMissions.length / 4))} {Math.ceil(allMissions.length / 4) === 1 ? 'mês' : 'meses'})
+                                    </h3>
+                                    <p className="text-[11px] text-slate-500">
+                                      Ritmo sugerido: <strong>1 aula/semana (10 min em sala) + Revisão D+1 em casa (5 min)</strong>. Adapta-se automaticamente ao que você customizar.
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setMainTab('catalogo')}
+                                    className="h-8 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-[11px] font-bold shrink-0"
+                                  >
+                                    ✏️ Trocar / Customizar Plano
+                                  </button>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                  {allMissions.map((m, idx) => {
+                                    const isDone = Boolean(m.completedAt);
+                                    const isCurrent = idx === nextIdx;
+                                    const monthNum = Math.floor(idx / 4) + 1;
+                                    return (
+                                      <div
+                                        key={m.id}
+                                        className={`p-3 rounded-xl border text-xs space-y-1.5 transition ${
+                                          isCurrent
+                                            ? 'bg-emerald-50/80 border-emerald-400 ring-1 ring-emerald-300'
+                                            : isDone
+                                            ? 'bg-slate-50 border-slate-200 opacity-85'
+                                            : 'bg-white border-slate-200'
+                                        }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-1.5">
+                                          <span className="text-[10px] font-black uppercase text-slate-500">
+                                            Semana {idx + 1} · Mês {monthNum}
+                                          </span>
+                                          {isDone ? (
+                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                              ✅ Feita
+                                            </span>
+                                          ) : isCurrent ? (
+                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-700 text-white">
+                                              👉 Aula Atual
+                                            </span>
+                                          ) : (
+                                            <span className="text-[10px] font-semibold text-slate-400">
+                                              ⏳ Planejada
+                                            </span>
+                                          )}
+                                        </div>
+                                        <p className="font-bold text-slate-900 leading-snug">
+                                          {m.badgeIcon || '✨'} {m.title}
+                                        </p>
+                                        {isCurrent && (
+                                          <div className="flex flex-wrap gap-1.5 pt-1">
+                                            <a
+                                              href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
+                                              className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold"
+                                            >
+                                              ▶ Fazer na Aula
+                                            </a>
+                                            <button
+                                              type="button"
+                                              onClick={() => sendHomeworkToParents(m)}
+                                              className="px-2.5 py-1 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-900 text-[11px] font-bold"
+                                            >
+                                              🏠 Mandar p/ Casa
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })()}
+
                           {/* CARTÃO 2: COMO FOI CADA ATIVIDADE (EM LINGUAGEM DE PROFESSORA) */}
                           {ciList.length > 0 && (
                             <div className="space-y-2">
