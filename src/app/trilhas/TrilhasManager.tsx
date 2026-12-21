@@ -82,6 +82,7 @@ export function TrilhasManager({
   const [repoTab, setRepoTab] = useState<SchoolGradeKey | 'perfis'>('2_ano');
   const [applyingPoolKey, setApplyingPoolKey] = useState<string | null>(null);
   const [copiedHomeworkId, setCopiedHomeworkId] = useState<string | null>(null);
+  const [mainTab, setMainTab] = useState<'evolucao' | 'atividades' | 'ficha'>('evolucao');
   const [neuroAge, setNeuroAge] = useState<NeuroAgeBand>('8-9');
   const [neuroFocus, setNeuroFocus] = useState<NeuroFocusProfile>('geral');
   const [applyingMatrix, setApplyingMatrix] = useState(false);
@@ -648,8 +649,63 @@ export function TrilhasManager({
                       </div>
                     </div>
 
-                    {/* PAINEL DIRETO NO TOPO: EVOLUÇÃO, CORREÇÃO POR MISSÃO & PRÓXIMOS PASSOS */}
-                    {((selected.check_ins || []).length > 0 || (selected.telemetry || []).length > 0) && (() => {
+                    {/* BARRA DE 3 ABAS SIMPLES (1 ASSUNTO POR VEZ) */}
+                    <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+                      <button
+                        type="button"
+                        onClick={() => setMainTab('evolucao')}
+                        className={`h-10 px-4 rounded-xl text-xs font-bold transition ${
+                          mainTab === 'evolucao'
+                            ? 'bg-emerald-800 text-white shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        📊 1. Evolução &amp; Próximo Passo ({(selected.check_ins || []).length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMainTab('atividades')}
+                        className={`h-10 px-4 rounded-xl text-xs font-bold transition ${
+                          mainTab === 'atividades'
+                            ? 'bg-emerald-800 text-white shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        🎯 2. Atividades (Aula &amp; Casa) ({allMissions.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMainTab('ficha')}
+                        className={`h-10 px-4 rounded-xl text-xs font-bold transition ${
+                          mainTab === 'ficha'
+                            ? 'bg-emerald-800 text-white shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        📁 3. Ficha &amp; Níveis (N1–N5)
+                      </button>
+                    </div>
+
+                    {/* ABA 1: EVOLUÇÃO, CORREÇÃO POR MISSÃO & PRÓXIMOS PASSOS */}
+                    {mainTab === 'evolucao' && ((selected.check_ins || []).length === 0 && (selected.telemetry || []).length === 0) && (
+                      <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
+                        <p className="text-sm font-bold text-slate-800">
+                          {selected.child_name} ainda não concluiu nenhuma atividade.
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Clique em <strong>Atividades (Aula &amp; Casa)</strong> para iniciar na aula ou enviar o link para os pais.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setMainTab('atividades')}
+                          className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
+                        >
+                          Ir para Atividades →
+                        </button>
+                      </div>
+                    )}
+
+                    {mainTab === 'evolucao' && ((selected.check_ins || []).length > 0 || (selected.telemetry || []).length > 0) && (() => {
                       const telList: any[] = Array.isArray(selected.telemetry) ? selected.telemetry : [];
                       const ciList: any[] = Array.isArray(selected.check_ins) ? selected.check_ins : [];
                       const totalSteps = telList.length;
@@ -765,7 +821,7 @@ export function TrilhasManager({
                     })()}
 
                     {/* Revisões D+1 Pendentes */}
-                    {pendingRevs.length > 0 && (
+                    {mainTab === 'evolucao' && pendingRevs.length > 0 && (
                       <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
                         <p className="text-[11px] font-bold text-amber-900">
                           ⚡ Revisões D+1 prontas para fazer (fixação de memória):
@@ -802,6 +858,7 @@ export function TrilhasManager({
                     )}
 
                     {/* Lista completa de Aulas / Missões do Aluno */}
+                    {mainTab === 'atividades' && (
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -911,12 +968,13 @@ export function TrilhasManager({
                         })}
                       </div>
                     </div>
+                    )}
                   </div>
                 );
               })()}
 
               {/* PILAR 1: REPOSITÓRIO CURRICULAR 1º AO 5º ANO + 5 PERFIS */}
-              {showPoolPanel && (
+              {mainTab === 'atividades' && showPoolPanel && (
                 <div className="bg-white border-2 border-emerald-200 rounded-2xl p-4 space-y-4">
                   {/* Matriz Neuropsicopedagógica (Faixa Etária × Perfil Cognitivo) */}
                   <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-3">
@@ -1322,7 +1380,7 @@ export function TrilhasManager({
                 </div>
               )}
 
-              {(() => {
+              {mainTab === 'ficha' && (() => {
                 const cust: any = customerList.find((c: any) => c.id === selected.customer_id);
                 const prof = cust?.metadata?.learning_profile;
                 const savedLong = cust?.metadata?.learning_longitudinal;
@@ -1563,6 +1621,7 @@ export function TrilhasManager({
               )}
 
               {/* Mapa de Aprendizagem & Próximos Passos */}
+              {mainTab === 'ficha' && (
               <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1637,9 +1696,10 @@ export function TrilhasManager({
                   </table>
                 </div>
               </div>
+              )}
 
               {/* Registros privados pós-sessão dos pais */}
-              {(selected.check_ins || []).length > 0 && (
+              {mainTab === 'ficha' && (selected.check_ins || []).length > 0 && (
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Registros Privados dos Pais (Pós-Sessão)
