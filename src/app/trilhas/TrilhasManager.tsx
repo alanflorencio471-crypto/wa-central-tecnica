@@ -708,112 +708,125 @@ export function TrilhasManager({
                     {mainTab === 'evolucao' && ((selected.check_ins || []).length > 0 || (selected.telemetry || []).length > 0) && (() => {
                       const telList: any[] = Array.isArray(selected.telemetry) ? selected.telemetry : [];
                       const ciList: any[] = Array.isArray(selected.check_ins) ? selected.check_ins : [];
+                      const totalMissions = allMissions.length;
+                      const doneMissions = allMissions.filter((m) => Boolean(m.completedAt)).length;
+                      const fastTotal = telList.filter((t) => t.isFastGuess).length;
                       const totalSteps = telList.length;
                       const firstTryCount = telList.filter((t) => t.firstAttemptCorrect).length;
                       const firstTryPct = totalSteps > 0 ? Math.round((firstTryCount / totalSteps) * 100) : 0;
-                      const fastGuesses = telList.filter((t) => t.isFastGuess).length;
-                      const hintsUsed = telList.filter((t) => t.hintUsed).length;
+
+                      const teacherSummary =
+                        doneMissions >= totalMissions && totalMissions > 0
+                          ? `${selected.child_name} já concluiu todas as ${totalMissions} atividades desta trilha.`
+                          : `${selected.child_name} concluiu ${doneMissions} de ${totalMissions} atividades até agora.`;
+
+                      const teacherActionText =
+                        pendingRevs.length > 0
+                          ? `Próximo passo recomendado: fazer a revisão rápida de memória (${pendingRevs[0].title}) na próxima aula para fixar o que ela aprendeu.`
+                          : nextInClass
+                          ? `Próximo passo recomendado: aplicar "${nextInClass.title}" com ela na próxima aula ou enviar para fazer em casa.`
+                          : `Próximo passo recomendado: abrir a aba "2. Atividades" → "Repositório" para escolher a próxima trilha ou subir o nível.`;
 
                       return (
-                        <div className="p-4 rounded-2xl bg-emerald-50/70 border-2 border-emerald-200 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <h3 className="text-sm font-bold text-emerald-950">
-                                📊 Evolução, Correção &amp; Próximos Passos de {selected.child_name}
-                              </h3>
-                              <p className="text-[11px] text-emerald-900/80">
-                                Resumo real do que já foi preenchido (acertos, impulsividade, dicas e registros da família).
-                              </p>
-                            </div>
-                            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-emerald-200 text-emerald-900">
-                              {ciList.length} {ciList.length === 1 ? 'sessão concluída' : 'sessões concluídas'}
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            <div className="bg-white rounded-xl p-2.5 border border-emerald-200">
-                              <div className="text-[10px] font-bold uppercase text-slate-500">Acerto de 1ª</div>
-                              <div className="text-lg font-black text-emerald-800">{firstTryPct}%</div>
-                              <div className="text-[10px] text-slate-500">{firstTryCount}/{totalSteps} etapas</div>
-                            </div>
-                            <div className="bg-white rounded-xl p-2.5 border border-emerald-200">
-                              <div className="text-[10px] font-bold uppercase text-slate-500">Chutes Rápidos</div>
-                              <div className="text-lg font-black text-amber-700">{fastGuesses}</div>
-                              <div className="text-[10px] text-slate-500">respostas &lt; 1,5s</div>
-                            </div>
-                            <div className="bg-white rounded-xl p-2.5 border border-emerald-200">
-                              <div className="text-[10px] font-bold uppercase text-slate-500">Uso de Dicas</div>
-                              <div className="text-lg font-black text-sky-800">{hintsUsed}</div>
-                              <div className="text-[10px] text-slate-500">buscou estratégia</div>
-                            </div>
-                            <div className="bg-white rounded-xl p-2.5 border border-emerald-200">
-                              <div className="text-[10px] font-bold uppercase text-slate-500">Selos / Figurinhas</div>
-                              <div className="text-lg font-black text-slate-900">{(selected.badges || []).length}</div>
-                              <div className="text-[10px] text-slate-500">conquistados</div>
+                        <div className="space-y-4">
+                          {/* CARTÃO 1: O QUE A PROFESSORA PRECISA FAZER AGORA */}
+                          <div className="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 space-y-2.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                              👩‍🏫 Resumo para a Professora
+                            </p>
+                            <p className="text-sm font-bold text-slate-900">{teacherSummary}</p>
+                            <p className="text-xs text-slate-700 leading-relaxed">{teacherActionText}</p>
+                            <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+                              <span className="px-2.5 py-1 rounded-full bg-white border border-emerald-200 font-semibold text-slate-800">
+                                Aproveitamento geral: <strong>{firstTryPct}%</strong> sem precisar repetir
+                              </span>
+                              {fastTotal > 0 ? (
+                                <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 font-semibold text-amber-900">
+                                  ⚠️ Sinal de pressa em {fastTotal} {fastTotal === 1 ? 'questão' : 'questões'} (trabalhar calma ao ler)
+                                </span>
+                              ) : (
+                                <span className="px-2.5 py-1 rounded-full bg-white border border-emerald-200 font-semibold text-emerald-800">
+                                  ✅ Respondeu com calma, sem chutes apressados
+                                </span>
+                              )}
                             </div>
                           </div>
 
-                          {/* Detalhamento por missão preenchida */}
+                          {/* CARTÃO 2: COMO FOI CADA ATIVIDADE (EM LINGUAGEM DE PROFESSORA) */}
                           {ciList.length > 0 && (
-                            <div className="space-y-1.5">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-950">
-                                Como foi cada atividade preenchida:
-                              </p>
-                              <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                            <div className="space-y-2">
+                              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                Como {selected.child_name} se saiu em cada atividade ({ciList.length})
+                              </h3>
+                              <div className="space-y-2">
                                 {[...ciList].reverse().map((ci: any) => {
                                   const mTel = telList.filter((t) => t.missionId === ci.missionId);
                                   const mFirst = mTel.filter((t) => t.firstAttemptCorrect).length;
                                   const mFast = mTel.filter((t) => t.isFastGuess).length;
-                                  const feeling = ci.childFeeling ? CHILD_FEELING_META[ci.childFeeling as keyof typeof CHILD_FEELING_META] : null;
+                                  const mHints = mTel.filter((t) => t.hintUsed).length;
+                                  const feeling = ci.childFeeling
+                                    ? CHILD_FEELING_META[ci.childFeeling as keyof typeof CHILD_FEELING_META]
+                                    : null;
+
+                                  let statusBadge = { label: '🟢 Foi bem', cls: 'bg-emerald-100 text-emerald-900' };
+                                  let humanReading = 'Concluiu com tranquilidade e boa compreensão.';
+                                  if (mTel.length > 0 && mFirst < mTel.length / 2) {
+                                    statusBadge = { label: '🔴 Reforçar em aula', cls: 'bg-rose-100 text-rose-900' };
+                                    humanReading =
+                                      'Teve dificuldade em mais da metade das etapas — vale retomar essa estratégia juntas na próxima aula.';
+                                  } else if (mFast > 0 || mHints > 0 || (mTel.length > 0 && mFirst < mTel.length)) {
+                                    statusBadge = { label: '🟡 Atenção', cls: 'bg-amber-100 text-amber-900' };
+                                    humanReading =
+                                      mFast > 0
+                                        ? 'Respondeu rápido demais em algum ponto — lembrar de ler a regra até o fim antes de escolher.'
+                                        : 'Precisou de ajuda/dica para concluir — está no caminho certo, vale reforçar o hábito.';
+                                  }
+
                                   return (
-                                    <div key={ci.id} className="bg-white rounded-xl p-2.5 border border-emerald-200/80 text-xs space-y-1">
+                                    <div
+                                      key={ci.id}
+                                      className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-1.5 text-xs"
+                                    >
                                       <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <strong className="text-slate-900">{ci.missionTitle}</strong>
-                                        <span className="text-[10px] text-slate-500">
+                                        <div className="flex items-center gap-2">
+                                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${statusBadge.cls}`}>
+                                            {statusBadge.label}
+                                          </span>
+                                          <strong className="text-slate-900 text-sm">{ci.missionTitle}</strong>
+                                        </div>
+                                        <span className="text-[11px] text-slate-400">
                                           {ci.timestamp ? new Date(ci.timestamp).toLocaleDateString('pt-BR') : ''}
-                                          {mTel.length > 0 ? ` · ${mFirst}/${mTel.length} de 1ª` : ''}
-                                          {mFast > 0 ? ` · ⚡ ${mFast} rápido(s)` : ''}
                                         </span>
                                       </div>
-                                      <div className="flex flex-wrap items-center gap-1.5">
+                                      <p className="text-slate-700">{humanReading}</p>
+                                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                                         {feeling && (
-                                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                            {feeling.emoji} {feeling.label}
+                                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                            Criança disse: {feeling.emoji} {feeling.label}
                                           </span>
                                         )}
                                         {Array.isArray(ci.parentTags) &&
                                           ci.parentTags.map((tag: any) => {
                                             const pm = PARENT_TAG_META[tag as keyof typeof PARENT_TAG_META];
                                             return pm ? (
-                                              <span key={tag} className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${pm.activeClass}`}>
-                                                {pm.emoji} {pm.label}
+                                              <span
+                                                key={tag}
+                                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${pm.activeClass}`}
+                                              >
+                                                Família: {pm.emoji} {pm.label}
                                               </span>
                                             ) : null;
                                           })}
                                       </div>
                                       {ci.parentNote && (
-                                        <p className="text-[11px] text-slate-700 bg-slate-50 rounded-lg px-2 py-1">
-                                          {ci.parentNote}
+                                        <p className="text-[11px] text-slate-700 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+                                          <strong>Observação:</strong> {ci.parentNote}
                                         </p>
                                       )}
                                     </div>
                                   );
                                 })}
                               </div>
-                            </div>
-                          )}
-
-                          {/* Próximos Passos recomendados */}
-                          {insights && insights.nextSteps.length > 0 && (
-                            <div className="bg-white rounded-xl p-3 border border-emerald-200 space-y-1">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
-                                🧭 Próximos Passos recomendados:
-                              </p>
-                              <ul className="list-disc pl-4 text-xs text-slate-700 space-y-0.5">
-                                {insights.nextSteps.map((step, i) => (
-                                  <li key={i}>{step}</li>
-                                ))}
-                              </ul>
                             </div>
                           )}
                         </div>
