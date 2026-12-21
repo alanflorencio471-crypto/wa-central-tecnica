@@ -184,6 +184,58 @@ export const NEURO_EXECUTIVE_MISSIONS: Mission[] = [
     ],
   },
   {
+    id: 'neuro-ciclo1-integrador',
+    title: 'Desafio do Ciclo 1: Parar, Olhar e Guardar',
+    subject: 'Integração · Módulo 1',
+    format: 'micropassos',
+    estimatedMinutes: 8,
+    badgeIcon: '🏆',
+    badgeName: 'Campeão do Ciclo 1',
+    cognitiveDomain: 'Integração: Controle Inibitório + Atenção Seletiva + Memória Operacional',
+    scientificBasis: 'Consolidação Integrada de Funções Executivas (PIAFEx · Diamond)',
+    schoolTransferTip:
+      'Conecta as Aulas 1, 2 e 3: antes de responder qualquer exercício na escola, pare 3 segundos (Aula 1), leia letra por letra (Aula 2) e guarde as duas partes do comando (Aula 3).',
+    description:
+      'Retoma e combina as 3 estratégias das Aulas 1, 2 e 3 em um único desafio de fechamento do primeiro mês.',
+    steps: [
+      {
+        id: 'nc1-1',
+        kind: 'choice',
+        contextText:
+          'CONEXÃO AULAS 1 + 3: Escolha o único animal que NÃO voa E que tem 4 patas.',
+        highlightWord: 'NÃO voa',
+        prompt: 'Qual opção obedece às DUAS regras ao mesmo tempo?',
+        options: ['Águia', 'Cachorro', 'Pinguim', 'Borboleta'],
+        correctIndex: 1,
+        hint: 'Pinguim não voa, mas tem 2 patas! Águia e Borboleta voam. Só um não voa e tem 4 patas.',
+        explanation:
+          'Show! Você usou o Freio da Aula 1 (NÃO voa) junto com a Memória de 2 regras da Aula 3 (4 patas) = Cachorro!',
+      },
+      {
+        id: 'nc1-2',
+        kind: 'visual_grid',
+        contextText:
+          'CONEXÃO AULA 2: Varredura linha por linha com palavras muito parecidas.',
+        highlightWord: 'pato',
+        prompt: 'Encontre APENAS os 3 cartões com a palavra exata "pato" (ignore bato, dato, palo e prato):',
+        gridItems: [
+          { id: 'c1', emoji: '🔎', label: 'bato', isTarget: false },
+          { id: 'c2', emoji: '🔎', label: 'pato', isTarget: true },
+          { id: 'c3', emoji: '🔎', label: 'palo', isTarget: false },
+          { id: 'c4', emoji: '🔎', label: 'dato', isTarget: false },
+          { id: 'c5', emoji: '🔎', label: 'prato', isTarget: false },
+          { id: 'c6', emoji: '🔎', label: 'pato', isTarget: true },
+          { id: 'c7', emoji: '🔎', label: 'pato', isTarget: true },
+          { id: 'c8', emoji: '🔎', label: 'bato', isTarget: false },
+          { id: 'c9', emoji: '🔎', label: 'palo', isTarget: false },
+        ],
+        hint: 'Olhe a 1ª letra (p) e a 3ª letra (t), sem confundir com "prato" que tem um r no meio.',
+        explanation:
+          'Ciclo 1 dominado! Você combinou freio, varredura organizada e memória de regras com maestria.',
+      },
+    ],
+  },
+  {
     id: 'neuro-flexibilidade-regras',
     title: 'Troca de Marcha: Mudança de Regra',
     subject: 'Flexibilidade Cognitiva',
@@ -362,6 +414,265 @@ export const NEURO_EXECUTIVE_MISSIONS: Mission[] = [
       },
     ],
   },
+  {
+    id: 'neuro-ciclo2-estrategista',
+    title: 'Desafio do Ciclo 2: Estrategista de Prova',
+    subject: 'Integração · Módulo 2',
+    format: 'narrativa',
+    estimatedMinutes: 8,
+    badgeIcon: '🏆',
+    badgeName: 'Estrategista do Ciclo 2',
+    cognitiveDomain: 'Integração: Flexibilidade + Decodificação de Enunciados + Planejamento',
+    scientificBasis: 'Autorregulação da Aprendizagem (Barry Zimmerman) · Metacognição (Flavell)',
+    schoolTransferTip:
+      'Conecta as Aulas 5, 6 e 7: em uma prova, limpe a mente entre uma questão e outra (Aula 5), ache o verbo do comando (Aula 6) e revise no final (Aula 7).',
+    description:
+      'Retoma as Aulas 5, 6 e 7 simulando situações reais de prova com mudança de regra e enunciados com pegadinha.',
+    steps: [
+      {
+        id: 'nc2-1',
+        kind: 'choice',
+        contextText:
+          'Enunciado de prova:\n"Em uma caixa azul comprada na terça-feira havia 12 lápis. Ana emprestou 4 lápis para o amigo e guardou o estojo na mochila. Quantos lápis ficaram na caixa?"',
+        highlightWord: 'ficaram na caixa',
+        prompt: 'Usando o protocolo STOP·VERBO·DADOS: quais são os ÚNICOS dois dados necessários para resolver?',
+        options: [
+          'Cor azul e terça-feira',
+          '12 lápis e 4 lápis emprestados',
+          'Nome da Ana e a mochila',
+          'Terça-feira e o estojo',
+        ],
+        correctIndex: 1,
+        hint: 'Ignore os enfeites (cor, dia da semana, mochila). Foque apenas nos números ligados aos lápis da caixa.',
+        explanation:
+          'Perfeito! Filtrar o que importa (12 e 4) deixa qualquer problema de escola muito mais leve e claro.',
+      },
+      {
+        id: 'nc2-2',
+        kind: 'choice',
+        contextText:
+          'TROCA DE MARCHA (AULA 5): Na questão anterior você filtrou números. Agora a regra mudou: escolha a ÚNICA palavra que indica uma AÇÃO (verbo).',
+        highlightWord: 'AÇÃO',
+        prompt: 'Qual palavra representa uma AÇÃO?',
+        options: ['Caderno', 'Borracha', 'Correr', 'Mochila'],
+        correctIndex: 2,
+        hint: 'Caderno, Borracha e Mochila são objetos. Qual deles é algo que alguém FAZ?',
+        explanation:
+          'Excelente fechamento do Ciclo 2! Você trocou de critério rápido e aplicou o protocolo completo.',
+      },
+    ],
+  },
+  {
+    id: 'neuro-gestao-tempo',
+    title: 'Radar do Tempo: Estimar e Quebrar Tarefas Grandes',
+    subject: 'Gestão de Tempo',
+    format: 'micropassos',
+    estimatedMinutes: 7,
+    badgeIcon: '⏱️',
+    badgeName: 'Mestre do Tempo',
+    cognitiveDomain: 'Estimativa de Tempo & Iniciação de Tarefas Complexas',
+    scientificBasis: 'Smart but Scattered (Peg Dawson & Richard Guare)',
+    schoolTransferTip:
+      'Antes de começar um trabalho grande da escola, pergunte: "Quanto tempo leva o primeiro pedaço?" e comece só por 10 minutos.',
+    description:
+      'Ensina a vencer a procrastinação quebrando tarefas que parecem enormes em blocos curtos e previsíveis.',
+    steps: [
+      {
+        id: 'ngt-1',
+        kind: 'choice',
+        contextText:
+          'Você tem um trabalho de ciências para entregar na sexta-feira e hoje é segunda. Só de pensar no trabalho inteiro dá vontade de adiar.',
+        highlightWord: 'segunda',
+        prompt: 'Qual plano usa melhor o Radar do Tempo sem deixar acumular?',
+        options: [
+          'Deixar tudo para quinta-feira às 22h',
+          'Fazer 15 min na segunda (escolher o tema), 15 min na terça (pesquisar), 15 min na quarta (montar) e 10 min na quinta (revisar)',
+          'Tentar fazer tudo sem parar na segunda até chorar de cansaço',
+          'Esquecer do trabalho até a professora cobrar',
+        ],
+        correctIndex: 1,
+        hint: 'Quebrar um projeto grande em micro-blocos de 15 minutos por dia tira o peso e melhora a qualidade.',
+        explanation:
+          'Isso! O cérebro tem medo de tarefas gigantes, mas aceita super bem blocos curtos de 15 minutos.',
+      },
+      {
+        id: 'ngt-2',
+        kind: 'choice',
+        contextText:
+          'Você tem 20 minutos livres antes do jantar e 2 tarefas: (A) Guardar 3 cadernos na mochila (2 min) e (B) Ler um livro de 150 páginas.',
+        highlightWord: '20 minutos',
+        prompt: 'Qual escolha mostra boa noção de tempo?',
+        options: [
+          'Tentar ler o livro inteiro de 150 páginas em 20 minutos',
+          'Guardar os 3 cadernos (2 min) e ler 1 capítulo curto com calma nos 15 minutos restantes',
+          'Não fazer nenhuma das duas porque não dá para ler o livro todo',
+          'Ficar olhando o relógio sem começar nada',
+        ],
+        correctIndex: 1,
+        hint: 'Estimar o que cabe no tempo real evita frustração e gera sensação de dever cumprido!',
+        explanation:
+          'Mandou bem! Saber o que cabe em 20 minutos é uma habilidade executiva que ajuda a vida inteira.',
+      },
+    ],
+  },
+  {
+    id: 'neuro-organizar-ideias',
+    title: 'Mapa em 3 Blocos: Organizar Ideias Antes de Escrever',
+    subject: 'Organização Mental',
+    format: 'narrativa',
+    estimatedMinutes: 7,
+    badgeIcon: '🧩',
+    badgeName: 'Arquiteto de Ideias',
+    cognitiveDomain: 'Planejamento Verbal & Organização de Pensamento (Início · Meio · Fim)',
+    scientificBasis: 'Estratégias de Autorregulação na Escrita (Graham & Harris — SRSD)',
+    schoolTransferTip:
+      'Antes de escrever uma redação ou resposta longa na escola, faça 3 palavras-chave no rascunho: 1) Começo, 2) Problema/Meio, 3) Fechamento.',
+    description:
+      'Ensina a estruturar o pensamento em 3 blocos antes de escrever, vencendo o travamento da folha em branco.',
+    steps: [
+      {
+        id: 'noi-1',
+        kind: 'sequence',
+        contextText:
+          'Para contar uma história ou explicar um assunto sem se perder, organize os 3 blocos no rascunho na ordem certa:',
+        highlightWord: '3 blocos',
+        prompt: 'Toque nos 3 blocos na ordem ideal para planejar qualquer texto:',
+        sequenceItems: [
+          { id: 'ini', emoji: '1️⃣', label: 'Início: quem participa e onde está' },
+          { id: 'meio', emoji: '2️⃣', label: 'Meio: o que aconteceu / qual o desafio' },
+          { id: 'fim', emoji: '3️⃣', label: 'Fim: como resolveu e o que aprendeu' },
+        ],
+        correctOrder: ['ini', 'meio', 'fim'],
+        hint: 'Primeiro apresentamos o cenário (Início), depois o acontecimento principal (Meio) e por último a conclusão (Fim).',
+        explanation:
+          'Perfeito! Com esses 3 blocos prontos na cabeça, a folha em branco nunca mais assusta.',
+      },
+      {
+        id: 'noi-2',
+        kind: 'choice',
+        contextText:
+          'A professora pediu: "Explique por que é importante beber água." O aluno travou e não sabe como começar a frase.',
+        highlightWord: 'travou',
+        prompt: 'Qual é o melhor truque para destravar a escrita?',
+        options: [
+          'Ficar parado olhando a folha até acabar a aula',
+          'Usar as próprias palavras da pergunta para começar: "É importante beber água porque..."',
+          'Escrever uma palavra solta sem explicar nada',
+          'Copiar a resposta do colega sem entender',
+        ],
+        correctIndex: 1,
+        hint: 'A própria pergunta já dá o começo da resposta pronto!',
+        explanation:
+          'Truque de ouro! Reaproveitar o começo da pergunta destrava a escrita em segundos em qualquer matéria.',
+      },
+    ],
+  },
+  {
+    id: 'neuro-detetive-erro',
+    title: 'Detetive do Próprio Erro: Revisão Inteligente',
+    subject: 'Automonitoramento',
+    format: 'visual',
+    estimatedMinutes: 7,
+    badgeIcon: '🔍',
+    badgeName: 'Detetive Atento',
+    cognitiveDomain: 'Automonitoramento & Análise Construtiva do Erro',
+    scientificBasis: 'Metacognição & Calibração de Erro (Flavell · Zimmerman)',
+    schoolTransferTip:
+      'Quando corrigir uma lição ou prova, pergunte: "Esse erro foi por pressa, por pular uma palavra ou porque ainda não sei a regra?"',
+    description:
+      'Transforma o erro em pista de melhoria: ensina a encontrar detalhes errados e diagnosticar como evitar na próxima vez.',
+    steps: [
+      {
+        id: 'nde-1',
+        kind: 'choice',
+        contextText:
+          'Pedro leu a conta "15 - 3" correndo e escreveu "18" porque somou sem ver o sinal de menos.',
+        highlightWord: 'sinal de menos',
+        prompt: 'Como Detetive do Erro, qual foi a causa real desse erro do Pedro?',
+        options: [
+          'Ele não sabe fazer conta nenhuma',
+          'Erro de pressa/atenção: não checou o sinal antes de calcular',
+          'A conta estava impossível',
+          'Faltou escrever mais bonito',
+        ],
+        correctIndex: 1,
+        hint: 'Ele sabia calcular, mas não olhou o sinal (-) com calma antes de começar.',
+        explanation:
+          'Exato! Quando a gente descobre que o erro foi "não olhei o sinal", sabe exatamente o que melhorar da próxima vez — sem desanimar!',
+      },
+      {
+        id: 'nde-2',
+        kind: 'choice',
+        contextText:
+          'Na revisão final de uma frase escrita no caderno: "O gato subiu na arvores."',
+        highlightWord: 'revisão final',
+        prompt: 'Qual detalhe o Detetive Atento encontra e corrige antes de entregar?',
+        options: [
+          'Está tudo perfeito',
+          'Faltou concordar "na árvore" (singular) com acento agudo em árvore',
+          'Deveria apagar a frase inteira',
+          'Faltou trocar gato por cachorro',
+        ],
+        correctIndex: 1,
+        hint: 'Leia em voz baixa: "na arvores" soa estranho — o certo é "na árvore".',
+        explanation:
+          'Excelente! Ler a própria resposta em voz baixa durante a revisão faz o ouvido pegar erros que o olho pulou.',
+      },
+    ],
+  },
+  {
+    id: 'neuro-ciclo3-piloto-autonomo',
+    title: 'Desafio Final do Trimestre: Piloto Autônomo',
+    subject: 'Integração · Módulo 3',
+    format: 'micropassos',
+    estimatedMinutes: 9,
+    badgeIcon: '🎓',
+    badgeName: 'Piloto Autônomo',
+    cognitiveDomain: 'Integração Completa das 12 Aulas de Funções Executivas e Metacognição',
+    scientificBasis: 'Síntese Executiva & Transferência Escolar (Diamond · Dawson & Guare · Zimmerman)',
+    schoolTransferTip:
+      'Parabéns por completar o ciclo de 12 aulas! Agora a criança tem o kit completo: Freio, Varredura, Memória, Flexibilidade, STOP·VERBO·DADOS, Plano de Voo e Revisão.',
+    description:
+      'Missão final de formatura do trimestre que integra todas as estratégias aprendidas da Aula 1 à Aula 11.',
+    steps: [
+      {
+        id: 'nc3-1',
+        kind: 'sequence',
+        contextText:
+          'Você está diante de uma questão difícil na prova da escola. Monte o roteiro completo de um Piloto Autônomo:',
+        highlightWord: 'Piloto Autônomo',
+        prompt: 'Toque nos 4 passos na ordem ideal para resolver qualquer questão difícil:',
+        sequenceItems: [
+          { id: 'p1', emoji: '🛑', label: '1. Parar 3s e respirar (Freio)' },
+          { id: 'p2', emoji: '🧭', label: '2. Achar o verbo e os dados úteis' },
+          { id: 'p3', emoji: '✏️', label: '3. Resolver com calma passo a passo' },
+          { id: 'p4', emoji: '🔍', label: '4. Conferir sinal e comando no final' },
+        ],
+        correctOrder: ['p1', 'p2', 'p3', 'p4'],
+        hint: 'Primeiro freia a pressa, depois entende o comando, executa com calma e por fim revisa!',
+        explanation:
+          'Sensacional! Esse roteiro de 4 passos funciona em qualquer matéria, em qualquer escola, para a vida toda.',
+      },
+      {
+        id: 'nc3-2',
+        kind: 'choice',
+        contextText:
+          'DESAFIO FINAL COM REGRA DUPLA: Escolha a única estratégia que ajuda o cérebro a aprender DE VERDADE e que NÃO depende de sorte:',
+        highlightWord: 'NÃO depende',
+        prompt: 'Qual opção resume o segredo de quem aprende melhor?',
+        options: [
+          'Chutar rápido para acabar primeiro',
+          'Estudar um pouquinho por dia, usar estratégias de organização e revisar com calma',
+          'Estudar só na véspera com sono',
+          'Desistir na primeira vez que erra',
+        ],
+        correctIndex: 1,
+        hint: 'Lembre de tudo que treinamos nas 12 aulas: calma, blocos curtos, organização e revisão!',
+        explanation:
+          '🎓 PARABÉNS! Você concluiu a Trilha Completa de 12 Aulas de Funções Executivas e conquistou o selo Piloto Autônomo!',
+      },
+    ],
+  },
 ];
 
 export type NeuroAgeBand = '6-7' | '8-9' | '10-12';
@@ -416,41 +727,71 @@ const PROFILE_ORDER: Record<NeuroFocusProfile, string[]> = {
     'neuro-inibitorio-freio',
     'neuro-atencao-varredura',
     'neuro-memoria-operacional',
+    'neuro-ciclo1-integrador',
     'neuro-flexibilidade-regras',
     'neuro-protocolo-comando',
     'neuro-planejamento-estudo',
+    'neuro-ciclo2-estrategista',
+    'neuro-gestao-tempo',
+    'neuro-organizar-ideias',
+    'neuro-detetive-erro',
+    'neuro-ciclo3-piloto-autonomo',
   ],
   impulsividade: [
     'neuro-inibitorio-freio',
+    'neuro-detetive-erro',
     'neuro-planejamento-estudo',
+    'neuro-ciclo1-integrador',
     'neuro-protocolo-comando',
     'neuro-flexibilidade-regras',
+    'neuro-gestao-tempo',
+    'neuro-ciclo2-estrategista',
     'neuro-atencao-varredura',
     'neuro-memoria-operacional',
+    'neuro-organizar-ideias',
+    'neuro-ciclo3-piloto-autonomo',
   ],
   desatencao: [
     'neuro-atencao-varredura',
     'neuro-memoria-operacional',
     'neuro-protocolo-comando',
+    'neuro-ciclo1-integrador',
     'neuro-inibitorio-freio',
+    'neuro-detetive-erro',
     'neuro-planejamento-estudo',
+    'neuro-ciclo2-estrategista',
     'neuro-flexibilidade-regras',
+    'neuro-gestao-tempo',
+    'neuro-organizar-ideias',
+    'neuro-ciclo3-piloto-autonomo',
   ],
   rigidez: [
     'neuro-flexibilidade-regras',
     'neuro-planejamento-estudo',
+    'neuro-gestao-tempo',
+    'neuro-ciclo1-integrador',
+    'neuro-organizar-ideias',
     'neuro-inibitorio-freio',
     'neuro-memoria-operacional',
+    'neuro-ciclo2-estrategista',
     'neuro-protocolo-comando',
     'neuro-atencao-varredura',
+    'neuro-detetive-erro',
+    'neuro-ciclo3-piloto-autonomo',
   ],
   interpretacao: [
     'neuro-protocolo-comando',
+    'neuro-organizar-ideias',
     'neuro-memoria-operacional',
+    'neuro-ciclo1-integrador',
     'neuro-atencao-varredura',
+    'neuro-detetive-erro',
     'neuro-inibitorio-freio',
+    'neuro-ciclo2-estrategista',
     'neuro-flexibilidade-regras',
     'neuro-planejamento-estudo',
+    'neuro-gestao-tempo',
+    'neuro-ciclo3-piloto-autonomo',
   ],
 };
 

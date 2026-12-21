@@ -741,8 +741,13 @@ export function TrilhasManager({
                           uid: `neuro-${m.id}`,
                           lessonOrder: idx + 1,
                           category: 'neuro',
-                          seriesLabel: '6–12 anos (Todas as séries)',
-                          complexity: idx < 2 ? 'iniciante' : idx < 4 ? 'intermediario' : 'avancado',
+                          seriesLabel:
+                            idx < 4
+                              ? 'Módulo 1 · Base Executiva (Aulas 1–4)'
+                              : idx < 8
+                              ? 'Módulo 2 · Estratégia de Estudo (Aulas 5–8)'
+                              : 'Módulo 3 · Autonomia & Performance (Aulas 9–12)',
+                          complexity: idx < 4 ? 'iniciante' : idx < 8 ? 'intermediario' : 'avancado',
                           mission: m,
                         });
                       });
@@ -800,13 +805,23 @@ export function TrilhasManager({
                       return (
                         <div className="space-y-4">
                           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                            <div>
-                              <h3 className="text-sm font-bold text-slate-900">
-                                📚 Catálogo Completo &amp; Ordem Sugerida de Aplicação (Aula 1, 2, 3...)
-                              </h3>
-                              <p className="text-xs text-slate-600">
-                                Filtre por tipo, série/faixa ou complexidade, veja a ordem sugerida de aplicação e adicione em 1 clique na trilha de <strong>{selected.child_name}</strong>.
-                              </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <h3 className="text-sm font-bold text-slate-900">
+                                  📚 Catálogo Completo &amp; Ordem Sugerida de Aplicação (Aula 1 a 12)
+                                </h3>
+                                <p className="text-xs text-slate-600">
+                                  Filtre por tipo, módulo/série ou complexidade, veja a sequência conectada e adicione em 1 clique na trilha de <strong>{selected.child_name}</strong>.
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={applyingMatrix}
+                                onClick={handleApplyNeuroMatrix}
+                                className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0 disabled:opacity-50"
+                              >
+                                {applyingMatrix ? 'Carregando...' : '⚡ Carregar Trilha Completa (12 Aulas)'}
+                              </button>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
