@@ -748,13 +748,9 @@ export function TrilhasManager({
                       });
 
                       GRADE_CURRICULUM_POOL.forEach((g) => {
-                        const comp: 'iniciante' | 'intermediario' | 'avancado' =
-                          g.gradeKey === '1_ano' || g.gradeKey === '2_ano'
-                            ? 'iniciante'
-                            : g.gradeKey === '3_ano' || g.gradeKey === '4_ano'
-                            ? 'intermediario'
-                            : 'avancado';
                         g.missions.forEach((m, idx) => {
+                          const comp: 'iniciante' | 'intermediario' | 'avancado' =
+                            idx === 0 ? 'iniciante' : idx === 1 ? 'intermediario' : 'avancado';
                           catalogRows.push({
                             uid: `grade-${g.gradeKey}-${m.id}`,
                             lessonOrder: idx + 1,
@@ -768,12 +764,14 @@ export function TrilhasManager({
 
                       TRAIL_PROFILES_POOL.forEach((p) => {
                         p.missions.forEach((m, idx) => {
+                          const comp: 'iniciante' | 'intermediario' | 'avancado' =
+                            idx === 0 ? 'iniciante' : idx === 1 ? 'intermediario' : 'avancado';
                           catalogRows.push({
                             uid: `profile-${p.key}-${m.id}`,
                             lessonOrder: idx + 1,
                             category: 'perfis',
                             seriesLabel: p.title,
-                            complexity: idx === 0 ? 'iniciante' : 'intermediario',
+                            complexity: comp,
                             mission: m,
                           });
                         });
