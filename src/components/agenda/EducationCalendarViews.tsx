@@ -140,13 +140,17 @@ export function EducationCalendarViews({
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {EXACT_TIME_SLOTS.map((slotTime) => {
+            {EXACT_TIME_SLOTS.filter((slotTime) => {
+              const pId = periodFromTime(slotTime);
+              const periodOpen = activePeriods.includes(pId);
+              const hasOrder = dayItems.some((x) => x.time === slotTime);
+              return periodOpen || hasOrder;
+            }).map((slotTime) => {
               const pId = periodFromTime(slotTime);
               const periodOpen = activePeriods.includes(pId);
               const isBlocked = !periodOpen || blockedTimes.includes(slotTime);
-              const maxCap = isBlocked ? 0 : Math.max(1, capacityForDatePeriod(selectedDay, pId, agendaConfig));
               const atSlot = dayItems.filter((x) => x.time === slotTime);
-              const freeVagas = Math.max(0, maxCap - atSlot.length);
+              const freeVagas = isBlocked ? 0 : Math.max(0, 1 - atSlot.length);
 
               return (
                 <div
@@ -161,18 +165,16 @@ export function EducationCalendarViews({
                     </span>
 
                     {isBlocked ? (
-                      <span className="text-[11px] font-semibold text-slate-400">Horário bloqueado / fechado</span>
+                      <span className="text-[11px] font-semibold text-slate-400">Horário bloqueado</span>
                     ) : (
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                           freeVagas > 0
                             ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-amber-50 text-amber-900 border-amber-200'
+                            : 'bg-sky-50 text-sky-900 border-sky-200'
                         }`}
                       >
-                        {freeVagas > 0
-                          ? `${freeVagas} ${freeVagas === 1 ? 'vaga livre' : 'vagas livres'} (máx. ${maxCap})`
-                          : `Lotado (${atSlot.length}/${maxCap})`}
+                        {freeVagas > 0 ? 'Livre' : 'Ocupado'}
                       </span>
                     )}
 
