@@ -90,7 +90,39 @@ export function TrilhasManager({
   const [catComplexity, setCatComplexity] = useState<'todas' | 'iniciante' | 'intermediario' | 'avancado'>('todas');
   const [catSearch, setCatSearch] = useState('');
   const [addingCatalogId, setAddingCatalogId] = useState<string | null>(null);
+  const [applyingBatch, setApplyingBatch] = useState(false);
   const [neuroAge, setNeuroAge] = useState<NeuroAgeBand>('8-9');
+
+  async function handleApplyFilteredBatch(missionsToApply: any[], replace = false) {
+    if (!selected || missionsToApply.length === 0) return;
+    setApplyingBatch(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/trilhas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'apply_mission_batch',
+          trailId: selected.id,
+          missions: missionsToApply,
+          replace,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao aplicar sequência de aulas.');
+      setTrails((prev) => prev.map((t) => (t.id === json.trail.id ? json.trail : t)));
+      setFeedback(
+        replace
+          ? `Plano substituído pela sequência selecionada (${missionsToApply.length} aulas) para ${selected.child_name}!`
+          : `Sequência adicionada à trilha de ${selected.child_name}!`
+      );
+      setMainTab('evolucao');
+    } catch (e: any) {
+      setFeedback(e?.message || 'Erro ao aplicar sequência.');
+    } finally {
+      setApplyingBatch(false);
+    }
+  }
 
   async function handleAddCatalogMission(mission: any) {
     if (!selected) return;
@@ -725,26 +757,27 @@ export function TrilhasManager({
                           lessonOrder: idx + 1,
                           category: 'neuro',
                           seriesLabel:
-                            idx < 4
+                            m.moduleLabel ||
+                            (idx < 4
                               ? 'Módulo 1 · Base Executiva (Aulas 1–4)'
                               : idx < 8
                               ? 'Módulo 2 · Estratégia de Estudo (Aulas 5–8)'
-                              : 'Módulo 3 · Autonomia & Performance (Aulas 9–12)',
-                          complexity: idx < 4 ? 'iniciante' : idx < 8 ? 'intermediario' : 'avancado',
+                              : 'Módulo 3 · Autonomia & Performance (Aulas 9–12)'),
+                          complexity:
+                            m.difficultyLevel || (idx < 4 ? 'iniciante' : idx < 8 ? 'intermediario' : 'avancado'),
                           mission: m,
                         });
                       });
 
                       GRADE_CURRICULUM_POOL.forEach((g) => {
                         g.missions.forEach((m, idx) => {
-                          const comp: 'iniciante' | 'intermediario' | 'avancado' =
-                            idx === 0 ? 'iniciante' : idx === 1 ? 'intermediario' : 'avancado';
                           catalogRows.push({
                             uid: `grade-${g.gradeKey}-${m.id}`,
                             lessonOrder: idx + 1,
                             category: 'escolar',
                             seriesLabel: g.gradeLabel,
-                            complexity: comp,
+                            complexity:
+                              m.difficultyLevel || (idx === 0 ? 'iniciante' : idx < 3 ? 'intermediario' : 'avancado'),
                             mission: m,
                           });
                         });
@@ -752,14 +785,13 @@ export function TrilhasManager({
 
                       TRAIL_PROFILES_POOL.forEach((p) => {
                         p.missions.forEach((m, idx) => {
-                          const comp: 'iniciante' | 'intermediario' | 'avancado' =
-                            idx === 0 ? 'iniciante' : idx === 1 ? 'intermediario' : 'avancado';
                           catalogRows.push({
                             uid: `profile-${p.key}-${m.id}`,
                             lessonOrder: idx + 1,
                             category: 'perfis',
                             seriesLabel: p.title,
-                            complexity: comp,
+                            complexity:
+                              m.difficultyLevel || (idx === 0 ? 'iniciante' : idx === 1 ? 'intermediario' : 'avancado'),
                             mission: m,
                           });
                         });
@@ -770,36 +802,58 @@ export function TrilhasManager({
                           uid: `eng-${m.id}`,
                           lessonOrder: idx + 1,
                           category: 'ingles',
-                          seriesLabel: 'Inglês Infantil · A1 Kids',
-                          complexity: idx < 2 ? 'iniciante' : idx === 2 ? 'intermediario' : 'avancado',
+                          seriesLabel: m.moduleLabel || 'Módulo 1 · Starter (Chunks & Vocabulário)',
+                          complexity:
+                            m.difficultyLevel || (idx < 2 ? 'iniciante' : idx < 4 ? 'intermediario' : 'avancado'),
                           mission: m,
                         });
                       });
 
-                      // Regra de validação em cascata: cada filtro só mostra opções válidas da seleção anterior
-                      const rowsByType =
-                        catType === 'todos' ? catalogRows : catalogRows.filter((r) => r.category === catType);
-                      const seriesOptions = Array.from(new Set(rowsByType.map((r) => r.seriesLabel)));
-                      const effectiveSeries = seriesOptions.includes(catSeries) ? catSeries : 'todas';
+                      // Regra estrita de validação de dados em cascata:
+                      // Passo 2 (Série/Módulo) só habilita após escolher Passo 1 (Especialidade).
+                      // Passo 3 (Nível) só habilita após escolher Passo 1, exibindo apenas níveis com itens disponíveis.
+                      const isSpecialtySelected = catType !== 'todos';
+                      const rowsByType = isSpecialtySelected
+                        ? catalogRows.filter((r) => r.category === catType)
+                        : catalogRows;
+
+                      const seriesOptions = isSpecialtySelected
+                        ? Array.from(new Set(rowsByType.map((r) => r.seriesLabel)))
+                        : [];
+                      const effectiveSeries =
+                        isSpecialtySelected && seriesOptions.includes(catSeries) ? catSeries : 'todas';
 
                       const rowsBySeries =
                         effectiveSeries === 'todas'
                           ? rowsByType
                           : rowsByType.filter((r) => r.seriesLabel === effectiveSeries);
-                      const availableComplexities = Array.from(new Set(rowsBySeries.map((r) => r.complexity)));
-                      const effectiveComplexity = availableComplexities.includes(catComplexity as any)
-                        ? catComplexity
-                        : 'todas';
+
+                      const availableComplexities = isSpecialtySelected
+                        ? Array.from(new Set(rowsBySeries.map((r) => r.complexity)))
+                        : [];
+                      const effectiveComplexity =
+                        isSpecialtySelected && availableComplexities.includes(catComplexity as any)
+                          ? catComplexity
+                          : 'todas';
+
+                      const countByType = (c: 'neuro' | 'perfis' | 'escolar' | 'ingles') =>
+                        catalogRows.filter((r) => r.category === c).length;
+                      const countBySeries = (s: string) => rowsByType.filter((r) => r.seriesLabel === s).length;
+                      const countByComplexity = (c: 'iniciante' | 'intermediario' | 'avancado') =>
+                        rowsBySeries.filter((r) => r.complexity === c).length;
 
                       const q = catSearch.trim().toLowerCase();
                       const filteredRows = rowsBySeries.filter((r) => {
                         if (effectiveComplexity !== 'todas' && r.complexity !== effectiveComplexity) return false;
                         if (q) {
-                          const hay = `${r.mission.title} ${r.mission.subject || ''} ${r.mission.description || ''} ${r.seriesLabel}`.toLowerCase();
+                          const hay = `${r.mission.title} ${r.mission.subject || ''} ${r.mission.description || ''} ${r.mission.cognitiveDomain || ''} ${r.mission.scientificBasis || ''} ${r.seriesLabel}`.toLowerCase();
                           if (!hay.includes(q)) return false;
                         }
                         return true;
                       });
+
+                      const newInFiltered = filteredRows.filter((r) => !existingIds.has(r.mission.id));
+                      const hasActiveFilters = catType !== 'todos' || catSearch.trim().length > 0;
 
                       const compBadge = (c: 'iniciante' | 'intermediario' | 'avancado') =>
                         c === 'iniciante'
@@ -814,84 +868,170 @@ export function TrilhasManager({
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
                                 <h3 className="text-sm font-bold text-slate-900">
-                                  📚 Catálogo Completo &amp; Ordem Sugerida de Aplicação (Aula 1 a 12)
+                                  Catálogo de Trilhas Fundamentadas ({catalogRows.length} aulas)
                                 </h3>
                                 <p className="text-xs text-slate-600">
-                                  Filtre por tipo, módulo/série ou complexidade, veja a sequência conectada e adicione em 1 clique na trilha de <strong>{selected.child_name}</strong>.
+                                  Selecione <strong>1º a Especialidade</strong> para liberar os <strong>Módulos/Séries</strong> correspondentes e os <strong>Níveis</strong> disponíveis.
                                 </p>
                               </div>
-                              <button
-                                type="button"
-                                disabled={applyingMatrix}
-                                onClick={handleApplyNeuroMatrix}
-                                className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0 disabled:opacity-50"
-                              >
-                                {applyingMatrix ? 'Carregando...' : '⚡ Carregar Trilha Completa (12 Aulas)'}
-                              </button>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {isSpecialtySelected && filteredRows.length > 0 && (
+                                  <>
+                                    {newInFiltered.length > 0 && (
+                                      <button
+                                        type="button"
+                                        disabled={applyingBatch}
+                                        onClick={() =>
+                                          handleApplyFilteredBatch(
+                                            filteredRows.map((r) => r.mission),
+                                            false
+                                          )
+                                        }
+                                        className="h-9 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0 disabled:opacity-50"
+                                      >
+                                        {applyingBatch
+                                          ? 'Aplicando...'
+                                          : `+ Adicionar sequência (${newInFiltered.length} novas)`}
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={applyingBatch}
+                                      onClick={() =>
+                                        handleApplyFilteredBatch(
+                                          filteredRows.map((r) => r.mission),
+                                          true
+                                        )
+                                      }
+                                      className="h-9 px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold shrink-0 disabled:opacity-50"
+                                    >
+                                      Usar como plano principal ({filteredRows.length})
+                                    </button>
+                                  </>
+                                )}
+                              </div>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
-                              <select
-                                value={catType}
-                                onChange={(e) => {
-                                  setCatType(e.target.value as any);
-                                  setCatSeries('todas');
-                                  setCatComplexity('todas');
-                                }}
-                                className="h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
-                              >
-                                <option value="todos">Especialidade: Todas ({catalogRows.length})</option>
-                                <option value="neuro">🧠 Neuropsicopedagogia (12)</option>
-                                <option value="perfis">🎯 Psicopedagogia · Perfis</option>
-                                <option value="escolar">📖 Reforço Escolar (1º ao 5º)</option>
-                                <option value="ingles">🇬🇧 Inglês Infantil (A1 Kids)</option>
-                              </select>
+                              <div className="space-y-1">
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                  1. Especialidade
+                                </label>
+                                <select
+                                  value={catType}
+                                  onChange={(e) => {
+                                    setCatType(e.target.value as any);
+                                    setCatSeries('todas');
+                                    setCatComplexity('todas');
+                                  }}
+                                  className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
+                                >
+                                  <option value="todos">Todas as especialidades ({catalogRows.length})</option>
+                                  <option value="neuro">Neuropsicopedagogia ({countByType('neuro')})</option>
+                                  <option value="perfis">Psicopedagogia · Intervenção ({countByType('perfis')})</option>
+                                  <option value="escolar">Reforço Escolar · 1º ao 5º ({countByType('escolar')})</option>
+                                  <option value="ingles">Inglês · A1–A2 Kids ({countByType('ingles')})</option>
+                                </select>
+                              </div>
 
-                              <select
-                                value={effectiveSeries}
-                                onChange={(e) => {
-                                  setCatSeries(e.target.value);
-                                  setCatComplexity('todas');
-                                }}
-                                className="h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
-                              >
-                                <option value="todas">Módulo / Série: Todos ({seriesOptions.length})</option>
-                                {seriesOptions.map((opt) => (
-                                  <option key={opt} value={opt}>
-                                    {opt}
-                                  </option>
-                                ))}
-                              </select>
+                              <div className="space-y-1">
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                  2. Série / Módulo
+                                </label>
+                                <select
+                                  value={effectiveSeries}
+                                  disabled={!isSpecialtySelected}
+                                  onChange={(e) => {
+                                    setCatSeries(e.target.value);
+                                    setCatComplexity('todas');
+                                  }}
+                                  className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                                >
+                                  {!isSpecialtySelected ? (
+                                    <option value="todas">Selecione a especialidade 1º</option>
+                                  ) : (
+                                    <>
+                                      <option value="todas">
+                                        Todos desta especialidade ({rowsByType.length})
+                                      </option>
+                                      {seriesOptions.map((opt) => (
+                                        <option key={opt} value={opt}>
+                                          {opt} ({countBySeries(opt)})
+                                        </option>
+                                      ))}
+                                    </>
+                                  )}
+                                </select>
+                              </div>
 
-                              <select
-                                value={effectiveComplexity}
-                                onChange={(e) => setCatComplexity(e.target.value as any)}
-                                className="h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
-                              >
-                                <option value="todas">Nível: Todos</option>
-                                {availableComplexities.includes('iniciante') && (
-                                  <option value="iniciante">🟢 Nível 1 · Iniciante</option>
-                                )}
-                                {availableComplexities.includes('intermediario') && (
-                                  <option value="intermediario">🟡 Nível 2 · Intermediário</option>
-                                )}
-                                {availableComplexities.includes('avancado') && (
-                                  <option value="avancado">🔵 Nível 3 · Avançado</option>
-                                )}
-                              </select>
+                              <div className="space-y-1">
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                  3. Nível de Dificuldade
+                                </label>
+                                <select
+                                  value={effectiveComplexity}
+                                  disabled={!isSpecialtySelected}
+                                  onChange={(e) => setCatComplexity(e.target.value as any)}
+                                  className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                                >
+                                  {!isSpecialtySelected ? (
+                                    <option value="todas">Selecione a especialidade 1º</option>
+                                  ) : (
+                                    <>
+                                      <option value="todas">Todos os níveis ({rowsBySeries.length})</option>
+                                      {availableComplexities.includes('iniciante') && (
+                                        <option value="iniciante">
+                                          Nível 1 · Iniciante ({countByComplexity('iniciante')})
+                                        </option>
+                                      )}
+                                      {availableComplexities.includes('intermediario') && (
+                                        <option value="intermediario">
+                                          Nível 2 · Intermediário ({countByComplexity('intermediario')})
+                                        </option>
+                                      )}
+                                      {availableComplexities.includes('avancado') && (
+                                        <option value="avancado">
+                                          Nível 3 · Avançado ({countByComplexity('avancado')})
+                                        </option>
+                                      )}
+                                    </>
+                                  )}
+                                </select>
+                              </div>
 
-                              <input
-                                type="text"
-                                value={catSearch}
-                                onChange={(e) => setCatSearch(e.target.value)}
-                                placeholder="Buscar por tema ou habilidade..."
-                                className="h-9 px-3 rounded-xl border border-slate-300 bg-white text-slate-800"
-                              />
+                              <div className="space-y-1">
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                  4. Busca Rápida
+                                </label>
+                                <input
+                                  type="text"
+                                  value={catSearch}
+                                  onChange={(e) => setCatSearch(e.target.value)}
+                                  placeholder="Tema, autor ou habilidade..."
+                                  className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white text-slate-800"
+                                />
+                              </div>
                             </div>
                           </div>
 
-                          <div className="text-xs text-slate-500 font-semibold">
-                            Mostrando {filteredRows.length} atividades ordenadas pela sequência recomendada de aula:
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-semibold">
+                            <span>
+                              Mostrando {filteredRows.length} de {catalogRows.length} aulas ordenadas pela sequência recomendada:
+                            </span>
+                            {hasActiveFilters && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCatType('todos');
+                                  setCatSeries('todas');
+                                  setCatComplexity('todas');
+                                  setCatSearch('');
+                                }}
+                                className="text-emerald-800 hover:underline"
+                              >
+                                Limpar filtros
+                              </button>
+                            )}
                           </div>
 
                           <div className="space-y-2">
@@ -922,6 +1062,15 @@ export function TrilhasManager({
                                       {row.mission.badgeIcon || '✨'} {row.mission.title}
                                     </p>
                                     <p className="text-slate-600">{row.mission.description}</p>
+                                    {(row.mission.cognitiveDomain || row.mission.scientificBasis) && (
+                                      <p className="text-[11px] text-slate-500 pt-0.5">
+                                        {row.mission.cognitiveDomain && (
+                                          <strong className="text-slate-700">{row.mission.cognitiveDomain}</strong>
+                                        )}
+                                        {row.mission.cognitiveDomain && row.mission.scientificBasis ? ' · ' : ''}
+                                        {row.mission.scientificBasis && <span>{row.mission.scientificBasis}</span>}
+                                      </p>
+                                    )}
                                   </div>
 
                                   <div className="shrink-0">

@@ -4,6 +4,7 @@
 // =============================================================================
 
 export type LearningFormat = 'micropassos' | 'visual' | 'narrativa' | 'auditivo';
+export type DifficultyLevel = 'iniciante' | 'intermediario' | 'avancado';
 export type ParentTag = 'foco_fluido' | 'precisou_ajuda' | 'dispersou';
 export type ChildFeeling = 'gostei' | 'mais_ou_menos' | 'cansou';
 export type TimeOfDay = 'manha' | 'tarde' | 'noite';
@@ -58,6 +59,8 @@ export interface Mission {
   badgeIcon: string;
   badgeName: string;
   description: string;
+  difficultyLevel?: DifficultyLevel;
+  moduleLabel?: string;
   cognitiveDomain?: string;
   scientificBasis?: string;
   schoolTransferTip?: string;

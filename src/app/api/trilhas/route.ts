@@ -129,6 +129,47 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, trail: updated });
     }
 
+    // Ação 0B: aplicar em lote uma sequência filtrada do Catálogo (mantendo aulas já concluídas se append=true)
+    if (body.action === 'apply_mission_batch' && body.trailId && Array.isArray(body.missions)) {
+      const incoming = (body.missions as Mission[]).filter(
+        (m) => m && m.title && m.format && Array.isArray(m.steps) && m.steps.length > 0
+      );
+      if (incoming.length === 0) {
+        return NextResponse.json({ error: 'Nenhuma aula válida selecionada.' }, { status: 400 });
+      }
+      const { data: trail } = await admin
+        .from('learning_trails')
+        .select('*')
+        .eq('id', body.trailId)
+        .eq('tenant_id', ctx.tenantId)
+        .single();
+      if (!trail) return NextResponse.json({ error: 'Trilha não encontrada.' }, { status: 404 });
+
+      const existingMissions: Mission[] = Array.isArray(trail.missions) ? trail.missions : [];
+      let nextMissions: Mission[];
+      if (body.replace === true) {
+        const completedById = new Map(
+          existingMissions.filter((m) => Boolean(m.completedAt)).map((m) => [m.id, m.completedAt])
+        );
+        nextMissions = incoming.map((m) =>
+          completedById.has(m.id) ? { ...m, completedAt: completedById.get(m.id) } : m
+        );
+      } else {
+        const existingIds = new Set(existingMissions.map((m) => m.id));
+        const toAdd = incoming.filter((m) => !existingIds.has(m.id));
+        nextMissions = [...existingMissions, ...toAdd];
+      }
+
+      const { data: updated, error } = await admin
+        .from('learning_trails')
+        .update({ missions: nextMissions, updated_at: new Date().toISOString() })
+        .eq('id', trail.id)
+        .select('*')
+        .single();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true, trail: updated, count: nextMissions.length });
+    }
+
     // Ação 1: importar missão JSON (IA) em uma trilha existente
     if (body.action === 'add_mission' && body.trailId && body.mission) {
       const m = body.mission as Mission;
