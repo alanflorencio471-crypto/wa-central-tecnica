@@ -414,7 +414,26 @@ export function TrilhasManager({
     }
   }
 
-  function sendHomeworkToParents(mission?: any) {
+  function sendClassToStudent(mission: any, weekNumber?: number) {
+    if (!selected || !mission) return;
+    const cust: any = customerList.find((c: any) => c.id === selected.customer_id);
+    const rawPhone = String(cust?.phone || '').replace(/\D/g, '');
+    const url = `${familyLink(selected.share_token)}&mission=${encodeURIComponent(mission.id)}&mode=aula`;
+    const chapterTag = weekNumber ? `Capítulo ${weekNumber} · ` : '';
+    const msg = `🚀 Oi, ${selected.child_name}! Hora da sua próxima missão!\n\n✨ ${chapterTag}${mission.title} (~${mission.estimatedMinutes || 6} min)\nToque no link abaixo para começar a aventura, usar seu truque de aprendizagem e ganhar mais estrelas ⭐:\n${url}`;
+
+    if (rawPhone.length >= 10) {
+      const waPhone = rawPhone.startsWith('55') ? rawPhone : `55${rawPhone}`;
+      window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+    } else {
+      navigator.clipboard?.writeText(msg).catch(() => {});
+      setCopiedHomeworkId(`aula-${mission.id}`);
+      setTimeout(() => setCopiedHomeworkId(null), 2500);
+      setFeedback('Mensagem divertida + link da Etapa 1 (Aula) copiados! Cole no WhatsApp.');
+    }
+  }
+
+  function sendHomeworkToParents(mission?: any, weekNumber?: number) {
     if (!selected) return;
     const cust: any = customerList.find((c: any) => c.id === selected.customer_id);
     const rawPhone = String(cust?.phone || '').replace(/\D/g, '');
@@ -423,10 +442,11 @@ export function TrilhasManager({
       ? `${familyLink(selected.share_token)}&mission=${encodeURIComponent(paired.id)}`
       : familyLink(selected.share_token);
     const homeLabel = paired?.homeTitle || paired?.title;
-    const parentTip = paired?.homeParentGoal ? `\n💡 Supervisão dos pais: ${paired.homeParentGoal}` : '';
+    const chapterTag = weekNumber ? `Capítulo ${weekNumber} · ` : '';
+    const parentTip = paired?.homeParentGoal ? `\n💡 Dica para os pais: ${paired.homeParentGoal}` : '';
     const msg = paired
-      ? `Olá! Concluímos/preparamos a etapa de sala e liberamos o Exercício-Par Complementar de Casa "${homeLabel}" (~${paired.estimatedMinutes || 5} min) da trilha de ${selected.child_name} para praticarem juntos valendo mais estrelas ⭐:${parentTip}\n${url}`
-      : `Olá! Segue o link da trilha complementar de casa de ${selected.child_name} (exercícios-par das aulas com supervisão dos pais, valendo estrelas ⭐):\n${url}`;
+      ? `🏠⭐ Oi, ${selected.child_name}! Chegou a Etapa 2 da sua aventura (Par de Casa)!\n\n🎯 ${chapterTag}${homeLabel} (~${paired.estimatedMinutes || 5} min)\nComplete esse desafio inédito com a família para dobrar suas estrelas:${parentTip}\n${url}`
+      : `🏠⭐ Oi! Segue o link da trilha de aventuras de ${selected.child_name} para acompanhar as missões e estrelas:\n${url}`;
 
     if (rawPhone.length >= 10) {
       const waPhone = rawPhone.startsWith('55') ? rawPhone : `55${rawPhone}`;
@@ -1353,17 +1373,26 @@ export function TrilhasManager({
                                           </div>
                                           <div className="flex flex-wrap items-center gap-2 shrink-0">
                                             {(isCurrent || (!classDone && homeDone)) && (
-                                              <a
-                                                href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
-                                                className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center"
-                                              >
-                                                {classDone ? 'Rever Sala' : 'Aula em Sala'}
-                                              </a>
+                                              <>
+                                                <a
+                                                  href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
+                                                  className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center"
+                                                >
+                                                  {classDone ? 'Rever Sala' : 'Aula em Sala'}
+                                                </a>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => sendClassToStudent(m, idx + 1)}
+                                                  className="h-8 px-3 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-medium"
+                                                >
+                                                  {copiedHomeworkId === `aula-${m.id}` ? 'Aula copiada!' : 'Enviar Aula'}
+                                                </button>
+                                              </>
                                             )}
                                             {(isCurrent || (classDone && !homeDone)) && (
                                               <button
                                                 type="button"
-                                                onClick={() => sendHomeworkToParents(m)}
+                                                onClick={() => sendHomeworkToParents(m, idx + 1)}
                                                 className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
                                               >
                                                 {copiedHomeworkId === m.id ? 'Par copiado!' : 'Enviar Par p/ Casa'}
@@ -1484,7 +1513,7 @@ export function TrilhasManager({
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                        {allMissions.map((m) => {
+                        {allMissions.map((m, missionIdx) => {
                           const fMeta = FORMAT_META[m.format as LearningFormat] || FORMAT_META.micropassos;
                           const classDone = isClassStageDone(m);
                           const homeDone = isHomeStageDone(m);
@@ -1548,13 +1577,22 @@ export function TrilhasManager({
                               <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
                                 <a
                                   href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
-                                  className="flex-1 min-w-[130px] h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                                  className="flex-1 min-w-[115px] h-8 px-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                                 >
-                                  <Play className="w-3 h-3 fill-current" /> {classDone ? 'Rever em Sala' : 'Fazer em Sala'}
+                                  <Play className="w-3 h-3 fill-current" /> {classDone ? 'Rever Sala' : 'Fazer em Sala'}
                                 </a>
                                 <button
                                   type="button"
-                                  onClick={() => sendHomeworkToParents(m)}
+                                  onClick={() => sendClassToStudent(m, missionIdx + 1)}
+                                  className="h-8 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold inline-flex items-center gap-1"
+                                  title="Enviar a Etapa 1 (Aula) pelo WhatsApp com mensagem divertida"
+                                >
+                                  <MessageSquare className="w-3 h-3 text-emerald-700" />
+                                  {copiedHomeworkId === `aula-${m.id}` ? 'Copiado!' : 'Enviar Aula'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => sendHomeworkToParents(m, missionIdx + 1)}
                                   className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1"
                                   title="Enviar o Exercício-Par Complementar para fazer em casa com supervisão dos pais"
                                 >
