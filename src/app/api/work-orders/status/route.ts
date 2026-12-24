@@ -103,14 +103,10 @@ export async function POST(request: Request) {
       }
     }
 
-    if (signaturePublicUrl) {
-      updatePayload.signature_url = signaturePublicUrl;
-    }
-
     if (status === 'em_andamento') {
       updatePayload.started_at = new Date().toISOString();
     } else if (status === 'concluida') {
-      updatePayload.completed_at = new Date().toISOString();
+      updatePayload.finished_at = new Date().toISOString();
     }
 
     let { data, error } = await supabase
