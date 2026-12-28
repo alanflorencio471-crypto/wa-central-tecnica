@@ -1230,9 +1230,67 @@ export function TrilhasManager({
                       const nextIdx = allMissions.findIndex(
                         (m) => !(isClassStageDone(m) && isHomeStageDone(m))
                       );
-                      const fastTotal = telList.filter((t) => t.isFastGuess).length;
+                      const fastSteps = telList.filter(
+                        (t) => Boolean(t.isFastGuess) || (typeof t.timeToFirstActionMs === 'number' && t.timeToFirstActionMs < 2500)
+                      );
+                      const slowSteps = telList.filter(
+                        (t) => (typeof t.durationMs === 'number' && t.durationMs > 15000) || Boolean(t.hintUsed)
+                      );
+                      const calmGoodSteps = telList.filter(
+                        (t) => Boolean(t.firstAttemptCorrect) && !t.isFastGuess && !(typeof t.timeToFirstActionMs === 'number' && t.timeToFirstActionMs < 2500)
+                      );
+                      const avgSec =
+                        telList.length > 0
+                          ? Number(
+                              (
+                                telList.reduce((acc, t) => acc + (Number(t.durationMs) || 6000), 0) /
+                                telList.length /
+                                1000
+                              ).toFixed(1)
+                            )
+                          : null;
+                      const fastTotal = fastSteps.length;
                       const firstTryCount = telList.filter((t) => t.firstAttemptCorrect).length;
                       const firstTryPct = telList.length > 0 ? Math.round((firstTryCount / telList.length) * 100) : null;
+
+                      // Agrupa telemetria por missão para o Raio-X Visual (Bom / Rápido / Lento)
+                      const byMissionMap = new Map<string, { title: string; steps: any[] }>();
+                      telList.forEach((t) => {
+                        const key = t.missionId || t.missionTitle || 'missao';
+                        const cur: { title: string; steps: any[] } = byMissionMap.get(key) || {
+                          title: t.missionTitle || 'Atividade',
+                          steps: [] as any[],
+                        };
+                        cur.steps.push(t);
+                        byMissionMap.set(key, cur);
+                      });
+                      const missionXrayList = Array.from(byMissionMap.entries()).map(([id, g]) => {
+                        const total = g.steps.length;
+                        const firstOk = g.steps.filter((s) => s.firstAttemptCorrect).length;
+                        const pct = total > 0 ? Math.round((firstOk / total) * 100) : 0;
+                        const mAvgSec =
+                          total > 0
+                            ? Number(
+                                (
+                                  g.steps.reduce((a, s) => a + (Number(s.durationMs) || 6000), 0) /
+                                  total /
+                                  1000
+                                ).toFixed(1)
+                              )
+                            : 0;
+                        const hasFast = g.steps.some(
+                          (s) => s.isFastGuess || (typeof s.timeToFirstActionMs === 'number' && s.timeToFirstActionMs < 2500)
+                        );
+                        const hasSlow = g.steps.some(
+                          (s) => (typeof s.durationMs === 'number' && s.durationMs > 15000) || s.hintUsed
+                        );
+                        const pace = hasFast
+                          ? { emoji: '⚡', label: 'Rápido demais', cls: 'bg-amber-100 text-amber-900 border-amber-200' }
+                          : hasSlow
+                          ? { emoji: '🐢', label: 'Mais lento / reflexivo', cls: 'bg-sky-100 text-sky-900 border-sky-200' }
+                          : { emoji: '🟢', label: 'Ritmo ideal', cls: 'bg-emerald-100 text-emerald-900 border-emerald-200' };
+                        return { id, title: g.title, steps: g.steps, pct, mAvgSec, pace };
+                      });
 
                       const months = [
                         { num: 1, title: 'Mês 1 · Base Executiva', items: allMissions.slice(0, 4), offset: 0 },
@@ -1242,6 +1300,161 @@ export function TrilhasManager({
 
                       return (
                         <div className="space-y-6">
+                          {/* PAINEL VISUAL & LÚDICO DE EVOLUÇÃO (BOM · RÁPIDO · LENTO) */}
+                          {telList.length > 0 && (
+                            <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-emerald-50/30 p-4 sm:p-5 space-y-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                  <h3 className="text-sm font-black text-slate-900">
+                                    📊 Raio-X Visual de Evolução — {selected.child_name}
+                                  </h3>
+                                  <p className="text-xs text-slate-500">
+                                    Veja de forma rápida onde foi muito bem, onde clicou com pressa e onde precisou de mais tempo.
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setMainTab('catalogo')}
+                                  className="text-xs text-emerald-800 font-semibold hover:underline"
+                                >
+                                  Customizar plano →
+                                </button>
+                              </div>
+
+                              {/* 4 Medidores Lúdicos */}
+                              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-1">
+                                  <div className="flex items-center justify-between text-xs font-bold text-emerald-900">
+                                    <span>🌟 Foi muito bem</span>
+                                    <span>{firstTryPct ?? 0}%</span>
+                                  </div>
+                                  <p className="text-lg font-black text-emerald-950">
+                                    {calmGoodSteps.length} <span className="text-xs font-semibold text-emerald-700">etapas</span>
+                                  </p>
+                                  <div className="w-full h-1.5 rounded-full bg-emerald-200/70 overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full bg-emerald-600"
+                                      style={{ width: `${Math.round((calmGoodSteps.length / Math.max(1, telList.length)) * 100)}%` }}
+                                    />
+                                  </div>
+                                  <p className="text-[10px] text-emerald-800">Acertou de 1ª com calma</p>
+                                </div>
+
+                                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 space-y-1">
+                                  <div className="flex items-center justify-between text-xs font-bold text-amber-900">
+                                    <span>⚡ Rápido demais</span>
+                                    <span>{Math.round((fastSteps.length / Math.max(1, telList.length)) * 100)}%</span>
+                                  </div>
+                                  <p className="text-lg font-black text-amber-950">
+                                    {fastSteps.length} <span className="text-xs font-semibold text-amber-700">etapas</span>
+                                  </p>
+                                  <div className="w-full h-1.5 rounded-full bg-amber-200/70 overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full bg-amber-500"
+                                      style={{ width: `${Math.round((fastSteps.length / Math.max(1, telList.length)) * 100)}%` }}
+                                    />
+                                  </div>
+                                  <p className="text-[10px] text-amber-800">Clicou em menos de 2,5s</p>
+                                </div>
+
+                                <div className="rounded-xl bg-sky-50 border border-sky-200 p-3 space-y-1">
+                                  <div className="flex items-center justify-between text-xs font-bold text-sky-900">
+                                    <span>🐢 Mais lento</span>
+                                    <span>{Math.round((slowSteps.length / Math.max(1, telList.length)) * 100)}%</span>
+                                  </div>
+                                  <p className="text-lg font-black text-sky-950">
+                                    {slowSteps.length} <span className="text-xs font-semibold text-sky-700">etapas</span>
+                                  </p>
+                                  <div className="w-full h-1.5 rounded-full bg-sky-200/70 overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full bg-sky-500"
+                                      style={{ width: `${Math.round((slowSteps.length / Math.max(1, telList.length)) * 100)}%` }}
+                                    />
+                                  </div>
+                                  <p className="text-[10px] text-sky-800">&gt;15s ou pediu dica</p>
+                                </div>
+
+                                <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-1">
+                                  <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                                    <span>⏱️ Tempo médio</span>
+                                    <span>{telList.length} resp.</span>
+                                  </div>
+                                  <p className="text-lg font-black text-slate-900">
+                                    {avgSec ?? '—'}s <span className="text-xs font-semibold text-slate-500">/ etapa</span>
+                                  </p>
+                                  <p className="text-[10px] font-semibold text-slate-600 pt-1">
+                                    {avgSec !== null && avgSec < 3
+                                      ? '⚡ Ritmo acelerado — incentivar pausa'
+                                      : avgSec !== null && avgSec > 15
+                                      ? '🐢 Ritmo reflexivo — dando tempo p/ pensar'
+                                      : '🟢 Ritmo equilibrado e saudável'}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Mapa Visual por Missão (Barras + Bolinhas por Etapa) */}
+                              {missionXrayList.length > 0 && (
+                                <div className="space-y-2 pt-1">
+                                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                    Desempenho por Lição Realizada (passe ou toque para ver cada etapa)
+                                  </p>
+                                  <div className="space-y-2">
+                                    {missionXrayList.map((mx) => (
+                                      <div
+                                        key={mx.id}
+                                        className="rounded-xl bg-white border border-slate-200/90 p-3 space-y-2"
+                                      >
+                                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                          <strong className="text-slate-900">{mx.title}</strong>
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${mx.pace.cls}`}>
+                                              {mx.pace.emoji} {mx.pace.label} ({mx.mAvgSec}s)
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 text-[10px] font-bold">
+                                              {mx.pct}% de 1ª
+                                            </span>
+                                          </div>
+                                        </div>
+                                        <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                                          <div
+                                            className={`h-full rounded-full ${
+                                              mx.pct >= 75 ? 'bg-emerald-500' : mx.pct >= 50 ? 'bg-amber-400' : 'bg-rose-400'
+                                            }`}
+                                            style={{ width: `${Math.max(8, mx.pct)}%` }}
+                                          />
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                          {mx.steps.map((st, sIdx) => {
+                                            const sec = Number(((Number(st.durationMs) || 5000) / 1000).toFixed(1));
+                                            const isFast =
+                                              Boolean(st.isFastGuess) ||
+                                              (typeof st.timeToFirstActionMs === 'number' && st.timeToFirstActionMs < 2500);
+                                            const isSlow = sec > 15 || Boolean(st.hintUsed);
+                                            const badge = isFast
+                                              ? { icon: '⚡', cls: 'bg-amber-50 border-amber-200 text-amber-900', tag: 'Rápido' }
+                                              : isSlow
+                                              ? { icon: '🐢', cls: 'bg-sky-50 border-sky-200 text-sky-900', tag: st.hintUsed ? 'Dica' : 'Lento' }
+                                              : st.firstAttemptCorrect
+                                              ? { icon: '🟢', cls: 'bg-emerald-50 border-emerald-200 text-emerald-900', tag: 'De 1ª' }
+                                              : { icon: '🟡', cls: 'bg-slate-50 border-slate-200 text-slate-700', tag: `${st.attempts || 2}x` };
+                                            return (
+                                              <span
+                                                key={st.id || sIdx}
+                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${badge.cls}`}
+                                              >
+                                                {badge.icon} E{sIdx + 1}: {sec}s · {badge.tag}
+                                              </span>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
                           {/* Faixa discreta de resumo */}
                           <div className="flex flex-wrap items-center justify-between gap-3 py-3 px-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
                             <div className="flex flex-wrap items-center gap-4 text-slate-600">
