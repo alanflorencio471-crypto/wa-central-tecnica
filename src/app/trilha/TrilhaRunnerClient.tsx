@@ -70,12 +70,15 @@ export function TrilhaRunnerClient({
 
   // Estado da missão ativa (1 foco por tela)
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
-  const [phase, setPhase] = useState<'trick' | 'steps' | 'child_checkin' | 'parent_log'>('trick');
+  const [phase, setPhase] = useState<'trick' | 'steps' | 'child_checkin' | 'celebration' | 'parent_log'>('trick');
   const [stepIdx, setStepIdx] = useState(0);
   const [focusMode, setFocusMode] = useState(false);
   const [paused, setPaused] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const [pendingOpt, setPendingOpt] = useState<number | null>(null);
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
+  const [readShieldSec, setReadShieldSec] = useState<number>(0);
+  const [calmStreak, setCalmStreak] = useState<number>(0);
   const [attempts, setAttempts] = useState(0);
   const [optionChanges, setOptionChanges] = useState(0);
   const [audioReplays, setAudioReplays] = useState(0);
@@ -85,6 +88,13 @@ export function TrilhaRunnerClient({
   const [seqPickedIds, setSeqPickedIds] = useState<string[]>([]);
   const [seqWrong, setSeqWrong] = useState(false);
   const [collectedTelemetry, setCollectedTelemetry] = useState<StepTelemetry[]>([]);
+
+  // Trava de Adulto (separa 100% a tela da criança da avaliação privada de Pais/Professora)
+  const [adultGateOpen, setAdultGateOpen] = useState(false);
+  const [adultGateChallenge, setAdultGateChallenge] = useState<{ a: number; b: number }>({ a: 7, b: 4 });
+  const [adultGateAnswer, setAdultGateAnswer] = useState('');
+  const [adultGateError, setAdultGateError] = useState(false);
+  const [childSessionSaved, setChildSessionSaved] = useState(false);
 
   // Fechamento em 2 passos + Guia dos Pais em Casa
   const [childFeeling, setChildFeeling] = useState<ChildFeeling | undefined>(undefined);
@@ -155,6 +165,13 @@ export function TrilhaRunnerClient({
     return () => stopSpeech();
   }, []);
 
+  // Escudo de Leitura (3s anti-chute) a cada nova etapa
+  useEffect(() => {
+    if (phase !== 'steps' || paused || stepSolved || readShieldSec <= 0) return;
+    const t = setTimeout(() => setReadShieldSec((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [phase, paused, stepSolved, readShieldSec]);
+
   // Se a professora clicou em "Fazer Agora na Aula" ou enviou link de uma missão específica, abre direto!
   useEffect(() => {
     if (!initialMissionId) return;
@@ -173,7 +190,10 @@ export function TrilhaRunnerClient({
     setPhase('trick');
     setStepIdx(0);
     setShowHint(false);
+    setPendingOpt(null);
     setSelectedOpt(null);
+    setReadShieldSec(3);
+    setCalmStreak(0);
     setAttempts(0);
     setOptionChanges(0);
     setAudioReplays(0);
@@ -186,13 +206,39 @@ export function TrilhaRunnerClient({
     setChildFeeling(undefined);
     setParentTags([]);
     setParentNote('');
+    setAdultGateOpen(false);
+    setAdultGateAnswer('');
+    setAdultGateError(false);
+    setChildSessionSaved(false);
   }
 
   function beginSteps() {
     stopSpeech();
     setPhase('steps');
+    setReadShieldSec(3);
+    setPendingOpt(null);
     stepStartRef.current = Date.now();
     firstActionMsRef.current = null;
+  }
+
+  function openAdultGate() {
+    const a = 6 + Math.floor(Math.random() * 4);
+    const b = 3 + Math.floor(Math.random() * 5);
+    setAdultGateChallenge({ a, b });
+    setAdultGateAnswer('');
+    setAdultGateError(false);
+    setAdultGateOpen(true);
+  }
+
+  function verifyAdultGate() {
+    const expected = adultGateChallenge.a * adultGateChallenge.b;
+    if (Number(adultGateAnswer.trim()) === expected) {
+      setAdultGateOpen(false);
+      setAdultGateError(false);
+      setPhase('parent_log');
+    } else {
+      setAdultGateError(true);
+    }
   }
 
   function recordStepSolved(nextAttempts: number) {
@@ -227,7 +273,7 @@ export function TrilhaRunnerClient({
   }
 
   function handleSelectOption(idx: number) {
-    if (!activeMission || stepSolved || paused) return;
+    if (!activeMission || stepSolved || paused || readShieldSec > 0) return;
     const step = getStepsForStage(activeMission)[stepIdx];
     if (!step) return;
     const now = Date.now();
@@ -238,11 +284,15 @@ export function TrilhaRunnerClient({
       setOptionChanges((c) => c + 1);
     }
     setSelectedOpt(idx);
+    setPendingOpt(null);
     const nextAttempts = attempts + 1;
     setAttempts(nextAttempts);
 
     if (idx === step.correctIndex) {
+      setCalmStreak((s) => (nextAttempts === 1 ? s + 1 : 0));
       recordStepSolved(nextAttempts);
+    } else {
+      setCalmStreak(0);
     }
   }
 
@@ -300,7 +350,9 @@ export function TrilhaRunnerClient({
     const activeStepsList = getStepsForStage(activeMission);
     if (stepIdx + 1 < activeStepsList.length) {
       setStepIdx((i) => i + 1);
+      setPendingOpt(null);
       setSelectedOpt(null);
+      setReadShieldSec(3);
       setShowHint(false);
       setAttempts(0);
       setOptionChanges(0);
@@ -317,10 +369,11 @@ export function TrilhaRunnerClient({
     }
   }
 
-  async function handleFinishAndSave() {
+  async function handleFinishAndSave(feelingOverride?: ChildFeeling, stayOnCelebration = false) {
     if (!activeMission) return;
     setSaving(true);
     setSaveError(null);
+    const finalFeeling = feelingOverride ?? childFeeling;
     try {
       const formattedNote =
         contextMode === 'aula'
@@ -347,7 +400,7 @@ export function TrilhaRunnerClient({
             stage: currentStage,
             isReview: Boolean(activeMission.isReview),
             timestamp: new Date().toISOString(),
-            childFeeling,
+            childFeeling: finalFeeling,
             parentTags,
             timeOfDay,
             parentNote: formattedNote,
@@ -362,10 +415,18 @@ export function TrilhaRunnerClient({
       setMissions(json.missions || missions);
       setReviews(json.reviews || reviews);
       setBadges(json.badges || badges);
-      setSavedTelemetry((prev) => [
-        ...prev,
-        ...collectedTelemetry.map((t) => ({ ...t, stage: currentStage, parentTags })),
-      ]);
+      if (!childSessionSaved) {
+        setSavedTelemetry((prev) => [
+          ...prev,
+          ...collectedTelemetry.map((t) => ({ ...t, stage: currentStage, parentTags })),
+        ]);
+        setChildSessionSaved(true);
+      }
+
+      if (stayOnCelebration) {
+        setPhase('celebration');
+        return;
+      }
 
       if (contextMode === 'casa') {
         const digits = String(schoolWhatsapp || '').replace(/\D/g, '');
@@ -964,6 +1025,21 @@ export function TrilhaRunnerClient({
 
             <h3 className="text-xl font-bold text-slate-900 leading-snug">{currentStep.prompt}</h3>
 
+            {/* Escudo de Leitura (3s anti-chute) & Combo Detetive */}
+            {!stepSolved && readShieldSec > 0 && (
+              <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-xs font-bold text-sky-900 flex items-center justify-between gap-2">
+                <span>🔎 Modo Detetive: leia a pergunta com calma antes de escolher...</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-sky-700 text-white shrink-0">
+                  {readShieldSec}s
+                </span>
+              </div>
+            )}
+            {calmStreak >= 2 && !stepSolved && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-950 text-xs font-black">
+                🔥 Combo Detetive x{calmStreak} · Leitura com calma!
+              </div>
+            )}
+
             {showHint && (
               <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-950">
                 💡 <strong>Dica:</strong> {currentStep.hint}
@@ -984,7 +1060,7 @@ export function TrilhaRunnerClient({
                       <button
                         key={item.id}
                         type="button"
-                        disabled={paused || isFound}
+                        disabled={paused || isFound || readShieldSec > 0}
                         onClick={() => handleGridTap(item.id, Boolean(item.isTarget))}
                         className={`min-h-[84px] p-3 rounded-2xl border-2 flex flex-col items-center justify-center gap-1 transition ${
                           isFound
@@ -1036,7 +1112,7 @@ export function TrilhaRunnerClient({
                       <button
                         key={item.id}
                         type="button"
-                        disabled={paused || isPicked || stepSolved}
+                        disabled={paused || isPicked || stepSolved || readShieldSec > 0}
                         onClick={() => handleSeqTap(item.id)}
                         className={`w-full min-h-[56px] px-4 py-3 rounded-2xl border-2 flex items-center justify-between gap-3 text-left transition ${
                           isPicked
@@ -1069,28 +1145,39 @@ export function TrilhaRunnerClient({
               </div>
             )}
 
-            {/* MECÂNICA 3: Escolha Guiada (choice - padrão) */}
+            {/* MECÂNICA 3: Escolha Guiada em 2 Toques (Selecionar -> Conferir) */}
             {(!currentStep.kind || currentStep.kind === 'choice') && Array.isArray(currentStep.options) && (
               <div className="space-y-2.5">
                 {currentStep.options.map((opt: any, idx: number) => {
                   const optLabel = typeof opt === 'string' ? opt : opt?.label || String(opt);
+                  const isPending = pendingOpt === idx && !stepSolved;
                   const isSelected = selectedOpt === idx;
                   const isCorrect = idx === currentStep.correctIndex;
                   let cls = 'bg-white border-slate-200 hover:border-slate-400 text-slate-900';
                   if (stepSolved && isCorrect) cls = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                  else if (isPending) cls = 'bg-sky-50 border-sky-500 ring-2 ring-sky-200 text-sky-950';
                   else if (isSelected && !isCorrect) cls = 'bg-amber-50 border-amber-400 text-amber-950';
                   return (
                     <button
                       key={idx}
                       type="button"
-                      disabled={paused}
-                      onClick={() => handleSelectOption(idx)}
-                      className={`w-full min-h-[56px] px-5 py-3 rounded-2xl border-2 text-left text-lg font-bold transition ${cls}`}
+                      disabled={paused || stepSolved || readShieldSec > 0}
+                      onClick={() => setPendingOpt(idx)}
+                      className={`w-full min-h-[56px] px-5 py-3 rounded-2xl border-2 text-left text-lg font-bold transition disabled:opacity-60 ${cls}`}
                     >
                       {optLabel}
                     </button>
                   );
                 })}
+                {pendingOpt !== null && !stepSolved && readShieldSec === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectOption(pendingOpt)}
+                    className={`w-full min-h-[52px] rounded-2xl text-base font-black shadow-sm transition ${meta.buttonBg}`}
+                  >
+                    ✓ Tenho certeza! Conferir resposta
+                  </button>
+                )}
               </div>
             )}
 
@@ -1129,7 +1216,9 @@ export function TrilhaRunnerClient({
               <div className="space-y-3">
                 <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-950 font-medium space-y-1.5">
                   <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                    {attempts <= 1 ? '⭐ +1 Estrela de Calma!' : '💪 +1 Estrela de Persistência!'}
+                    {attempts <= 1
+                      ? `⭐⭐⭐ +3 Estrelas Douradas · Leitura com Calma!${calmStreak >= 2 ? ` (Combo x${calmStreak})` : ''}`
+                      : '⭐ +1 Estrela de Persistência · Na próxima, leia com calma!'}
                   </div>
                   <p>🦉 {currentStep.explanation}</p>
                 </div>
@@ -1147,7 +1236,7 @@ export function TrilhaRunnerClient({
           </div>
         )}
 
-        {/* FECHAMENTO PASSO 1: Check-in lúdico da criança */}
+        {/* FECHAMENTO PASSO 1: Check-in lúdico da criança (salva direto e mostra comemoração, SEM expor avaliação de adultos) */}
         {phase === 'child_checkin' && (
           <div className="bg-white border-2 border-[#E8E2D9] rounded-3xl p-6 space-y-4 text-center">
             <div className="text-4xl">{activeMission.badgeIcon}</div>
@@ -1161,15 +1250,12 @@ export function TrilhaRunnerClient({
                   <button
                     key={k}
                     type="button"
+                    disabled={saving}
                     onClick={() => {
                       setChildFeeling(k);
-                      if (contextMode === 'crianca') {
-                        handleFinishAndSave();
-                      } else {
-                        setPhase('parent_log');
-                      }
+                      handleFinishAndSave(k, true);
                     }}
-                    className={`w-full min-h-[54px] rounded-2xl border-2 text-base font-bold transition ${
+                    className={`w-full min-h-[54px] rounded-2xl border-2 text-base font-bold transition disabled:opacity-60 ${
                       childFeeling === k ? fm.activeClass : 'bg-[#FAF8F5] border-[#E8E2D9] hover:border-slate-400'
                     }`}
                   >
@@ -1178,6 +1264,83 @@ export function TrilhaRunnerClient({
                 );
               })}
             </div>
+            {saving && <p className="text-xs font-semibold text-slate-500">Guardando suas estrelas...</p>}
+          </div>
+        )}
+
+        {/* TELA DE COMEMORAÇÃO DA CRIANÇA (100% livre de avaliação de adultos; acesso adulto só via Trava 🔒) */}
+        {phase === 'celebration' && (
+          <div className="bg-white border-2 border-emerald-200 rounded-3xl p-6 space-y-5 text-center">
+            <div className="text-5xl">{activeMission.badgeIcon || '🏆'}</div>
+            <div className="space-y-1.5">
+              <span className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black uppercase tracking-wider">
+                ⭐⭐⭐ Missão Concluída!
+              </span>
+              <h2 className="text-2xl font-black text-slate-900">
+                Mandou muito bem, {childName}!
+              </h2>
+              <p className="text-sm text-slate-600">
+                Suas estrelas e sua figurinha nova já estão salvas no seu painel!
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMission(null);
+                setPhase('trick');
+              }}
+              className={`w-full min-h-[52px] rounded-2xl text-base font-bold ${meta.buttonBg}`}
+            >
+              Ver minhas Estrelas e Missões →
+            </button>
+
+            {/* Acesso discreto e protegido por Trava de Adulto (NUNCA aparece no modo criança) */}
+            {contextMode !== 'crianca' && (
+              <div className="pt-4 border-t border-slate-100">
+                {!adultGateOpen ? (
+                  <button
+                    type="button"
+                    onClick={openAdultGate}
+                    className="text-[11px] font-semibold text-slate-400 hover:text-slate-600 inline-flex items-center gap-1"
+                  >
+                    🔒 {contextMode === 'aula' ? 'Área da Professora (Registro Privado)' : 'Área dos Pais (Registro Privado)'}
+                  </button>
+                ) : (
+                  <div className="max-w-xs mx-auto p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-left">
+                    <p className="text-[11px] font-bold text-slate-700">
+                      🔒 Trava de Adulto — resolva para abrir o registro privado:
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-black text-slate-900 shrink-0">
+                        {adultGateChallenge.a} × {adultGateChallenge.b} =
+                      </span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        value={adultGateAnswer}
+                        onChange={(e) => {
+                          setAdultGateAnswer(e.target.value);
+                          setAdultGateError(false);
+                        }}
+                        className="w-20 h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-sm font-bold"
+                        placeholder="?"
+                      />
+                      <button
+                        type="button"
+                        onClick={verifyAdultGate}
+                        className="h-9 px-3 rounded-lg bg-slate-900 text-white text-xs font-bold"
+                      >
+                        Abrir
+                      </button>
+                    </div>
+                    {adultGateError && (
+                      <p className="text-[11px] text-rose-600 font-semibold">Resposta incorreta. Tente novamente.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -1279,10 +1442,10 @@ export function TrilhaRunnerClient({
             <button
               type="button"
               disabled={saving}
-              onClick={handleFinishAndSave}
+              onClick={() => handleFinishAndSave()}
               className="w-full min-h-[48px] rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold disabled:opacity-50"
             >
-              {saving ? 'Salvando...' : 'Salvar sessão e agendar Revisão D+1'}
+              {saving ? 'Salvando...' : 'Salvar observação privada'}
             </button>
           </div>
         )}
