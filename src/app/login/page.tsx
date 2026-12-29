@@ -83,7 +83,7 @@ export default function LoginPage() {
     <AuthShell
       title={brand?.name || 'SF Solution'}
       subtitle="Entre com seu e-mail para acessar sua plataforma"
-      logoUrl={brand?.logoUrl}
+      logoUrl={brand?.logoUrl || '/logo-sf-solution.svg'}
       primaryColor={brand?.primaryColor}
       footerText={
         brand?.name

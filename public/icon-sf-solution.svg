@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="g3aIconTop" x1="90" y1="90" x2="400" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#A7F3D0" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="g3aIconBot" x1="140" y1="260" x2="420" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="136" fill="#09090B"/>
+  <path d="M124 194C124 142.6 165.6 101 217 101H388L326 209H155C137.9 209 124 202.1 124 194Z" fill="url(#g3aIconTop)"/>
+  <path d="M194 209H326L295 295H163L194 209Z" fill="#FFFFFF" opacity="0.24"/>
+  <path d="M388 318C388 369.4 346.4 411 295 411H124L186 303H357C374.1 303 388 309.9 388 318Z" fill="url(#g3aIconBot)"/>
+  <rect x="334" y="225" width="54" height="54" rx="15" fill="#34D399"/>
+</svg>

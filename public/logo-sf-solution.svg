@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 168" width="680" height="168" fill="none">
+  <defs>
+    <linearGradient id="g3aTop" x1="24" y1="24" x2="104" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#A7F3D0" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="g3aBot" x1="36" y1="68" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(18, 18)">
+    <rect width="132" height="132" rx="36" fill="#09090B"/>
+    <path d="M32 50C32 36.75 42.75 26 56 26H100L84 54H40C35.58 54 32 52.2 32 50Z" fill="url(#g3aTop)"/>
+    <path d="M50 54H84L76 76H42L50 54Z" fill="#FFFFFF" opacity="0.24"/>
+    <path d="M100 82C100 95.25 89.25 106 76 106H32L48 78H92C96.42 78 100 79.8 100 82Z" fill="url(#g3aBot)"/>
+    <rect x="86" y="58" width="14" height="14" rx="4" fill="#34D399"/>
+  </g>
+  <text x="176" y="90" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="56" font-weight="800" letter-spacing="-1.8" fill="#09090B">SF</text>
+  <text x="252" y="90" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="56" font-weight="300" letter-spacing="-0.8" fill="#3F3F46">Solution</text>
+  <text x="178" y="122" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="600" letter-spacing="4.4" fill="#059669">GESTÃO INTELIGENTE</text>
+</svg>
