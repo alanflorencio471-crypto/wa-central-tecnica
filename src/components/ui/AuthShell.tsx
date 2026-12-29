@@ -13,19 +13,20 @@ interface AuthShellProps {
 export function AuthShell({
   title,
   subtitle,
-  logoUrl,
+  logoUrl = '/logo-sf-solution.svg',
   primaryColor = '#0F172A',
   footerText = 'SF Solution • Acesso restrito a usuários autorizados',
   children,
 }: AuthShellProps) {
+  const resolvedLogo = logoUrl || '/logo-sf-solution.svg';
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center items-center px-4 py-8">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-2.5">
-          {logoUrl ? (
-            <div className="h-14 max-w-[180px] mx-auto px-3 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-center overflow-hidden">
+          {resolvedLogo ? (
+            <div className="h-14 max-w-[220px] mx-auto px-3.5 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-center overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={logoUrl} alt={title} className="h-11 w-auto max-w-[160px] object-contain" />
+              <img src={resolvedLogo} alt={title} className="h-11 w-auto max-w-[196px] object-contain" />
             </div>
           ) : (
             <div

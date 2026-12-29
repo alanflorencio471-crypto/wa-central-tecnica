@@ -1,16 +1,22 @@
 {
   "id": "/",
-  "name": "Central Operacional ERP",
-  "short_name": "Central ERP",
+  "name": "SF Solution — Gestão Inteligente",
+  "short_name": "SF Solution",
   "description": "Plataforma integrada de gestão empresarial, orçamentos, contratos, agenda e atendimentos.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0B2545",
-  "theme_color": "#0B2545",
+  "background_color": "#09090B",
+  "theme_color": "#09090B",
   "lang": "pt-BR",
   "icons": [
+    {
+      "src": "/icon-sf-solution.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
