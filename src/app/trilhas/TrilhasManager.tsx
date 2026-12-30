@@ -89,7 +89,7 @@ export function TrilhasManager({
   const [applyingPoolKey, setApplyingPoolKey] = useState<string | null>(null);
   const [copiedHomeworkId, setCopiedHomeworkId] = useState<string | null>(null);
   const [expandedXrayId, setExpandedXrayId] = useState<string | null>(null);
-  const [mainTab, setMainTab] = useState<'evolucao' | 'atividades' | 'ficha' | 'catalogo'>('atividades');
+  const [mainTab, setMainTab] = useState<'evolucao' | 'atividades' | 'graficos' | 'ficha' | 'catalogo'>('atividades');
   const [catType, setCatType] = useState<'todos' | 'neuro' | 'escolar' | 'perfis' | 'ingles'>('todos');
   const [catSeries, setCatSeries] = useState<string>('todas');
   const [catComplexity, setCatComplexity] = useState<'todas' | 'iniciante' | 'intermediario' | 'avancado'>('todas');
@@ -822,6 +822,7 @@ export function TrilhasManager({
                       {[
                         { id: 'atividades' as const, label: `Aulas (${allMissions.length})` },
                         { id: 'evolucao' as const, label: 'Evolução' },
+                        { id: 'graficos' as const, label: 'Gráficos' },
                         { id: 'catalogo' as const, label: 'Catálogo' },
                         { id: 'ficha' as const, label: 'Ficha & Níveis' },
                       ].map((tab) => (
@@ -1201,6 +1202,328 @@ export function TrilhasManager({
                                 </div>
                               );
                             })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* ABA GRÁFICOS: AULA × EVOLUÇÃO & INDICADORES PEDAGÓGICOS */}
+                    {mainTab === 'graficos' && (() => {
+                      const telList: any[] = Array.isArray(selected.telemetry) ? selected.telemetry : [];
+                      if (telList.length === 0) {
+                        return (
+                          <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
+                            <p className="text-sm font-bold text-slate-800">
+                              Ainda não há dados suficientes para gerar os gráficos de {selected.child_name}.
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              Assim que ela concluir a primeira aula, a curva Aula × Evolução aparecerá aqui automaticamente.
+                            </p>
+                          </div>
+                        );
+                      }
+
+                      // Agrupa por sessão/aula em ordem cronológica crescente (Aula 1 -> Aula N)
+                      const sessMap = new Map<string, { title: string; stage: string; ts: string; steps: any[] }>();
+                      telList.forEach((t) => {
+                        const st = t.stage === 'aula' ? 'aula' : 'casa';
+                        const key = `${t.missionId || t.missionTitle || 'm'}::${st}`;
+                        const cur = sessMap.get(key) || {
+                          title: t.missionTitle || 'Aula',
+                          stage: st,
+                          ts: t.timestamp || '',
+                          steps: [] as any[],
+                        };
+                        if (t.timestamp && (!cur.ts || t.timestamp < cur.ts)) cur.ts = t.timestamp;
+                        cur.steps.push(t);
+                        sessMap.set(key, cur);
+                      });
+
+                      const points = Array.from(sessMap.values())
+                        .sort((a, b) => (a.ts || '').localeCompare(b.ts || ''))
+                        .map((s, idx) => {
+                          const total = s.steps.length;
+                          const firstOk = s.steps.filter((x) => x.firstAttemptCorrect).length;
+                          const pct = total > 0 ? Math.round((firstOk / total) * 100) : 0;
+                          const avgSec =
+                            total > 0
+                              ? Number(
+                                  (
+                                    s.steps.reduce((acc, x) => acc + (Number(x.durationMs) || 6000), 0) /
+                                    total /
+                                    1000
+                                  ).toFixed(1)
+                                )
+                              : 0;
+                          const dateStr = s.ts
+                            ? new Date(s.ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+                            : '';
+                          return {
+                            idx: idx + 1,
+                            label: `A${idx + 1}`,
+                            title: s.title,
+                            stage: s.stage,
+                            dateStr,
+                            pct,
+                            avgSec,
+                          };
+                        });
+
+                      // Dimensões SVG do gráfico Aula x Evolução
+                      const svgW = 640;
+                      const svgH = 210;
+                      const padL = 38;
+                      const padR = 20;
+                      const padT = 20;
+                      const padB = 34;
+                      const plotW = svgW - padL - padR;
+                      const plotH = svgH - padT - padB;
+                      const getX = (i: number) =>
+                        points.length <= 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW;
+                      const getY = (pct: number) => padT + plotH - (pct / 100) * plotH;
+                      const linePath = points
+                        .map((p, i) => `${i === 0 ? 'M' : 'L'} ${getX(i).toFixed(1)} ${getY(p.pct).toFixed(1)}`)
+                        .join(' ');
+                      const areaPath =
+                        points.length > 0
+                          ? `${linePath} L ${getX(points.length - 1).toFixed(1)} ${(padT + plotH).toFixed(1)} L ${getX(0).toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+                          : '';
+
+                      // Indicadores por Formato (4 formatos)
+                      const formatStats = (['micropassos', 'visual', 'narrativa', 'auditivo'] as LearningFormat[]).map(
+                        (fmt) => {
+                          const list = telList.filter((t) => t.format === fmt);
+                          const ok = list.filter((t) => t.firstAttemptCorrect).length;
+                          const pct = list.length > 0 ? Math.round((ok / list.length) * 100) : null;
+                          return { fmt, meta: FORMAT_META[fmt], count: list.length, pct };
+                        }
+                      );
+
+                      // Sala vs Casa
+                      const salaTel = telList.filter((t) => t.stage === 'aula');
+                      const casaTel = telList.filter((t) => t.stage !== 'aula');
+                      const salaPct =
+                        salaTel.length > 0
+                          ? Math.round((salaTel.filter((t) => t.firstAttemptCorrect).length / salaTel.length) * 100)
+                          : null;
+                      const casaPct =
+                        casaTel.length > 0
+                          ? Math.round((casaTel.filter((t) => t.firstAttemptCorrect).length / casaTel.length) * 100)
+                          : null;
+
+                      // Autonomia (sem dica) & Áudio
+                      const noHintCount = telList.filter((t) => !t.hintUsed).length;
+                      const autonomyPct = Math.round((noHintCount / Math.max(1, telList.length)) * 100);
+                      const audioCount = telList.reduce((acc, t) => acc + (Number(t.audioReplays) || 0), 0);
+                      const maxSec = Math.max(20, ...points.map((p) => p.avgSec));
+
+                      return (
+                        <div className="space-y-5">
+                          {/* 1. GRÁFICO PRINCIPAL: AULA × EVOLUÇÃO */}
+                          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <h3 className="text-sm font-bold text-slate-900">
+                                  📈 Aula × Evolução (% de acerto de 1ª tentativa)
+                                </h3>
+                                <p className="text-xs text-slate-500">
+                                  Acompanhe a curva de evolução de {selected.child_name} aula após aula ({points.length}{' '}
+                                  {points.length === 1 ? 'sessão' : 'sessões'}).
+                                </p>
+                              </div>
+                              {points.length >= 2 && (
+                                <span
+                                  className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                                    points[points.length - 1].pct >= points[0].pct
+                                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                      : 'bg-amber-50 text-amber-900 border border-amber-200'
+                                  }`}
+                                >
+                                  {points[points.length - 1].pct >= points[0].pct
+                                    ? `↗ +${points[points.length - 1].pct - points[0].pct}% desde a 1ª aula`
+                                    : `↘ ${points[points.length - 1].pct - points[0].pct}% vs. 1ª aula`}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="w-full overflow-x-auto">
+                              <svg
+                                viewBox={`0 0 ${svgW} ${svgH}`}
+                                className="w-full min-w-[420px] h-auto"
+                                role="img"
+                                aria-label="Gráfico Aula por Evolução"
+                              >
+                                <defs>
+                                  <linearGradient id="evolAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
+                                    <stop offset="100%" stopColor="#10B981" stopOpacity="0.02" />
+                                  </linearGradient>
+                                </defs>
+                                {[0, 25, 50, 75, 100].map((tick) => {
+                                  const y = getY(tick);
+                                  return (
+                                    <g key={tick}>
+                                      <line
+                                        x1={padL}
+                                        y1={y}
+                                        x2={svgW - padR}
+                                        y2={y}
+                                        stroke="#E2E8F0"
+                                        strokeDasharray={tick === 0 ? undefined : '4 4'}
+                                      />
+                                      <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#94A3B8">
+                                        {tick}%
+                                      </text>
+                                    </g>
+                                  );
+                                })}
+                                {points.length >= 2 && <path d={areaPath} fill="url(#evolAreaGrad)" />}
+                                {points.length >= 2 && (
+                                  <path
+                                    d={linePath}
+                                    fill="none"
+                                    stroke="#059669"
+                                    strokeWidth="3"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  />
+                                )}
+                                {points.map((p, i) => {
+                                  const cx = getX(i);
+                                  const cy = getY(p.pct);
+                                  return (
+                                    <g key={p.idx}>
+                                      <circle cx={cx} cy={cy} r="5" fill="#059669" stroke="#FFFFFF" strokeWidth="2" />
+                                      <text
+                                        x={cx}
+                                        y={Math.max(12, cy - 10)}
+                                        textAnchor="middle"
+                                        fontSize="10"
+                                        fontWeight="700"
+                                        fill="#065F46"
+                                      >
+                                        {p.pct}%
+                                      </text>
+                                      <text
+                                        x={cx}
+                                        y={svgH - 14}
+                                        textAnchor="middle"
+                                        fontSize="10"
+                                        fontWeight="600"
+                                        fill="#475569"
+                                      >
+                                        {p.label}
+                                      </text>
+                                      {p.dateStr && (
+                                        <text x={cx} y={svgH - 3} textAnchor="middle" fontSize="9" fill="#94A3B8">
+                                          {p.dateStr}
+                                        </text>
+                                      )}
+                                    </g>
+                                  );
+                                })}
+                              </svg>
+                            </div>
+                          </div>
+
+                          {/* 2. GRÁFICO DE VELOCIDADE / RITMO POR AULA */}
+                          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+                            <div>
+                              <h3 className="text-sm font-bold text-slate-900">
+                                ⏱️ Ritmo por Aula (Tempo médio por pergunta)
+                              </h3>
+                              <p className="text-xs text-slate-500">
+                                🟢 Verde = calma ideal (2,5s–15s) · ⚡ Âmbar = rápido demais (&lt;2,5s) · 🐢 Azul = mais lento (&gt;15s)
+                              </p>
+                            </div>
+                            <div className="flex items-end gap-2 h-36 pt-4 overflow-x-auto">
+                              {points.map((p) => {
+                                const hPct = Math.max(12, Math.min(100, Math.round((p.avgSec / maxSec) * 100)));
+                                const barCls =
+                                  p.avgSec < 2.5
+                                    ? 'bg-amber-400'
+                                    : p.avgSec > 15
+                                    ? 'bg-sky-400'
+                                    : 'bg-emerald-500';
+                                return (
+                                  <div
+                                    key={p.idx}
+                                    className="flex-1 min-w-[36px] flex flex-col items-center gap-1 h-full justify-end"
+                                    title={`${p.title} (${p.avgSec}s)`}
+                                  >
+                                    <span className="text-[10px] font-bold text-slate-600">{p.avgSec}s</span>
+                                    <div className="w-full max-w-[34px] flex-1 flex items-end">
+                                      <div
+                                        className={`w-full rounded-t-lg transition-all ${barCls}`}
+                                        style={{ height: `${hPct}%` }}
+                                      />
+                                    </div>
+                                    <span className="text-[10px] font-semibold text-slate-500">{p.label}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* 3. INDICADORES COMPLEMENTARES (FORMATOS + SALA × CASA + AUTONOMIA) */}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                              <h3 className="text-sm font-bold text-slate-900">
+                                🧠 Melhor Formato de Aprendizagem
+                              </h3>
+                              <div className="space-y-2.5">
+                                {formatStats.map((fs) => (
+                                  <div key={fs.fmt} className="space-y-1">
+                                    <div className="flex items-center justify-between text-xs">
+                                      <span className="font-semibold text-slate-700">
+                                        {fs.meta.emoji} {fs.meta.label}
+                                      </span>
+                                      <span className="text-slate-500 font-semibold">
+                                        {fs.pct !== null ? `${fs.pct}% (${fs.count} etapas)` : 'Sem dados'}
+                                      </span>
+                                    </div>
+                                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                                      <div
+                                        className="h-full rounded-full bg-emerald-600"
+                                        style={{ width: `${fs.pct ?? 0}%` }}
+                                      />
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                              <h3 className="text-sm font-bold text-slate-900">
+                                🎯 Sala × Casa &amp; Autonomia
+                              </h3>
+                              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                                  <p className="text-slate-500 font-medium">👩‍🏫 Em Sala</p>
+                                  <p className="text-lg font-black text-slate-900 mt-0.5">
+                                    {salaPct !== null ? `${salaPct}%` : '—'}
+                                  </p>
+                                  <p className="text-[10px] text-slate-500">{salaTel.length} etapas</p>
+                                </div>
+                                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                                  <p className="text-slate-500 font-medium">🏠 Em Casa</p>
+                                  <p className="text-lg font-black text-slate-900 mt-0.5">
+                                    {casaPct !== null ? `${casaPct}%` : '—'}
+                                  </p>
+                                  <p className="text-[10px] text-slate-500">{casaTel.length} etapas</p>
+                                </div>
+                                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+                                  <p className="text-emerald-800 font-medium">✨ Autonomia</p>
+                                  <p className="text-lg font-black text-emerald-950 mt-0.5">{autonomyPct}%</p>
+                                  <p className="text-[10px] text-emerald-700">sem precisar de dica</p>
+                                </div>
+                                <div className="p-3 rounded-xl bg-sky-50/70 border border-sky-200/80">
+                                  <p className="text-sky-800 font-medium">🔊 Apoio de Áudio</p>
+                                  <p className="text-lg font-black text-sky-950 mt-0.5">{audioCount}x</p>
+                                  <p className="text-[10px] text-sky-700">vezes que ouviu</p>
+                                </div>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       );
