@@ -63,31 +63,37 @@ body {
 }
 
 .theme-espaco-casa .bg-slate-900 {
-  background-color: #2f6f5e !important;
+  background-color: #5b7355 !important;
 }
 
 .theme-espaco-casa .hover\:bg-slate-800:hover {
-  background-color: #25594b !important;
+  background-color: #4a6045 !important;
 }
 
-.theme-espaco-casa .bg-emerald-600 {
-  background-color: #2f6f5e !important;
+.theme-espaco-casa .bg-emerald-600,
+.theme-espaco-casa .bg-emerald-700 {
+  background-color: #5b7355 !important;
 }
 
 .theme-espaco-casa .hover\:bg-emerald-700:hover,
+.theme-espaco-casa .hover\:bg-emerald-800:hover,
 .theme-espaco-casa .hover\:bg-emerald-500:hover {
-  background-color: #25594b !important;
+  background-color: #4a6045 !important;
 }
 
 .theme-espaco-casa .bg-emerald-50,
 .theme-espaco-casa .bg-emerald-50\/70 {
-  background-color: #e9f3ef !important;
+  background-color: #f2f5ee !important;
 }
 
 .theme-espaco-casa .text-emerald-700,
 .theme-espaco-casa .text-emerald-800,
 .theme-espaco-casa .text-emerald-900 {
-  color: #2f6f5e !important;
+  color: #4a6045 !important;
+}
+
+.theme-espaco-casa .border-emerald-700 {
+  border-color: #5b7355 !important;
 }
 
 .theme-espaco-casa .bg-amber-50,
