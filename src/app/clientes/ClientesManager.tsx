@@ -62,7 +62,8 @@ export function ClientesManager({
   const skill = getBusinessSkill(segment || tenant?.segment, tenant?.slug);
   const [customers, setCustomers] = useState<CustomerPortfolioItem[]>(initialCustomers);
   const [search, setSearch] = useState('');
-  const [portfolioFilter, setPortfolioFilter] = useState<'todos' | 'renovacao' | 'ativos' | 'com_historico'>('todos');
+  const [portfolioFilter, setPortfolioFilter] = useState<'todos' | 'renovacao' | 'ativos' | 'inativos' | 'com_historico'>('ativos');
+  const [profFilter, setProfFilter] = useState<string>('todos');
   const isEduOrHealth = (segment || tenant?.segment) === 'educacao' || (segment || tenant?.segment) === 'saude_estetica';
   const [modalOpen, setModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -93,6 +94,11 @@ export function ClientesManager({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return customers.filter((c) => {
+      if (isEduOrHealth && profFilter !== 'todos') {
+        const assignedId = c.metadata?.professional_id || c.metadata?.assigned_professional_id || '';
+        if (assignedId !== profFilter) return false;
+      }
+
       if (portfolioFilter === 'renovacao') {
         const pkg = c.metadata?.active_package;
         if (!pkg || typeof pkg.total_sessions !== 'number') return false;
@@ -100,10 +106,12 @@ export function ClientesManager({
         if (rem > 2) return false;
       } else if (portfolioFilter === 'ativos') {
         if (isEduOrHealth) {
-          if (!c.metadata?.active_package?.total_sessions) return false;
+          if (String(c.metadata?.status || '').toLowerCase() === 'inativo') return false;
         } else if (c.quotesCount <= 0) {
           return false;
         }
+      } else if (portfolioFilter === 'inativos') {
+        if (String(c.metadata?.status || '').toLowerCase() !== 'inativo') return false;
       } else if (portfolioFilter === 'com_historico') {
         if (c.workOrdersCount <= 0 && c.totalRevenue <= 0) return false;
       }
@@ -120,7 +128,7 @@ export function ClientesManager({
         (c.email || '').toLowerCase().includes(q)
       );
     });
-  }, [customers, search, portfolioFilter, isEduOrHealth]);
+  }, [customers, search, portfolioFilter, profFilter, isEduOrHealth]);
 
   const parsedImportRows = useMemo(() => {
     const lines = importText
@@ -351,34 +359,54 @@ export function ClientesManager({
         </div>
       </div>
 
-      {/* Filtros rápidos de portfólio */}
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        {(isEduOrHealth
-          ? [
-              { id: 'todos', label: `Todos (${customers.length})` },
-              { id: 'renovacao', label: 'Pacote acabando (≤2)' },
-              { id: 'ativos', label: 'Com pacote ativo' },
-              { id: 'com_historico', label: 'Com histórico' },
-            ]
-          : [
-              { id: 'todos', label: `Todos (${customers.length})` },
-              { id: 'com_historico', label: 'Com OS / Receita' },
-              { id: 'ativos', label: 'Com Orçamentos' },
-            ]
-        ).map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setPortfolioFilter(f.id as any)}
-            className={`h-8 px-3 rounded-xl font-semibold border transition ${
-              portfolioFilter === f.id
-                ? 'bg-slate-900 border-slate-900 text-white'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+      {/* Filtros rápidos de portfólio + Profissional (Multi-Profissional) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(isEduOrHealth
+            ? [
+                { id: 'ativos', label: `Ativos (${customers.filter((c) => String(c.metadata?.status || '').toLowerCase() !== 'inativo').length})` },
+                { id: 'inativos', label: `Inativos (${customers.filter((c) => String(c.metadata?.status || '').toLowerCase() === 'inativo').length})` },
+                { id: 'todos', label: `Todos (${customers.length})` },
+                { id: 'renovacao', label: 'Pacote acabando (≤2)' },
+              ]
+            : [
+                { id: 'todos', label: `Todos (${customers.length})` },
+                { id: 'com_historico', label: 'Com OS / Receita' },
+                { id: 'ativos', label: 'Com Orçamentos' },
+              ]
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setPortfolioFilter(f.id as any)}
+              className={`h-8 px-3 rounded-xl font-semibold border transition ${
+                portfolioFilter === f.id
+                  ? 'bg-slate-900 border-slate-900 text-white'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        {isEduOrHealth && professionals.length > 1 && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-500">Profissional:</span>
+            <select
+              value={profFilter}
+              onChange={(e) => setProfFilter(e.target.value)}
+              className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+            >
+              <option value="todos">Todas ({professionals.length})</option>
+              {professionals.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.full_name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Barra de busca + Novo Cliente */}
