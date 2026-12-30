@@ -40,14 +40,14 @@ body {
 
 /* Tema visual exclusivo Educação / Espaço Casa (estrutura mantida, apenas paleta e geometria acolhedora) */
 .theme-espaco-casa {
-  background-color: #faf8f5;
-  color: #1e293b;
+  background-color: #fdf8f2;
+  color: #3d2c3a;
 }
 
 .theme-espaco-casa .border-slate-200,
 .theme-espaco-casa .border-slate-200\/90,
 .theme-espaco-casa .border-slate-100 {
-  border-color: #e8e2d9 !important;
+  border-color: #ecdde0 !important;
 }
 
 .theme-espaco-casa .rounded-xl {
@@ -63,37 +63,39 @@ body {
 }
 
 .theme-espaco-casa .bg-slate-900 {
-  background-color: #5b7355 !important;
+  background-color: #b86b77 !important;
 }
 
 .theme-espaco-casa .hover\:bg-slate-800:hover {
-  background-color: #4a6045 !important;
+  background-color: #9e5662 !important;
 }
 
 .theme-espaco-casa .bg-emerald-600,
 .theme-espaco-casa .bg-emerald-700 {
-  background-color: #5b7355 !important;
+  background-color: #b86b77 !important;
 }
 
 .theme-espaco-casa .hover\:bg-emerald-700:hover,
 .theme-espaco-casa .hover\:bg-emerald-800:hover,
 .theme-espaco-casa .hover\:bg-emerald-500:hover {
-  background-color: #4a6045 !important;
+  background-color: #9e5662 !important;
 }
 
 .theme-espaco-casa .bg-emerald-50,
 .theme-espaco-casa .bg-emerald-50\/70 {
-  background-color: #f2f5ee !important;
+  background-color: #fbf0f2 !important;
 }
 
 .theme-espaco-casa .text-emerald-700,
 .theme-espaco-casa .text-emerald-800,
 .theme-espaco-casa .text-emerald-900 {
-  color: #4a6045 !important;
+  color: #9e5662 !important;
 }
 
-.theme-espaco-casa .border-emerald-700 {
-  border-color: #5b7355 !important;
+.theme-espaco-casa .border-emerald-700,
+.theme-espaco-casa .border-emerald-200,
+.theme-espaco-casa .border-emerald-300 {
+  border-color: #e4c2c8 !important;
 }
 
 .theme-espaco-casa .bg-amber-50,
