@@ -1561,22 +1561,11 @@ export function TrilhasManager({
                     {/* Lista completa de Aulas / Missões do Aluno */}
                     {mainTab === 'atividades' && (
                     <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                          Aulas &amp; Exercícios disponíveis para {selected.child_name} ({allMissions.length})
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                        <p className="text-xs text-slate-500">
+                          Sequência ordenada de <strong className="text-slate-900">{selected.child_name}</strong> ({allMissions.length} aulas)
                         </p>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowPoolPanel((v) => !v);
-                              setShowBuilderPanel(false);
-                              setShowReportPanel(false);
-                            }}
-                            className="h-8 px-3 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-bold inline-flex items-center gap-1.5"
-                          >
-                            <Layers className="w-3.5 h-3.5" /> Repositório 1º ao 5º Ano &amp; Perfis
-                          </button>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
                           <button
                             type="button"
                             onClick={() => {
@@ -1584,7 +1573,7 @@ export function TrilhasManager({
                               setShowPoolPanel(false);
                               setShowReportPanel(false);
                             }}
-                            className="h-8 px-3 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 font-semibold inline-flex items-center gap-1"
+                            className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
                           >
                             <Plus className="w-3.5 h-3.5" /> Criar Aula
                           </button>
@@ -1595,7 +1584,7 @@ export function TrilhasManager({
                               setShowPoolPanel(false);
                               setShowBuilderPanel(false);
                             }}
-                            className="h-8 px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold inline-flex items-center gap-1"
+                            className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
                           >
                             <FileText className="w-3.5 h-3.5" /> Laudo → Trilha
                           </button>
@@ -1606,18 +1595,10 @@ export function TrilhasManager({
                               setCopiedId(selected.id);
                               setTimeout(() => setCopiedId(null), 2000);
                             }}
-                            className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold inline-flex items-center gap-1"
-                            title="Copiar link geral da família"
+                            className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
                           >
                             {copiedId === selected.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                            {copiedId === selected.id ? 'Copiado!' : 'Link Geral'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowJsonImport((v) => !v)}
-                            className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold inline-flex items-center gap-1"
-                          >
-                            <FileJson className="w-3.5 h-3.5" /> JSON
+                            {copiedId === selected.id ? 'Copiado!' : 'Link da Família'}
                           </button>
                         </div>
                       </div>

@@ -712,81 +712,141 @@ export function TrilhaRunnerClient({
             </section>
           )}
 
-          {/* Missões em Par Duplo (Sala <-> Casa) */}
-          <section className="space-y-3">
-            <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {currentStage === 'aula'
-                  ? '👩‍🏫 Etapa 1 · Atividades de Sala com a Professora'
-                  : '🏠 Etapa 2 · Exercícios-Pares Complementares de Casa'}
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {currentStage === 'aula'
-                  ? 'Ao concluir uma aula aqui na sala, o exercício-par complementar fica liberado para ganhar estrelas em casa.'
-                  : 'Cada aula feita na sala tem um exercício-par diferente aqui em casa — ganhe estrelas nas duas etapas!'}
-              </p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {missions.map((m) => {
-                const meta = FORMAT_META[m.format];
-                const classDone = Boolean(m.completedClassAt);
-                const homeDone = Boolean(m.completedHomeAt || (!m.completedClassAt && m.completedAt));
-                const readyForHomePair = currentStage === 'casa' && classDone && !homeDone;
-                const displayTitle =
-                  currentStage === 'casa' && m.homeTitle ? m.homeTitle : m.title;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => startMission(m)}
-                    className={`text-left rounded-3xl border-2 p-4 space-y-2 transition ${meta.bgCard} ${
-                      readyForHomePair ? 'border-emerald-500 ring-2 ring-emerald-200' : meta.border
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${meta.badgeBg}`}>
-                        {meta.emoji} {meta.label}
-                      </span>
-                      {readyForHomePair && (
-                        <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-700 text-white">
-                          ✨ Par da Aula liberado!
-                        </span>
-                      )}
+          {/* Missões organizadas em Jornada Clara: Próxima Agora -> Próximas -> Concluídas */}
+          {(() => {
+            const fmtDate = (iso?: string) => {
+              if (!iso) return null;
+              const d = new Date(iso);
+              if (Number.isNaN(d.getTime())) return null;
+              return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+            };
+
+            const indexed = missions.map((m, idx) => {
+              const classDone = Boolean(m.completedClassAt);
+              const homeDone = Boolean(m.completedHomeAt || (!m.completedClassAt && m.completedAt));
+              const stageDone = currentStage === 'aula' ? classDone : homeDone;
+              const doneDate = fmtDate(
+                currentStage === 'aula'
+                  ? m.completedClassAt
+                  : m.completedHomeAt || (!m.completedClassAt ? m.completedAt : undefined)
+              );
+              const displayTitle = currentStage === 'casa' && m.homeTitle ? m.homeTitle : m.title;
+              return { m, order: idx + 1, classDone, homeDone, stageDone, doneDate, displayTitle };
+            });
+
+            const nextMission = indexed.find((it) => !it.stageDone) || null;
+            const upcomingMissions = indexed.filter(
+              (it) => !it.stageDone && (!nextMission || it.m.id !== nextMission.m.id)
+            );
+            const completedMissions = indexed.filter((it) => it.stageDone);
+
+            return (
+              <section className="space-y-6">
+                {/* 1. PRÓXIMA MISSÃO EM DESTAQUE */}
+                {nextMission && (() => {
+                  const meta = FORMAT_META[nextMission.m.format];
+                  return (
+                    <div className="space-y-2">
+                      <h2 className="text-xs font-black uppercase tracking-wider text-emerald-800">
+                        🎯 {currentStage === 'aula' ? 'Próxima aula em sala' : 'Sua próxima missão agora'}
+                      </h2>
+                      <div className="rounded-3xl border-2 border-emerald-500 bg-white p-5 shadow-sm space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-700 text-white text-xs font-black">
+                            Missão {nextMission.order}
+                          </span>
+                          <span className="text-xs font-semibold text-slate-500">
+                            {meta.emoji} {meta.label} · ~{nextMission.m.estimatedMinutes || 5} min
+                          </span>
+                        </div>
+                        <h3 className="text-lg font-extrabold text-slate-900">
+                          {nextMission.m.badgeIcon} {nextMission.displayTitle}
+                        </h3>
+                        <p className="text-xs text-slate-600 leading-relaxed">{nextMission.m.description}</p>
+                        <button
+                          type="button"
+                          onClick={() => startMission(nextMission.m)}
+                          className={`w-full min-h-[50px] rounded-2xl text-sm font-black transition ${meta.buttonBg}`}
+                        >
+                          ▶ Começar Missão {nextMission.order} Agora
+                        </button>
+                      </div>
                     </div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      {m.badgeIcon} {displayTitle}
-                    </h3>
-                    {currentStage === 'casa' && m.homeTitle && (
-                      <p className="text-[11px] font-semibold text-slate-500">
-                        Complementa a aula de sala: {m.title}
-                      </p>
-                    )}
-                    <p className="text-xs text-slate-600">{m.description}</p>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                          classDone
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-white/80 text-slate-500 border-slate-200'
-                        }`}
-                      >
-                        👩‍🏫 Sala: {classDone ? '✓ Estrelas ganhas' : 'Com a professora'}
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                          homeDone
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-amber-50 text-amber-900 border-amber-200'
-                        }`}
-                      >
-                        🏠 Casa: {homeDone ? '✓ Estrelas ganhas' : 'Ganhar +Estrelas'}
-                      </span>
+                  );
+                })()}
+
+                {/* 2. PRÓXIMAS NA FILA (LISTA VERTICAL LIMPA E NUMERADA) */}
+                {upcomingMissions.length > 0 && (
+                  <div className="space-y-2">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      🗺️ Próximas na jornada ({upcomingMissions.length})
+                    </h2>
+                    <div className="space-y-2">
+                      {upcomingMissions.map((it) => {
+                        const meta = FORMAT_META[it.m.format];
+                        return (
+                          <button
+                            key={it.m.id}
+                            type="button"
+                            onClick={() => startMission(it.m)}
+                            className="w-full text-left bg-white border border-slate-200 hover:border-emerald-400 rounded-2xl p-3.5 flex items-center justify-between gap-3 transition"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                                <span className="font-bold text-slate-700">Missão {it.order}</span>
+                                <span>·</span>
+                                <span>{meta.emoji} ~{it.m.estimatedMinutes || 5} min</span>
+                              </div>
+                              <p className="text-sm font-bold text-slate-900 truncate">
+                                {it.m.badgeIcon} {it.displayTitle}
+                              </p>
+                            </div>
+                            <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold shrink-0">
+                              Abrir →
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+                  </div>
+                )}
+
+                {/* 3. MISSÕES CONCLUÍDAS (COM DATA) */}
+                {completedMissions.length > 0 && (
+                  <div className="space-y-2">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      🏆 Concluídas ({completedMissions.length})
+                    </h2>
+                    <div className="space-y-2">
+                      {completedMissions.map((it) => (
+                        <button
+                          key={it.m.id}
+                          type="button"
+                          onClick={() => startMission(it.m)}
+                          className="w-full text-left bg-emerald-50/40 border border-emerald-200/80 hover:border-emerald-400 rounded-2xl p-3.5 flex items-center justify-between gap-3 transition"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-2 text-[11px]">
+                              <span className="font-bold text-emerald-800">Missão {it.order}</span>
+                              <span className="text-emerald-700 font-semibold">
+                                ✓ Feita{it.doneDate ? ` em ${it.doneDate}` : ''} · ⭐
+                              </span>
+                            </div>
+                            <p className="text-sm font-semibold text-slate-800 truncate">
+                              {it.m.badgeIcon} {it.displayTitle}
+                            </p>
+                          </div>
+                          <span className="text-xs font-semibold text-emerald-700 shrink-0">
+                            Refazer
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            );
+          })()}
         </main>
       </div>
     );
