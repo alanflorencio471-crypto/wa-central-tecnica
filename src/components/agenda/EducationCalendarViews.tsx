@@ -191,6 +191,11 @@ export function EducationCalendarViews({
                           }`}
                         >
                           <strong className="text-slate-900">{order.customer_name}</strong>
+                          {!isFixed && order.technician_name && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-white/80 border border-slate-200 text-slate-600">
+                              👩‍🏫 {order.technician_name.split(' ')[0]}
+                            </span>
+                          )}
                           {!isFixed && (
                             <>
                               {order.status === 'concluida' ? (
