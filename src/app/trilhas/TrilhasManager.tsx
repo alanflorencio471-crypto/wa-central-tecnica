@@ -88,6 +88,7 @@ export function TrilhasManager({
   const [repoTab, setRepoTab] = useState<SchoolGradeKey | 'perfis'>('2_ano');
   const [applyingPoolKey, setApplyingPoolKey] = useState<string | null>(null);
   const [copiedHomeworkId, setCopiedHomeworkId] = useState<string | null>(null);
+  const [expandedXrayId, setExpandedXrayId] = useState<string | null>(null);
   const [mainTab, setMainTab] = useState<'evolucao' | 'atividades' | 'ficha' | 'catalogo'>('evolucao');
   const [catType, setCatType] = useState<'todos' | 'neuro' | 'escolar' | 'perfis' | 'ingles'>('todos');
   const [catSeries, setCatSeries] = useState<string>('todas');
@@ -816,11 +817,11 @@ export function TrilhasManager({
                       </div>
                     </div>
 
-                    {/* Abas horizontais limpas (estilo SaaS) */}
+                    {/* Abas horizontais limpas (1 objetivo por aba) */}
                     <div className="flex items-center gap-6 border-b border-slate-200 overflow-x-auto overflow-y-hidden">
                       {[
-                        { id: 'evolucao' as const, label: 'Plano & Evolução' },
-                        { id: 'atividades' as const, label: `Atividades (${allMissions.length})` },
+                        { id: 'evolucao' as const, label: 'Evolução' },
+                        { id: 'atividades' as const, label: `Aulas (${allMissions.length})` },
                         { id: 'catalogo' as const, label: 'Catálogo' },
                         { id: 'ficha' as const, label: 'Ficha & Níveis' },
                       ].map((tab) => (
@@ -1392,234 +1393,130 @@ export function TrilhasManager({
                                 </div>
                               </div>
 
-                              {/* Mapa Visual por Missão (Barras + Bolinhas por Etapa) */}
+                              {/* Mapa Visual por Missão (1 linha limpa por lição; clique para expandir etapas) */}
                               {missionXrayList.length > 0 && (
-                                <div className="space-y-2 pt-1">
-                                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                    Desempenho por Lição Realizada (passe ou toque para ver cada etapa)
-                                  </p>
-                                  <div className="space-y-2">
-                                    {missionXrayList.map((mx) => (
-                                      <div
-                                        key={mx.id}
-                                        className="rounded-xl bg-white border border-slate-200/90 p-3 space-y-2"
-                                      >
-                                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                          <strong className="text-slate-900">{mx.title}</strong>
-                                          <div className="flex flex-wrap items-center gap-1.5">
-                                            <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${mx.pace.cls}`}>
-                                              {mx.pace.emoji} {mx.pace.label} ({mx.mAvgSec}s)
-                                            </span>
-                                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 text-[10px] font-bold">
-                                              {mx.pct}% de 1ª
-                                            </span>
-                                          </div>
-                                        </div>
-                                        <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                                          <div
-                                            className={`h-full rounded-full ${
-                                              mx.pct >= 75 ? 'bg-emerald-500' : mx.pct >= 50 ? 'bg-amber-400' : 'bg-rose-400'
-                                            }`}
-                                            style={{ width: `${Math.max(8, mx.pct)}%` }}
-                                          />
-                                        </div>
-                                        <div className="flex flex-wrap gap-1.5">
-                                          {mx.steps.map((st, sIdx) => {
-                                            const sec = Number(((Number(st.durationMs) || 5000) / 1000).toFixed(1));
-                                            const isFast =
-                                              Boolean(st.isFastGuess) ||
-                                              (typeof st.timeToFirstActionMs === 'number' && st.timeToFirstActionMs < 2500);
-                                            const isSlow = sec > 15 || Boolean(st.hintUsed);
-                                            const badge = isFast
-                                              ? { icon: '⚡', cls: 'bg-amber-50 border-amber-200 text-amber-900', tag: 'Rápido' }
-                                              : isSlow
-                                              ? { icon: '🐢', cls: 'bg-sky-50 border-sky-200 text-sky-900', tag: st.hintUsed ? 'Dica' : 'Lento' }
-                                              : st.firstAttemptCorrect
-                                              ? { icon: '🟢', cls: 'bg-emerald-50 border-emerald-200 text-emerald-900', tag: 'De 1ª' }
-                                              : { icon: '🟡', cls: 'bg-slate-50 border-slate-200 text-slate-700', tag: `${st.attempts || 2}x` };
-                                            return (
+                                <div className="space-y-2 pt-2">
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                      Lições realizadas ({missionXrayList.length})
+                                    </p>
+                                    <span className="text-[11px] text-slate-400">
+                                      Clique em uma lição para ver etapa por etapa
+                                    </span>
+                                  </div>
+                                  <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-white overflow-hidden">
+                                    {missionXrayList.map((mx) => {
+                                      const isExpanded = expandedXrayId === mx.id;
+                                      return (
+                                        <div key={mx.id} className="p-3 space-y-2">
+                                          <button
+                                            type="button"
+                                            onClick={() => setExpandedXrayId(isExpanded ? null : mx.id)}
+                                            className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                                          >
+                                            <div className="min-w-0 flex-1 space-y-1.5">
+                                              <div className="flex items-center justify-between gap-2 text-xs">
+                                                <strong className="text-slate-900 truncate">{mx.title}</strong>
+                                                <span className="text-[11px] font-bold text-slate-600 shrink-0">
+                                                  {mx.pct}% de 1ª
+                                                </span>
+                                              </div>
+                                              <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                                <div
+                                                  className={`h-full rounded-full ${
+                                                    mx.pct >= 75
+                                                      ? 'bg-emerald-500'
+                                                      : mx.pct >= 50
+                                                      ? 'bg-amber-400'
+                                                      : 'bg-rose-400'
+                                                  }`}
+                                                  style={{ width: `${Math.max(8, mx.pct)}%` }}
+                                                />
+                                              </div>
+                                            </div>
+                                            <div className="flex items-center gap-2 shrink-0 sm:pl-3">
                                               <span
-                                                key={st.id || sIdx}
-                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${badge.cls}`}
+                                                className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${mx.pace.cls}`}
                                               >
-                                                {badge.icon} E{sIdx + 1}: {sec}s · {badge.tag}
+                                                {mx.pace.emoji} {mx.pace.label} · {mx.mAvgSec}s
                                               </span>
-                                            );
-                                          })}
+                                              <span className="text-[11px] text-slate-400">
+                                                {isExpanded ? '▲' : '▼'}
+                                              </span>
+                                            </div>
+                                          </button>
+
+                                          {isExpanded && (
+                                            <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100">
+                                              {mx.steps.map((st, sIdx) => {
+                                                const sec = Number(((Number(st.durationMs) || 5000) / 1000).toFixed(1));
+                                                const isFast =
+                                                  Boolean(st.isFastGuess) ||
+                                                  (typeof st.timeToFirstActionMs === 'number' &&
+                                                    st.timeToFirstActionMs < 2500);
+                                                const isSlow = sec > 15 || Boolean(st.hintUsed);
+                                                const badge = isFast
+                                                  ? { icon: '⚡', cls: 'bg-amber-50 border-amber-200 text-amber-900', tag: 'Rápido' }
+                                                  : isSlow
+                                                  ? { icon: '🐢', cls: 'bg-sky-50 border-sky-200 text-sky-900', tag: st.hintUsed ? 'Dica' : 'Lento' }
+                                                  : st.firstAttemptCorrect
+                                                  ? { icon: '🟢', cls: 'bg-emerald-50 border-emerald-200 text-emerald-900', tag: 'De 1ª' }
+                                                  : { icon: '🟡', cls: 'bg-slate-50 border-slate-200 text-slate-700', tag: `${st.attempts || 2}x` };
+                                                return (
+                                                  <span
+                                                    key={st.id || sIdx}
+                                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${badge.cls}`}
+                                                  >
+                                                    {badge.icon} Etapa {sIdx + 1}: {sec}s · {badge.tag}
+                                                  </span>
+                                                );
+                                              })}
+                                            </div>
+                                          )}
                                         </div>
-                                      </div>
-                                    ))}
+                                      );
+                                    })}
                                   </div>
                                 </div>
                               )}
                             </div>
                           )}
 
-                          {/* Faixa discreta de resumo */}
-                          <div className="flex flex-wrap items-center justify-between gap-3 py-3 px-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
-                            <div className="flex flex-wrap items-center gap-4 text-slate-600">
-                              <span>
-                                Dupla etapa: <strong className="text-slate-900">👩‍🏫 Aula em Sala (+⭐)</strong> ↔{' '}
-                                <strong className="text-slate-900">🏠 Exercício-Par Complementar c/ Pais (+⭐)</strong>
-                              </span>
-                              {firstTryPct !== null && (
-                                <span>
-                                  Aproveitamento: <strong className="text-emerald-800">{firstTryPct}%</strong>
-                                </span>
-                              )}
-                              {fastTotal > 0 && (
-                                <span className="text-amber-800 font-medium">
-                                  Atenção: pressa em {fastTotal} {fastTotal === 1 ? 'etapa' : 'etapas'}
-                                </span>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setMainTab('catalogo')}
-                              className="text-emerald-800 font-semibold hover:underline"
-                            >
-                              Customizar plano →
-                            </button>
-                          </div>
-
-                          {/* Linha do Tempo vertical única com pares Sala ↔ Casa */}
-                          <div className="space-y-6">
-                            {months.map((group) => (
-                              <div key={group.num} className="space-y-2">
-                                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                                  {group.title}
-                                </h3>
-                                <div className="border-l-2 border-slate-200 ml-2.5 pl-5 space-y-3">
-                                  {group.items.map((m, localIdx) => {
-                                    const idx = group.offset + localIdx;
-                                    const classDone = isClassStageDone(m);
-                                    const homeDone = isHomeStageDone(m);
-                                    const isDone = classDone && homeDone;
-                                    const isCurrent = idx === nextIdx;
-                                    const ci = [...ciList].reverse().find((c: any) => c.missionId === m.id);
-                                    const mTel = telList.filter((t) => t.missionId === m.id);
-                                    const mFirst = mTel.filter((t) => t.firstAttemptCorrect).length;
-                                    const mFast = mTel.filter((t) => t.isFastGuess).length;
-
-                                    let statusText = 'Planejada';
-                                    let statusTone = 'text-slate-400';
-                                    if (isDone) {
-                                      if (mTel.length > 0 && mFirst < mTel.length / 2) {
-                                        statusText = 'Par Sala + Casa concluído · reforçar';
-                                        statusTone = 'text-rose-700';
-                                      } else if (mFast > 0 || (mTel.length > 0 && mFirst < mTel.length)) {
-                                        statusText = 'Par Sala + Casa concluído · atenção à pressa';
-                                        statusTone = 'text-amber-700';
-                                      } else {
-                                        statusText = 'Par Sala + Casa concluído · ⭐ 2 etapas';
-                                        statusTone = 'text-emerald-700';
-                                      }
-                                    } else if (classDone && !homeDone) {
-                                      statusText = 'Sala concluída · aguardando Par de Casa c/ pais';
-                                      statusTone = 'text-sky-700';
-                                    } else if (!classDone && homeDone) {
-                                      statusText = 'Par de Casa feito · falta prática em Sala';
-                                      statusTone = 'text-amber-700';
-                                    } else if (isCurrent) {
-                                      statusText = 'Semana atual';
-                                      statusTone = 'text-emerald-800';
-                                    }
-
-                                    return (
-                                      <div
-                                        key={m.id}
-                                        className={`relative rounded-xl p-3.5 border transition ${
-                                          isCurrent
-                                            ? 'bg-emerald-50/50 border-emerald-300'
-                                            : 'bg-white border-slate-200/80'
-                                        }`}
-                                      >
-                                        <span
-                                          className={`w-3 h-3 rounded-full absolute -left-[27px] top-4 border-2 border-white ${
-                                            isDone
-                                              ? 'bg-emerald-600'
-                                              : classDone || homeDone
-                                              ? 'bg-sky-500'
-                                              : isCurrent
-                                              ? 'bg-emerald-600 ring-4 ring-emerald-100'
-                                              : 'bg-slate-300'
-                                          }`}
-                                        />
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                          <div className="min-w-0 space-y-1">
-                                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                                              <span className="font-semibold text-slate-400">Semana {idx + 1}</span>
-                                              <span className="text-slate-300">·</span>
-                                              <span className={`font-semibold ${statusTone}`}>{statusText}</span>
-                                            </div>
-                                            <p className="text-sm font-semibold text-slate-900">{m.title}</p>
-                                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
-                                              <span
-                                                className={`px-2 py-0.5 rounded-full border font-medium ${
-                                                  classDone
-                                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                                    : 'bg-slate-50 border-slate-200 text-slate-600'
-                                                }`}
-                                              >
-                                                👩‍🏫 Sala ({(m.steps || []).length}): {classDone ? '✓ Concluída (+⭐)' : 'Pendente'}
-                                              </span>
-                                              <span
-                                                className={`px-2 py-0.5 rounded-full border font-medium ${
-                                                  homeDone
-                                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                                    : classDone
-                                                    ? 'bg-amber-50 border-amber-200 text-amber-900'
-                                                    : 'bg-slate-50 border-slate-200 text-slate-600'
-                                                }`}
-                                              >
-                                                🏠 {m.homeTitle || 'Par de Casa'} ({(m.homeSteps || []).length}):{' '}
-                                                {homeDone
-                                                  ? '✓ Concluído (+⭐)'
-                                                  : classDone
-                                                  ? '✨ Liberado p/ Pais'
-                                                  : 'Complementar'}
-                                              </span>
-                                            </div>
-                                            {ci?.parentNote && (
-                                              <p className="text-xs text-slate-600 pt-1">💬 Família: {ci.parentNote}</p>
-                                            )}
-                                          </div>
-                                          <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                            {(isCurrent || (!classDone && homeDone)) && (
-                                              <>
-                                                <a
-                                                  href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
-                                                  className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center"
-                                                >
-                                                  {classDone ? 'Rever Sala' : 'Aula em Sala'}
-                                                </a>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => sendClassToStudent(m, idx + 1)}
-                                                  className="h-8 px-3 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-medium"
-                                                >
-                                                  {copiedHomeworkId === `aula-${m.id}` ? 'Aula copiada!' : 'Enviar Aula'}
-                                                </button>
-                                              </>
-                                            )}
-                                            {(isCurrent || (classDone && !homeDone)) && (
-                                              <button
-                                                type="button"
-                                                onClick={() => sendHomeworkToParents(m, idx + 1)}
-                                                className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
-                                              >
-                                                {copiedHomeworkId === m.id ? 'Par copiado!' : 'Enviar Par p/ Casa'}
-                                              </button>
-                                            )}
-                                          </div>
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
+                          {/* Próxima aula em destaque (1 único card limpo em vez de 13 cards empilhados) */}
+                          {nextIdx >= 0 && allMissions[nextIdx] && (
+                            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="space-y-0.5 min-w-0">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                                  Próxima aula da sequência · Semana {nextIdx + 1}
+                                </p>
+                                <p className="text-sm font-bold text-slate-900 truncate">
+                                  {allMissions[nextIdx].title}
+                                </p>
                               </div>
-                            ))}
-                          </div>
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <a
+                                  href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(allMissions[nextIdx].id)}&mode=aula`}
+                                  className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center"
+                                >
+                                  Iniciar em Sala
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => sendClassToStudent(allMissions[nextIdx], nextIdx + 1)}
+                                  className="h-8 px-3 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-900 text-xs font-medium"
+                                >
+                                  {copiedHomeworkId === `aula-${allMissions[nextIdx].id}` ? 'Copiado!' : 'Enviar Aula'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setMainTab('atividades')}
+                                  className="h-8 px-3 rounded-lg text-slate-600 hover:text-slate-900 text-xs font-semibold"
+                                >
+                                  Ver todas ({allMissions.length}) →
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })()}
