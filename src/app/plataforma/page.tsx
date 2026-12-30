@@ -136,7 +136,7 @@ export default function PlataformaLandingPage() {
             <img
               src="/logo-sf-solution.svg"
               alt="SF Solution — Gestão Inteligente"
-              className="h-10 w-auto object-contain"
+              className="h-12 sm:h-14 w-auto object-contain"
             />
           </div>
 

@@ -307,11 +307,11 @@ export function AppShell({ children, userName, role }: AppShellProps) {
         <div className="px-4 py-3.5 border-b border-slate-100 space-y-2.5">
           {tenant.logo_url ? (
             <div className="space-y-1.5">
-              <div className="w-full h-16 rounded-xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-center px-3 py-1.5 overflow-hidden">
+              <div className="w-full h-24 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex items-center justify-center px-3 py-2 overflow-hidden">
                 <img
                   src={tenant.logo_url}
                   alt={tenant.company_name}
-                  className="max-h-12 w-auto max-w-full object-contain"
+                  className="max-h-20 w-auto max-w-full object-contain"
                 />
               </div>
               <div className="px-0.5">

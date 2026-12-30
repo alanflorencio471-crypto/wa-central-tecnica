@@ -24,9 +24,9 @@ export function AuthShell({
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-2.5">
           {resolvedLogo ? (
-            <div className="h-14 max-w-[220px] mx-auto px-3.5 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-center overflow-hidden">
+            <div className="h-24 max-w-[280px] mx-auto px-4 py-2 rounded-2xl bg-white border border-slate-200/90 shadow-sm flex items-center justify-center overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={resolvedLogo} alt={title} className="h-11 w-auto max-w-[196px] object-contain" />
+              <img src={resolvedLogo} alt={title} className="max-h-20 w-auto max-w-[250px] object-contain" />
             </div>
           ) : (
             <div
