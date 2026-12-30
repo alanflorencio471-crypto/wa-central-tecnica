@@ -140,23 +140,26 @@ export function EducationCalendarViews({
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {EXACT_TIME_SLOTS.filter((slotTime) => {
+            {Array.from(new Set([...EXACT_TIME_SLOTS, ...dayItems.map((x) => x.time)]))
+              .sort()
+              .filter((slotTime) => {
+                const pId = periodFromTime(slotTime);
+                const periodOpen = activePeriods.includes(pId);
+                const hasOrder = dayItems.some((x) => x.time === slotTime);
+                return periodOpen || hasOrder;
+              })
+              .map((slotTime) => {
               const pId = periodFromTime(slotTime);
               const periodOpen = activePeriods.includes(pId);
-              const hasOrder = dayItems.some((x) => x.time === slotTime);
-              return periodOpen || hasOrder;
-            }).map((slotTime) => {
-              const pId = periodFromTime(slotTime);
-              const periodOpen = activePeriods.includes(pId);
-              const isBlocked = !periodOpen || blockedTimes.includes(slotTime);
               const atSlot = dayItems.filter((x) => x.time === slotTime);
-              const freeVagas = isBlocked ? 0 : Math.max(0, 1 - atSlot.length);
+              const isBlocked = (!periodOpen && atSlot.length === 0) || blockedTimes.includes(slotTime);
+              const freeVagas = !periodOpen || isBlocked ? 0 : Math.max(0, 1 - atSlot.length);
 
               return (
                 <div
                   key={slotTime}
                   className={`py-2.5 px-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-                    isBlocked ? 'opacity-55 bg-slate-50/70' : ''
+                    isBlocked && atSlot.length === 0 ? 'opacity-55 bg-slate-50/70' : ''
                   }`}
                 >
                   <div className="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -164,46 +167,55 @@ export function EducationCalendarViews({
                       <Clock className="w-3 h-3 text-slate-500" /> {slotTime}
                     </span>
 
-                    {isBlocked ? (
+                    {atSlot.length > 0 ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-sky-50 text-sky-900 border-sky-200">
+                        Ocupado
+                      </span>
+                    ) : isBlocked ? (
                       <span className="text-[11px] font-semibold text-slate-400">Horário bloqueado</span>
                     ) : (
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                          freeVagas > 0
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-sky-50 text-sky-900 border-sky-200'
-                        }`}
-                      >
-                        {freeVagas > 0 ? 'Livre' : 'Ocupado'}
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-800 border-emerald-200">
+                        Livre
                       </span>
                     )}
 
-                    {atSlot.map(({ order }) => (
-                      <div
-                        key={order.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-sky-50 border border-sky-200 text-xs"
-                      >
-                        <strong className="text-slate-900">{order.customer_name}</strong>
-                        {order.status === 'concluida' ? (
-                          <span className="text-[10px] font-bold text-emerald-700">✓ Concluída</span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onCompleteOrder(order)}
-                            className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-700 text-white hover:bg-emerald-800"
-                            title={`Marcar ${unitSingular.toLowerCase()} como realizada`}
-                          >
-                            ✓ Presença
-                          </button>
-                        )}
-                        <Link
-                          href="/trilhas"
-                          className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-sky-200 text-sky-900 hover:bg-sky-100 inline-flex items-center gap-0.5"
+                    {atSlot.map(({ order }) => {
+                      const isFixed = order.service_type === 'compromisso_fixo';
+                      return (
+                        <div
+                          key={order.id}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs ${
+                            isFixed
+                              ? 'bg-slate-100 border-slate-200 text-slate-700'
+                              : 'bg-sky-50 border-sky-200'
+                          }`}
                         >
-                          <Sparkles className="w-2.5 h-2.5" /> Trilha
-                        </Link>
-                      </div>
-                    ))}
+                          <strong className="text-slate-900">{order.customer_name}</strong>
+                          {!isFixed && (
+                            <>
+                              {order.status === 'concluida' ? (
+                                <span className="text-[10px] font-bold text-emerald-700">✓ Concluída</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onCompleteOrder(order)}
+                                  className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-700 text-white hover:bg-emerald-800"
+                                  title={`Marcar ${unitSingular.toLowerCase()} como realizada`}
+                                >
+                                  ✓ Presença
+                                </button>
+                              )}
+                              <Link
+                                href="/trilhas"
+                                className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-sky-200 text-sky-900 hover:bg-sky-100 inline-flex items-center gap-0.5"
+                              >
+                                <Sparkles className="w-2.5 h-2.5" /> Trilha
+                              </Link>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
 
                   {!isBlocked && freeVagas > 0 && (
