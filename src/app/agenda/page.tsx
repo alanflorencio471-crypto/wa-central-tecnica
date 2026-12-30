@@ -7,8 +7,8 @@ import { getAgendaConfig } from '@/lib/agenda-config-server';
 import { getOrganizationSettings } from '@/lib/organization';
 
 export const metadata = {
-  title: 'Agenda & Escala | WA Central Técnica',
-  description: 'Controle de agendamentos aprovados, definição de datas, períodos e alocação de técnicos.',
+  title: 'Agenda & Escala | SF Solution',
+  description: 'Controle de agendamentos, definição de datas, períodos e alocação da equipe.',
 };
 
 export const dynamic = 'force-dynamic';

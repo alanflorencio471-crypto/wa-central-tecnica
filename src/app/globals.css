@@ -71,13 +71,15 @@ body {
 }
 
 .theme-espaco-casa .bg-emerald-600,
-.theme-espaco-casa .bg-emerald-700 {
+.theme-espaco-casa .bg-emerald-700,
+.theme-espaco-casa .bg-sky-600 {
   background-color: #b86b77 !important;
 }
 
 .theme-espaco-casa .hover\:bg-emerald-700:hover,
 .theme-espaco-casa .hover\:bg-emerald-800:hover,
-.theme-espaco-casa .hover\:bg-emerald-500:hover {
+.theme-espaco-casa .hover\:bg-emerald-500:hover,
+.theme-espaco-casa .hover\:bg-sky-700:hover {
   background-color: #9e5662 !important;
 }
 

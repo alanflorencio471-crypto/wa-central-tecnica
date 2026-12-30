@@ -720,7 +720,7 @@ export function TrilhasManager({
 
           {/* Detalhe + Aulas da Sessão + Relatório Observacional */}
           {selected && insights && (
-            <div className="space-y-4">
+            <div className="space-y-4 min-w-0 overflow-hidden">
               {/* HERO CARD DA PROFESSORA: INICIAR AULA AGORA OU ENVIAR PARA CASA */}
               {(() => {
                 const allMissions: any[] = enrichMissionsWithHomePairs(
