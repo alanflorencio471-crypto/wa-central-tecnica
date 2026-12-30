@@ -104,7 +104,7 @@ export function TrilhaRunnerClient({
   const [parentNote, setParentNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [showParentGuide, setShowParentGuide] = useState(true);
+  const [showParentGuide, setShowParentGuide] = useState(false);
   const [showAdultTip, setShowAdultTip] = useState(false);
   const [lastSavedSummary, setLastSavedSummary] = useState<{
     missionTitle: string;

@@ -1317,8 +1317,49 @@ export function TrilhasManager({
                       const audioCount = telList.reduce((acc, t) => acc + (Number(t.audioReplays) || 0), 0);
                       const maxSec = Math.max(20, ...points.map((p) => p.avgSec));
 
+                      // Resumo automático em português claro (ponto forte + ponto de atenção)
+                      const validFormats = formatStats.filter((f) => f.pct !== null) as Array<{
+                        fmt: LearningFormat;
+                        meta: (typeof FORMAT_META)[LearningFormat];
+                        count: number;
+                        pct: number;
+                      }>;
+                      const bestFormat = [...validFormats].sort((a, b) => b.pct - a.pct)[0] || null;
+                      const weakestFormat =
+                        validFormats.length >= 2 ? [...validFormats].sort((a, b) => a.pct - b.pct)[0] : null;
+                      const fastCount = telList.filter(
+                        (t) => Boolean(t.isFastGuess) || (typeof t.timeToFirstActionMs === 'number' && t.timeToFirstActionMs < 2500)
+                      ).length;
+
                       return (
                         <div className="space-y-5">
+                          {/* 0. RESUMO EM PORTUGUÊS CLARO (3 SEGUNDOS PARA ENTENDER) */}
+                          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-1.5 text-xs">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                              💡 Leitura rápida de {selected.child_name}
+                            </p>
+                            <ul className="space-y-1 text-slate-700">
+                              {bestFormat && (
+                                <li>
+                                  • <strong>Ponto forte:</strong> ótimo desempenho em atividades de{' '}
+                                  <strong>{bestFormat.meta.label}</strong> ({bestFormat.pct}% de acerto de 1ª).
+                                </li>
+                              )}
+                              {weakestFormat && weakestFormat.fmt !== bestFormat?.fmt && (
+                                <li>
+                                  • <strong>Onde reforçar:</strong> atividades de{' '}
+                                  <strong>{weakestFormat.meta.label}</strong> ({weakestFormat.pct}% de 1ª) merecem mais prática calma.
+                                </li>
+                              )}
+                              <li>
+                                • <strong>Atenção &amp; Autonomia:</strong> {autonomyPct}% das etapas feitas sem dica
+                                {fastCount > 0
+                                  ? ` · houve pressa em ${fastCount} ${fastCount === 1 ? 'etapa' : 'etapas'} (incentivar leitura calma).`
+                                  : ' · ritmo calmo e sem chutes impulsivos.'}
+                              </li>
+                            </ul>
+                          </div>
+
                           {/* 1. GRÁFICO PRINCIPAL: AULA × EVOLUÇÃO */}
                           <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1468,9 +1509,14 @@ export function TrilhasManager({
                           {/* 3. INDICADORES COMPLEMENTARES (FORMATOS + SALA × CASA + AUTONOMIA) */}
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                              <h3 className="text-sm font-bold text-slate-900">
-                                🧠 Melhor Formato de Aprendizagem
-                              </h3>
+                              <div>
+                                <h3 className="text-sm font-bold text-slate-900">
+                                  📚 Desempenho por Tipo de Atividade
+                                </h3>
+                                <p className="text-[11px] text-slate-500">
+                                  Acerto de 1ª tentativa por estilo de exercício (independente de usar o botão Ouvir).
+                                </p>
+                              </div>
                               <div className="space-y-2.5">
                                 {formatStats.map((fs) => (
                                   <div key={fs.fmt} className="space-y-1">
