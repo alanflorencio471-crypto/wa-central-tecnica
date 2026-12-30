@@ -9,6 +9,12 @@
   --wa-accent: #0284c7;
 }
 
+html,
+body {
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+}
+
 body {
   background-color: var(--wa-canvas);
   color: #0f172a;
