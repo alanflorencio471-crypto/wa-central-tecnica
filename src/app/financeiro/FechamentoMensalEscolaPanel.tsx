@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
   ExternalLink,
   FileText,
@@ -29,6 +31,20 @@ function fullDateBr(iso?: string | null) {
   const [y, m, d] = iso.slice(0, 10).split('-');
   if (!y || !m || !d) return iso;
   return `${d}/${m}/${y}`;
+}
+
+function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m) return ym;
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function monthShortLabel(ym: string): string {
+  const names = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m) return ym;
+  return `${names[m - 1]}/${String(y).slice(2)}`;
 }
 
 export function FechamentoMensalEscolaPanel({
@@ -252,32 +268,67 @@ export function FechamentoMensalEscolaPanel({
             Calcula automaticamente os dias realizados × valor da {unitLabel}, envia a relação com PIX (e resumo opcional) no WhatsApp e anexa comprovantes.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-slate-600">Mês de referência:</span>
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => onChangeMonth(e.target.value)}
-            className="h-9 px-3 rounded-xl border border-slate-200 bg-white font-semibold"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1">
+            {['2026-12', '2027-01', '2027-02', '2027-03'].map((ym) => (
+              <button
+                key={ym}
+                type="button"
+                onClick={() => onChangeMonth(ym)}
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition ${
+                  month === ym
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                }`}
+              >
+                {monthShortLabel(ym)}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onChangeMonth(shiftMonth(month, -1))}
+              className="h-9 w-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600"
+              title="Mês anterior"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <input
+              type="month"
+              value={month}
+              onChange={(e) => e.target.value && onChangeMonth(e.target.value)}
+              className="h-9 px-3 rounded-xl border border-slate-200 bg-white font-semibold"
+            />
+            <button
+              type="button"
+              onClick={() => onChangeMonth(shiftMonth(month, 1))}
+              className="h-9 w-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600"
+              title="Próximo mês"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-          <span className="text-[11px] text-slate-500 block">Total apurado ({month})</span>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5 min-w-0">
+          <span className="text-[11px] text-slate-500 block truncate">
+            {month > new Date().toISOString().slice(0, 7) ? `Previsão do mês (${monthShortLabel(month)})` : `Total apurado (${monthShortLabel(month)})`}
+          </span>
           <strong className="text-base font-bold text-slate-900 mt-0.5 block">{brl(kpis.totalMes)}</strong>
         </div>
-        <div className="bg-white border border-emerald-200 rounded-xl p-3.5">
-          <span className="text-[11px] text-emerald-700 font-semibold block">Já recebido</span>
+        <div className="bg-white border border-emerald-200 rounded-xl p-3.5 min-w-0">
+          <span className="text-[11px] text-emerald-700 font-semibold block truncate">Já recebido</span>
           <strong className="text-base font-bold text-emerald-800 mt-0.5 block">{brl(kpis.totalPago)}</strong>
         </div>
-        <div className="bg-white border border-amber-200 rounded-xl p-3.5">
-          <span className="text-[11px] text-amber-800 font-semibold block">A receber (5º / 10º dia útil)</span>
+        <div className="bg-white border border-amber-200 rounded-xl p-3.5 min-w-0">
+          <span className="text-[11px] text-amber-800 font-semibold block truncate">A receber (5º / 10º dia útil)</span>
           <strong className="text-base font-bold text-amber-900 mt-0.5 block">{brl(kpis.totalPendente)}</strong>
         </div>
-        <div className="bg-white border border-rose-200 rounded-xl p-3.5">
-          <span className="text-[11px] text-rose-700 font-semibold block">Em atraso</span>
+        <div className="bg-white border border-rose-200 rounded-xl p-3.5 min-w-0">
+          <span className="text-[11px] text-rose-700 font-semibold block truncate">Em atraso</span>
           <strong className="text-base font-bold text-rose-800 mt-0.5 block">{brl(kpis.totalAtrasado)}</strong>
         </div>
       </div>
