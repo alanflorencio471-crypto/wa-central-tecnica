@@ -1622,98 +1622,140 @@ export function TrilhasManager({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                        {allMissions.map((m, missionIdx) => {
-                          const fMeta = FORMAT_META[m.format as LearningFormat] || FORMAT_META.micropassos;
+                      {(() => {
+                        const fmtShortDate = (iso?: string) => {
+                          if (!iso) return null;
+                          const d = new Date(iso);
+                          if (Number.isNaN(d.getTime())) return null;
+                          return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+                        };
+
+                        const indexed = allMissions.map((m, idx) => {
                           const classDone = isClassStageDone(m);
                           const homeDone = isHomeStageDone(m);
+                          const fullyDone = classDone && homeDone;
+                          const classDate = fmtShortDate(m.completedClassAt);
+                          const homeDate = fmtShortDate(m.completedHomeAt || (!m.completedClassAt ? m.completedAt : undefined));
+                          return { m, order: idx + 1, classDone, homeDone, fullyDone, classDate, homeDate };
+                        });
+
+                        const currentItem = indexed.find((it) => !it.fullyDone) || null;
+                        const upcomingItems = indexed.filter(
+                          (it) => !it.fullyDone && (!currentItem || it.m.id !== currentItem.m.id)
+                        );
+                        const completedItems = indexed.filter((it) => it.fullyDone);
+
+                        const renderLessonRow = (
+                          it: (typeof indexed)[number],
+                          variant: 'current' | 'upcoming' | 'done'
+                        ) => {
+                          const { m, order, classDone, homeDone, classDate, homeDate } = it;
                           return (
                             <div
                               key={m.id}
-                              className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between gap-2.5"
+                              className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                                variant === 'current'
+                                  ? 'bg-emerald-50/60 border-emerald-300'
+                                  : variant === 'done'
+                                  ? 'bg-slate-50/70 border-slate-200/80'
+                                  : 'bg-white border-slate-200'
+                              }`}
                             >
-                              <div className="space-y-1.5">
-                                <div className="flex items-start justify-between gap-2">
-                                  <div>
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="text-base">{m.badgeIcon || fMeta.emoji}</span>
-                                      <strong className="text-slate-900 text-xs">{m.title}</strong>
-                                    </div>
-                                    <p className="text-[11px] text-slate-500 mt-0.5">
-                                      {m.subject} · {fMeta.label} · ~{m.estimatedMinutes || 5} min por etapa
-                                    </p>
-                                  </div>
-                                  {classDone && homeDone && (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
-                                      ✓ Par Completo
-                                    </span>
-                                  )}
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                                  <div
-                                    className={`px-2.5 py-1.5 rounded-lg border ${
-                                      classDone
-                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                                        : 'bg-white border-slate-200 text-slate-700'
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-md font-bold ${
+                                      variant === 'current'
+                                        ? 'bg-emerald-700 text-white'
+                                        : variant === 'done'
+                                        ? 'bg-slate-200 text-slate-700'
+                                        : 'bg-slate-100 text-slate-600'
                                     }`}
                                   >
-                                    <div className="font-semibold">
-                                      👩‍🏫 Etapa 1 · Sala {classDone ? '✓ (+⭐)' : ''}
-                                    </div>
-                                    <div className="text-[10px] opacity-80">
-                                      {(m.steps || []).length} etapas com a professora
-                                    </div>
-                                  </div>
-                                  <div
-                                    className={`px-2.5 py-1.5 rounded-lg border ${
-                                      homeDone
-                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                                        : classDone
-                                        ? 'bg-amber-50 border-amber-200 text-amber-950'
-                                        : 'bg-white border-slate-200 text-slate-700'
-                                    }`}
-                                  >
-                                    <div className="font-semibold truncate">
-                                      🏠 Etapa 2 · Casa {homeDone ? '✓ (+⭐)' : classDone ? '✨ Liberado' : ''}
-                                    </div>
-                                    <div className="text-[10px] opacity-80 truncate" title={m.homeTitle}>
-                                      {(m.homeSteps || []).length} etapas inéditas c/ pais
-                                    </div>
-                                  </div>
+                                    Aula {order}
+                                  </span>
+                                  <span className="text-slate-400">·</span>
+                                  <span className="text-slate-500">~{m.estimatedMinutes || 6} min</span>
+                                  <span className="text-slate-400">·</span>
+                                  <span className={classDone ? 'text-emerald-700 font-semibold' : 'text-slate-500'}>
+                                    Sala {classDone ? `✓${classDate ? ` ${classDate}` : ''}` : '○'}
+                                  </span>
+                                  <span className="text-slate-300">/</span>
+                                  <span className={homeDone ? 'text-emerald-700 font-semibold' : 'text-slate-500'}>
+                                    Casa {homeDone ? `✓${homeDate ? ` ${homeDate}` : ''}` : '○'}
+                                  </span>
                                 </div>
+                                <p className="text-sm font-semibold text-slate-900 truncate">{m.title}</p>
                               </div>
 
-                              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
+                              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                                 <a
                                   href={`/trilha?token=${selected.share_token}&mission=${encodeURIComponent(m.id)}&mode=aula`}
-                                  className="flex-1 min-w-[115px] h-8 px-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                                  className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1 ${
+                                    variant === 'current'
+                                      ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
+                                      : 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                                  }`}
                                 >
-                                  <Play className="w-3 h-3 fill-current" /> {classDone ? 'Rever Sala' : 'Fazer em Sala'}
+                                  <Play className="w-3 h-3 fill-current" />
+                                  {classDone ? 'Rever Sala' : 'Fazer em Sala'}
                                 </a>
                                 <button
                                   type="button"
-                                  onClick={() => sendClassToStudent(m, missionIdx + 1)}
-                                  className="h-8 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold inline-flex items-center gap-1"
-                                  title="Enviar a Etapa 1 (Aula) pelo WhatsApp com mensagem divertida"
+                                  onClick={() => sendClassToStudent(m, order)}
+                                  className="h-8 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-medium inline-flex items-center gap-1"
                                 >
                                   <MessageSquare className="w-3 h-3 text-emerald-700" />
                                   {copiedHomeworkId === `aula-${m.id}` ? 'Copiado!' : 'Enviar Aula'}
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => sendHomeworkToParents(m, missionIdx + 1)}
-                                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1"
-                                  title="Enviar o Exercício-Par Complementar para fazer em casa com supervisão dos pais"
+                                  onClick={() => sendHomeworkToParents(m, order)}
+                                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1"
                                 >
                                   <Home className="w-3 h-3 text-slate-500" />
-                                  {copiedHomeworkId === m.id ? 'Copiado!' : 'Enviar Par p/ Casa'}
+                                  {copiedHomeworkId === m.id ? 'Copiado!' : 'Enviar Casa'}
                                 </button>
                               </div>
                             </div>
                           );
-                        })}
-                      </div>
+                        };
+
+                        return (
+                          <div className="space-y-5 pt-2">
+                            {currentItem && (
+                              <div className="space-y-2">
+                                <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                                  🎯 Agora — Próxima aula a passar
+                                </h3>
+                                {renderLessonRow(currentItem, 'current')}
+                              </div>
+                            )}
+
+                            {upcomingItems.length > 0 && (
+                              <div className="space-y-2">
+                                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                  📋 Próximas na fila ({upcomingItems.length})
+                                </h3>
+                                <div className="space-y-2">
+                                  {upcomingItems.map((it) => renderLessonRow(it, 'upcoming'))}
+                                </div>
+                              </div>
+                            )}
+
+                            {completedItems.length > 0 && (
+                              <div className="space-y-2">
+                                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                  ✅ Já concluídas ({completedItems.length})
+                                </h3>
+                                <div className="space-y-2">
+                                  {completedItems.map((it) => renderLessonRow(it, 'done'))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                     )}
                   </div>
