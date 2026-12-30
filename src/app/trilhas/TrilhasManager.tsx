@@ -89,7 +89,7 @@ export function TrilhasManager({
   const [applyingPoolKey, setApplyingPoolKey] = useState<string | null>(null);
   const [copiedHomeworkId, setCopiedHomeworkId] = useState<string | null>(null);
   const [expandedXrayId, setExpandedXrayId] = useState<string | null>(null);
-  const [mainTab, setMainTab] = useState<'evolucao' | 'atividades' | 'ficha' | 'catalogo'>('evolucao');
+  const [mainTab, setMainTab] = useState<'evolucao' | 'atividades' | 'ficha' | 'catalogo'>('atividades');
   const [catType, setCatType] = useState<'todos' | 'neuro' | 'escolar' | 'perfis' | 'ingles'>('todos');
   const [catSeries, setCatSeries] = useState<string>('todas');
   const [catComplexity, setCatComplexity] = useState<'todas' | 'iniciante' | 'intermediario' | 'avancado'>('todas');
@@ -820,8 +820,8 @@ export function TrilhasManager({
                     {/* Abas horizontais limpas (1 objetivo por aba) */}
                     <div className="flex items-center gap-6 border-b border-slate-200 overflow-x-auto overflow-y-hidden">
                       {[
-                        { id: 'evolucao' as const, label: 'Evolução' },
                         { id: 'atividades' as const, label: `Aulas (${allMissions.length})` },
+                        { id: 'evolucao' as const, label: 'Evolução' },
                         { id: 'catalogo' as const, label: 'Catálogo' },
                         { id: 'ficha' as const, label: 'Ficha & Níveis' },
                       ].map((tab) => (
@@ -1231,15 +1231,13 @@ export function TrilhasManager({
                       const nextIdx = allMissions.findIndex(
                         (m) => !(isClassStageDone(m) && isHomeStageDone(m))
                       );
-                      const fastSteps = telList.filter(
-                        (t) => Boolean(t.isFastGuess) || (typeof t.timeToFirstActionMs === 'number' && t.timeToFirstActionMs < 2500)
-                      );
-                      const slowSteps = telList.filter(
-                        (t) => (typeof t.durationMs === 'number' && t.durationMs > 15000) || Boolean(t.hintUsed)
-                      );
-                      const calmGoodSteps = telList.filter(
-                        (t) => Boolean(t.firstAttemptCorrect) && !t.isFastGuess && !(typeof t.timeToFirstActionMs === 'number' && t.timeToFirstActionMs < 2500)
-                      );
+                      const isFastStep = (t: any) =>
+                        Boolean(t.isFastGuess) || (typeof t.timeToFirstActionMs === 'number' && t.timeToFirstActionMs < 2500);
+                      const isSlowStep = (t: any) =>
+                        !isFastStep(t) && ((typeof t.durationMs === 'number' && t.durationMs > 15000) || Boolean(t.hintUsed));
+                      const fastSteps = telList.filter(isFastStep);
+                      const slowSteps = telList.filter(isSlowStep);
+                      const calmGoodSteps = telList.filter((t) => !isFastStep(t) && !isSlowStep(t));
                       const avgSec =
                         telList.length > 0
                           ? Number(
@@ -1253,45 +1251,53 @@ export function TrilhasManager({
                       const fastTotal = fastSteps.length;
                       const firstTryCount = telList.filter((t) => t.firstAttemptCorrect).length;
                       const firstTryPct = telList.length > 0 ? Math.round((firstTryCount / telList.length) * 100) : null;
+                      const fastPct = telList.length > 0 ? Math.round((fastSteps.length / telList.length) * 100) : 0;
+                      const slowPct = telList.length > 0 ? Math.round((slowSteps.length / telList.length) * 100) : 0;
+                      const idealPct = telList.length > 0 ? Math.max(0, 100 - fastPct - slowPct) : 0;
 
-                      // Agrupa telemetria por missão para o Raio-X Visual (Bom / Rápido / Lento)
-                      const byMissionMap = new Map<string, { title: string; steps: any[] }>();
+                      // Agrupa telemetria por missão + etapa para o Raio-X Visual (mais recente primeiro, com data)
+                      const byMissionMap = new Map<string, { title: string; stage: string; lastTs: string; steps: any[] }>();
                       telList.forEach((t) => {
-                        const key = t.missionId || t.missionTitle || 'missao';
-                        const cur: { title: string; steps: any[] } = byMissionMap.get(key) || {
+                        const stageKey = t.stage === 'aula' ? 'aula' : 'casa';
+                        const key = `${t.missionId || t.missionTitle || 'missao'}::${stageKey}`;
+                        const cur = byMissionMap.get(key) || {
                           title: t.missionTitle || 'Atividade',
+                          stage: stageKey,
+                          lastTs: t.timestamp || '',
                           steps: [] as any[],
                         };
+                        if (t.timestamp && t.timestamp > cur.lastTs) cur.lastTs = t.timestamp;
                         cur.steps.push(t);
                         byMissionMap.set(key, cur);
                       });
-                      const missionXrayList = Array.from(byMissionMap.entries()).map(([id, g]) => {
-                        const total = g.steps.length;
-                        const firstOk = g.steps.filter((s) => s.firstAttemptCorrect).length;
-                        const pct = total > 0 ? Math.round((firstOk / total) * 100) : 0;
-                        const mAvgSec =
-                          total > 0
-                            ? Number(
-                                (
-                                  g.steps.reduce((a, s) => a + (Number(s.durationMs) || 6000), 0) /
-                                  total /
-                                  1000
-                                ).toFixed(1)
-                              )
-                            : 0;
-                        const hasFast = g.steps.some(
-                          (s) => s.isFastGuess || (typeof s.timeToFirstActionMs === 'number' && s.timeToFirstActionMs < 2500)
-                        );
-                        const hasSlow = g.steps.some(
-                          (s) => (typeof s.durationMs === 'number' && s.durationMs > 15000) || s.hintUsed
-                        );
-                        const pace = hasFast
-                          ? { emoji: '⚡', label: 'Rápido demais', cls: 'bg-amber-100 text-amber-900 border-amber-200' }
-                          : hasSlow
-                          ? { emoji: '🐢', label: 'Mais lento / reflexivo', cls: 'bg-sky-100 text-sky-900 border-sky-200' }
-                          : { emoji: '🟢', label: 'Ritmo ideal', cls: 'bg-emerald-100 text-emerald-900 border-emerald-200' };
-                        return { id, title: g.title, steps: g.steps, pct, mAvgSec, pace };
-                      });
+                      const missionXrayList = Array.from(byMissionMap.entries())
+                        .sort((a, b) => (b[1].lastTs || '').localeCompare(a[1].lastTs || ''))
+                        .map(([id, g]) => {
+                          const total = g.steps.length;
+                          const firstOk = g.steps.filter((s) => s.firstAttemptCorrect).length;
+                          const pct = total > 0 ? Math.round((firstOk / total) * 100) : 0;
+                          const mAvgSec =
+                            total > 0
+                              ? Number(
+                                  (
+                                    g.steps.reduce((a, s) => a + (Number(s.durationMs) || 6000), 0) /
+                                    total /
+                                    1000
+                                  ).toFixed(1)
+                                )
+                              : 0;
+                          const hasFast = g.steps.some(isFastStep);
+                          const hasSlow = g.steps.some(isSlowStep);
+                          const pace = hasFast
+                            ? { emoji: '⚡', label: 'Rápido demais', cls: 'bg-amber-100 text-amber-900 border-amber-200' }
+                            : hasSlow
+                            ? { emoji: '🐢', label: 'Mais lento', cls: 'bg-sky-100 text-sky-900 border-sky-200' }
+                            : { emoji: '🟢', label: 'Ritmo ideal', cls: 'bg-emerald-100 text-emerald-900 border-emerald-200' };
+                          const dateStr = g.lastTs
+                            ? new Date(g.lastTs).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+                            : '';
+                          return { id, title: g.title, stage: g.stage, dateStr, steps: g.steps, pct, mAvgSec, pace };
+                        });
 
                       const months = [
                         { num: 1, title: 'Mês 1 · Base Executiva', items: allMissions.slice(0, 4), offset: 0 },
@@ -1326,8 +1332,8 @@ export function TrilhasManager({
                               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                                 <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-1">
                                   <div className="flex items-center justify-between text-xs font-bold text-emerald-900">
-                                    <span>🌟 Foi muito bem</span>
-                                    <span>{firstTryPct ?? 0}%</span>
+                                    <span>🟢 Ritmo ideal</span>
+                                    <span>{idealPct}%</span>
                                   </div>
                                   <p className="text-lg font-black text-emerald-950">
                                     {calmGoodSteps.length} <span className="text-xs font-semibold text-emerald-700">etapas</span>
@@ -1335,16 +1341,16 @@ export function TrilhasManager({
                                   <div className="w-full h-1.5 rounded-full bg-emerald-200/70 overflow-hidden">
                                     <div
                                       className="h-full rounded-full bg-emerald-600"
-                                      style={{ width: `${Math.round((calmGoodSteps.length / Math.max(1, telList.length)) * 100)}%` }}
+                                      style={{ width: `${idealPct}%` }}
                                     />
                                   </div>
-                                  <p className="text-[10px] text-emerald-800">Acertou de 1ª com calma</p>
+                                  <p className="text-[10px] text-emerald-800">Entre 2,5s e 15s (calma)</p>
                                 </div>
 
                                 <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 space-y-1">
                                   <div className="flex items-center justify-between text-xs font-bold text-amber-900">
                                     <span>⚡ Rápido demais</span>
-                                    <span>{Math.round((fastSteps.length / Math.max(1, telList.length)) * 100)}%</span>
+                                    <span>{fastPct}%</span>
                                   </div>
                                   <p className="text-lg font-black text-amber-950">
                                     {fastSteps.length} <span className="text-xs font-semibold text-amber-700">etapas</span>
@@ -1352,7 +1358,7 @@ export function TrilhasManager({
                                   <div className="w-full h-1.5 rounded-full bg-amber-200/70 overflow-hidden">
                                     <div
                                       className="h-full rounded-full bg-amber-500"
-                                      style={{ width: `${Math.round((fastSteps.length / Math.max(1, telList.length)) * 100)}%` }}
+                                      style={{ width: `${fastPct}%` }}
                                     />
                                   </div>
                                   <p className="text-[10px] text-amber-800">Clicou em menos de 2,5s</p>
@@ -1361,7 +1367,7 @@ export function TrilhasManager({
                                 <div className="rounded-xl bg-sky-50 border border-sky-200 p-3 space-y-1">
                                   <div className="flex items-center justify-between text-xs font-bold text-sky-900">
                                     <span>🐢 Mais lento</span>
-                                    <span>{Math.round((slowSteps.length / Math.max(1, telList.length)) * 100)}%</span>
+                                    <span>{slowPct}%</span>
                                   </div>
                                   <p className="text-lg font-black text-sky-950">
                                     {slowSteps.length} <span className="text-xs font-semibold text-sky-700">etapas</span>
@@ -1369,7 +1375,7 @@ export function TrilhasManager({
                                   <div className="w-full h-1.5 rounded-full bg-sky-200/70 overflow-hidden">
                                     <div
                                       className="h-full rounded-full bg-sky-500"
-                                      style={{ width: `${Math.round((slowSteps.length / Math.max(1, telList.length)) * 100)}%` }}
+                                      style={{ width: `${slowPct}%` }}
                                     />
                                   </div>
                                   <p className="text-[10px] text-sky-800">&gt;15s ou pediu dica</p>
@@ -1416,7 +1422,17 @@ export function TrilhasManager({
                                           >
                                             <div className="min-w-0 flex-1 space-y-1.5">
                                               <div className="flex items-center justify-between gap-2 text-xs">
-                                                <strong className="text-slate-900 truncate">{mx.title}</strong>
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
+                                                    {mx.stage === 'aula' ? '👩‍🏫 Sala' : '🏠 Casa'}
+                                                  </span>
+                                                  {mx.dateStr && (
+                                                    <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                                                      {mx.dateStr}
+                                                    </span>
+                                                  )}
+                                                  <strong className="text-slate-900 truncate">{mx.title}</strong>
+                                                </div>
                                                 <span className="text-[11px] font-bold text-slate-600 shrink-0">
                                                   {mx.pct}% de 1ª
                                                 </span>
