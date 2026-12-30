@@ -315,7 +315,7 @@ export function EducationCalendarViews({
                 setSelectedDay(dateIso);
                 onSelectDayMode(dateIso);
               }}
-              className={`min-h-[88px] p-2 rounded-xl border text-left flex flex-col justify-between transition ${
+              className={`min-h-[58px] sm:min-h-[88px] p-1.5 sm:p-2 rounded-xl border text-left flex flex-col justify-between transition ${
                 isToday
                   ? 'border-emerald-600 bg-emerald-50/30'
                   : isClosed
@@ -324,17 +324,29 @@ export function EducationCalendarViews({
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className={`text-xs font-bold ${isToday ? 'text-emerald-800' : 'text-slate-700'}`}>
+                <span className={`text-[11px] sm:text-xs font-bold ${isToday ? 'text-emerald-800' : 'text-slate-700'}`}>
                   {dayNum}
                 </span>
                 {items.length > 0 && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-900">
+                  <span className="hidden sm:inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-900">
                     {items.length}
                   </span>
                 )}
               </div>
 
-              <div className="space-y-0.5 mt-1 overflow-hidden">
+              {/* Versão compacta para celular (<sm): só o número de aulas ou pontinho livre */}
+              <div className="sm:hidden mt-1 flex items-center justify-center">
+                {items.length > 0 ? (
+                  <span className="w-5 h-5 rounded-full bg-emerald-700 text-white text-[10px] font-bold flex items-center justify-center">
+                    {items.length}
+                  </span>
+                ) : !isClosed ? (
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                ) : null}
+              </div>
+
+              {/* Versão desktop (sm+): lista de horários e nomes */}
+              <div className="hidden sm:block space-y-0.5 mt-1 overflow-hidden">
                 {items.slice(0, 3).map(({ order, time }) => (
                   <div
                     key={order.id}

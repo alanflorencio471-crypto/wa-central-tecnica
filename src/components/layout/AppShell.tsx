@@ -590,7 +590,7 @@ export function AppShell({ children, userName, role }: AppShellProps) {
                               : 'text-slate-700 hover:bg-slate-100'
                           }`}
                         >
-                          Resumo do Dia
+                          {area.id === 'hoje' ? 'Resumo do Dia' : area.label}
                         </Link>
                       </div>
                     )}

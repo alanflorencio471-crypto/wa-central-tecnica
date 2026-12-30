@@ -433,32 +433,32 @@ export default function AgendaManager({
 
   return (
     <div className="space-y-4">
-      {/* Navegação de visão estilo Linear (sem caixa externa pesada) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-        <div className="flex items-center gap-1">
+      {/* Navegação de visão estilo Linear (wrap limpo no celular) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setView('escala')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition inline-flex items-center gap-1.5 ${
               view === 'escala'
                 ? 'bg-slate-900 text-white'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5" />
+            <Calendar className="w-3.5 h-3.5 shrink-0" />
             Escala ({unscheduled.length + scheduledActive.length})
           </button>
 
           <button
             type="button"
             onClick={() => setView('concluidas')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition inline-flex items-center gap-1.5 ${
               view === 'concluidas'
                 ? 'bg-slate-900 text-white'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
             Concluídas ({completed.length})
           </button>
 
@@ -466,14 +466,14 @@ export default function AgendaManager({
             <button
               type="button"
               onClick={() => setView('disponibilidade')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition inline-flex items-center gap-1.5 ${
                 view === 'disponibilidade'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              {isExactTimeSegment ? 'Dias, Horários & Vagas' : 'Disponibilidade'}
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+              {isExactTimeSegment ? 'Horários & Vagas' : 'Disponibilidade'}
             </button>
           )}
 
@@ -484,9 +484,9 @@ export default function AgendaManager({
                 setQuickBookDate(undefined);
                 setQuickBookOpen(true);
               }}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white transition inline-flex items-center gap-1.5 ml-1"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap bg-sky-600 hover:bg-sky-700 text-white transition inline-flex items-center gap-1.5"
             >
-              <CalendarPlus className="w-3.5 h-3.5" />
+              <CalendarPlus className="w-3.5 h-3.5 shrink-0" />
               {tenant?.segment === 'educacao'
                 ? 'Marcar Aula'
                 : tenant?.segment === 'saude_estetica'
