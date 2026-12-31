@@ -30,15 +30,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Dados inválidos.' }, { status: 400 });
     }
 
-    let uploadedFileUrl: string | null = null;
-    let uploadedFileName: string | null = null;
-    const file = formData.get('file');
-    if (file && typeof file !== 'string' && file.size > 0) {
-      if (file.size > 15 * 1024 * 1024) {
-        return NextResponse.json({ error: 'Arquivo excede o limite de 15 MB.' }, { status: 400 });
+    const rawFiles = [...formData.getAll('files'), ...formData.getAll('file')].filter(
+      (f): f is File => Boolean(f && typeof f !== 'string' && f.size > 0)
+    );
+    const attachments: Array<{ url: string; name: string }> = [];
+
+    for (const file of rawFiles.slice(0, 10)) {
+      if (file.size > 4 * 1024 * 1024) {
+        return NextResponse.json(
+          { error: `O arquivo "${file.name}" excede o limite de 4 MB.` },
+          { status: 400 }
+        );
       }
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const path = `pmoc-intake/${contract.id}/${Date.now()}-${safeName}`;
+      const path = `pmoc-intake/${contract.id}/${Date.now()}-${attachments.length}-${safeName}`;
       const buf = Buffer.from(await file.arrayBuffer());
       const { error: upErr } = await admin.storage
         .from('work-order-media')
@@ -48,10 +53,12 @@ export async function POST(request: Request) {
         });
       if (!upErr) {
         const { data: pub } = admin.storage.from('work-order-media').getPublicUrl(path);
-        uploadedFileUrl = pub.publicUrl;
-        uploadedFileName = file.name;
+        attachments.push({ url: pub.publicUrl, name: file.name });
       }
     }
+
+    const uploadedFileUrl = attachments[0]?.url || null;
+    const uploadedFileName = attachments[0]?.name || null;
 
     const prevNotes = (() => {
       try {
@@ -61,12 +68,23 @@ export async function POST(request: Request) {
       }
     })();
 
+    const prevAttachments = Array.isArray(prevNotes?.pmoc_intake?.attachments)
+      ? prevNotes.pmoc_intake.attachments
+      : [];
+    const mergedAttachments = [...prevAttachments, ...attachments];
+
     const nextNotes = {
       ...prevNotes,
       pmoc_intake: {
         submittedAt: new Date().toISOString(),
         ...intake,
-        ...(uploadedFileUrl ? { attachmentUrl: uploadedFileUrl, attachmentName: uploadedFileName } : {}),
+        ...(mergedAttachments.length > 0
+          ? {
+              attachments: mergedAttachments,
+              attachmentUrl: mergedAttachments[0].url,
+              attachmentName: mergedAttachments[0].name,
+            }
+          : {}),
       },
     };
 

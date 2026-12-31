@@ -50,7 +50,7 @@ export function PmocLevantamentoClient({
   ]);
   const [visitDate, setVisitDate] = useState('');
   const [notes, setNotes] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -97,7 +97,7 @@ export function PmocLevantamentoClient({
           notes,
         })
       );
-      if (file) fd.append('file', file);
+      for (const f of files) fd.append('files', f);
 
       const res = await fetch('/api/public/pmoc-intake', { method: 'POST', body: fd });
       const json = await res.json();
@@ -235,33 +235,61 @@ export function PmocLevantamentoClient({
                 <FileSpreadsheet className="w-6 h-6 text-sky-600 shrink-0" />
                 <div>
                   <p className="font-bold text-slate-800">
-                    {file
-                      ? `✓ ${file.name}`
-                      : 'Opção A · Anexar planilha Excel, CSV, PDF ou foto'}
+                    {files.length > 0
+                      ? `✓ ${files.length} ${files.length === 1 ? 'arquivo anexado' : 'arquivos anexados'}`
+                      : 'Opção A · Anexar planilhas Excel, CSV, PDFs ou fotos'}
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    {file
-                      ? 'Arquivo pronto para envio — os campos de estimativa abaixo são opcionais.'
-                      : 'Formatos aceitos: .xlsx, .xls, .csv, .pdf ou imagem (até 4 MB)'}
+                    {files.length > 0
+                      ? 'Você pode adicionar mais arquivos ou enviar direto — os campos abaixo são opcionais.'
+                      : 'Pode selecionar vários arquivos (.xlsx, .xls, .csv, .pdf ou imagem · até 4 MB cada)'}
                   </p>
                 </div>
               </div>
               <span className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-sky-200 text-sky-800 font-semibold shrink-0">
-                <Upload className="w-3.5 h-3.5" /> {file ? 'Trocar arquivo' : 'Escolher arquivo'}
+                <Upload className="w-3.5 h-3.5" /> {files.length > 0 ? 'Adicionar mais' : 'Escolher arquivos'}
               </span>
               <input
                 type="file"
+                multiple
                 accept=".xlsx,.xls,.csv,.pdf,image/*"
                 className="hidden"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                onChange={(e) => {
+                  const picked = Array.from(e.target.files || []);
+                  if (picked.length > 0) {
+                    setFiles((prev) => [...prev, ...picked].slice(0, 10));
+                  }
+                  e.target.value = '';
+                }}
               />
             </label>
 
-            <div className={`space-y-2 pt-1 transition ${file ? 'opacity-60' : ''}`}>
+            {files.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {files.map((f, idx) => (
+                  <span
+                    key={`${f.name}-${idx}`}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-900"
+                  >
+                    <span className="truncate max-w-[200px]">{f.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
+                      className="text-emerald-700 hover:text-rose-600 font-bold"
+                      aria-label={`Remover ${f.name}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className={`space-y-2 pt-1 transition ${files.length > 0 ? 'opacity-60' : ''}`}>
               <p className="text-[11px] font-semibold text-slate-500">
-                {file
-                  ? 'Opção B · Estimativa manual (opcional — você já anexou o arquivo acima):'
-                  : 'Opção B · Ou informe uma estimativa rápida por tipo (se não tiver o arquivo agora):'}
+                {files.length > 0
+                  ? 'Opção B · Estimativa manual (opcional — você já anexou os arquivos acima):'
+                  : 'Opção B · Ou informe uma estimativa rápida por tipo (se não tiver os arquivos agora):'}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {[
