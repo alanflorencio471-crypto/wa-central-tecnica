@@ -30,6 +30,7 @@ interface WorkOrder {
   status: string;
   scheduled_for?: string;
   technician_notes?: string;
+  total_service?: number | null;
 }
 
 interface WoEvent {
@@ -463,7 +464,7 @@ export function CampoClient({
                     <span>
                       • {it.qtd || it.quantity || 1}x {it.desc || it.description || 'Serviço'}
                     </span>
-                    {Number(it.total || 0) > 0 && (
+                    {Number(workOrder.total_service || 0) > 0 && Number(it.total || 0) > 0 && (
                       <span className="font-semibold text-slate-900 tabular-nums shrink-0">
                         {Number(it.total).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                       </span>
@@ -471,7 +472,7 @@ export function CampoClient({
                   </li>
                 ))}
               </ul>
-              {Number(approvedQuote.total || 0) > 0 && (
+              {Number(workOrder.total_service || 0) > 0 && Number(approvedQuote.total || 0) > 0 && (
                 <div className="bg-emerald-50/70 border border-emerald-200 rounded-lg px-2.5 py-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-emerald-950">
                   <span>
                     Total aprovado:{' '}
