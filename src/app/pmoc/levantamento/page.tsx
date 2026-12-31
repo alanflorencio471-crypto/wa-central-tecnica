@@ -50,7 +50,7 @@ export default async function PmocLevantamentoPage({
   const admin = createAdminSupabase();
   const { data: contract } = await admin
     .from('service_contracts')
-    .select('id, tenant_id, contract_number, end_client_name, notes')
+    .select('id, tenant_id, contract_number, end_client_name, partner_contact, partner_phone, notes')
     .eq('share_token', token)
     .maybeSingle();
 
@@ -71,6 +71,8 @@ export default async function PmocLevantamentoPage({
       companyName={org.company_name || 'W.A. Climatização'}
       logoUrl={org.logo_url}
       phone={org.phone || org.whatsapp}
+      initialContactName={contract.partner_contact || ''}
+      initialContactPhone={contract.partner_phone || ''}
       alreadySubmittedAt={submittedAt}
     />
   );

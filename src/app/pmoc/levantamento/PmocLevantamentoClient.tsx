@@ -18,6 +18,8 @@ interface Props {
   companyName: string;
   logoUrl?: string | null;
   phone?: string | null;
+  initialContactName?: string;
+  initialContactPhone?: string;
   alreadySubmittedAt?: string | null;
 }
 
@@ -28,10 +30,12 @@ export function PmocLevantamentoClient({
   companyName,
   logoUrl,
   phone,
+  initialContactName = '',
+  initialContactPhone = '',
   alreadySubmittedAt,
 }: Props) {
-  const [contactName, setContactName] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
+  const [contactName, setContactName] = useState(initialContactName);
+  const [contactPhone, setContactPhone] = useState(initialContactPhone);
   const [visitDate, setVisitDate] = useState('');
   const [notes, setNotes] = useState('');
   const [file, setFile] = useState<File | null>(null);
