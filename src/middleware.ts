@@ -32,6 +32,8 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/ordem-servico/') ||
     pathname === '/pmoc/certificado' ||
     pathname.startsWith('/pmoc/certificado/') ||
+    pathname === '/pmoc/levantamento' ||
+    pathname.startsWith('/pmoc/levantamento/') ||
     pathname === '/contratos/relatorio' ||
     pathname.startsWith('/contratos/relatorio/') ||
     pathname === '/contratos/documento' ||
