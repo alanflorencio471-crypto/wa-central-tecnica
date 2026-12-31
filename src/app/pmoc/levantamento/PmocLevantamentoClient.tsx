@@ -220,24 +220,34 @@ export function PmocLevantamentoClient({
           </div>
 
           {/* 2. Inventário / Upload */}
-          <div className="space-y-2.5">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              2. Inventário dos equipamentos (envie planilha ou informe estimativa)
-            </h2>
+          <div className="space-y-3">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                2. Inventário dos equipamentos (escolha a forma mais fácil para você)
+              </h2>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Se você já tem a planilha ou PDF, basta anexar na <strong>Opção A</strong> — não precisa preencher os campos numéricos abaixo.
+              </p>
+            </div>
+
             <label className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/50 hover:bg-sky-50 cursor-pointer transition">
               <div className="flex items-center gap-3">
                 <FileSpreadsheet className="w-6 h-6 text-sky-600 shrink-0" />
                 <div>
                   <p className="font-bold text-slate-800">
-                    {file ? file.name : 'Anexar planilha Excel, CSV ou PDF do inventário (opcional)'}
+                    {file
+                      ? `✓ ${file.name}`
+                      : 'Opção A · Anexar planilha Excel, CSV, PDF ou foto'}
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Formatos aceitos: .xlsx, .xls, .csv, .pdf ou imagem (até 15 MB)
+                    {file
+                      ? 'Arquivo pronto para envio — os campos de estimativa abaixo são opcionais.'
+                      : 'Formatos aceitos: .xlsx, .xls, .csv, .pdf ou imagem (até 4 MB)'}
                   </p>
                 </div>
               </div>
               <span className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-sky-200 text-sky-800 font-semibold shrink-0">
-                <Upload className="w-3.5 h-3.5" /> Escolher arquivo
+                <Upload className="w-3.5 h-3.5" /> {file ? 'Trocar arquivo' : 'Escolher arquivo'}
               </span>
               <input
                 type="file"
@@ -247,27 +257,34 @@ export function PmocLevantamentoClient({
               />
             </label>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
-              {[
-                { label: 'Split Hi-Wall', val: hiWall, set: setHiWall },
-                { label: 'Cassete', val: cassete, set: setCassete },
-                { label: 'Piso-Teto', val: pisoTeto, set: setPisoTeto },
-                { label: 'VRF / Multi-Split', val: vrf, set: setVrf },
-                { label: 'Self / Chiller / Fan-coil', val: selfChiller, set: setSelfChiller },
-                { label: 'Outros', val: outros, set: setOutros },
-              ].map((f) => (
-                <label key={f.label} className="space-y-1">
-                  <span className="text-[11px] font-semibold text-slate-600 block">{f.label}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="Qtd aprox."
-                    value={f.val}
-                    onChange={(e) => f.set(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white"
-                  />
-                </label>
-              ))}
+            <div className={`space-y-2 pt-1 transition ${file ? 'opacity-60' : ''}`}>
+              <p className="text-[11px] font-semibold text-slate-500">
+                {file
+                  ? 'Opção B · Estimativa manual (opcional — você já anexou o arquivo acima):'
+                  : 'Opção B · Ou informe uma estimativa rápida por tipo (se não tiver o arquivo agora):'}
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {[
+                  { label: 'Split Hi-Wall', val: hiWall, set: setHiWall },
+                  { label: 'Cassete', val: cassete, set: setCassete },
+                  { label: 'Piso-Teto', val: pisoTeto, set: setPisoTeto },
+                  { label: 'VRF / Multi-Split', val: vrf, set: setVrf },
+                  { label: 'Self / Chiller / Fan-coil', val: selfChiller, set: setSelfChiller },
+                  { label: 'Outros', val: outros, set: setOutros },
+                ].map((f) => (
+                  <label key={f.label} className="space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-600 block">{f.label}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Qtd aprox."
+                      value={f.val}
+                      onChange={(e) => f.set(e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white"
+                    />
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
 
