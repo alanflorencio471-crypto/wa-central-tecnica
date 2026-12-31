@@ -377,7 +377,7 @@ export default async function PropostaPage({
                   {Array.isArray(details.premises) && details.premises.length > 0 && (
                     <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-2.5">
                       <h3 className="font-bold uppercase tracking-wider text-[11px] text-slate-800">
-                        3. Premissas do Cenário Ideal Consideradas
+                        Premissas do Cenário Ideal
                       </h3>
                       <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-slate-600 list-disc pl-4">
                         {details.premises.map((p: string, i: number) => (
@@ -419,15 +419,15 @@ export default async function PropostaPage({
                   )}
 
                   {Array.isArray(details.nonIncludedFactors) && details.nonIncludedFactors.length > 0 && (
-                    <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2">
-                      <h3 className="font-bold uppercase tracking-wider text-[11px] text-slate-700">
-                        Fatores Não Inclusos no Valor-Base (Sujeitos a Avaliação Local)
+                    <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-2.5">
+                      <h3 className="font-bold uppercase tracking-wider text-[11px] text-amber-900">
+                        Complicadores Não Inclusos (Sujeitos a Orçamento Complementar)
                       </h3>
                       <div className="flex flex-wrap gap-1.5">
                         {details.nonIncludedFactors.map((f: string, i: number) => (
                           <span
                             key={i}
-                            className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] text-slate-600"
+                            className="px-2.5 py-1 rounded-lg bg-white border border-amber-200/80 text-[11px] font-medium text-amber-950"
                           >
                             {f}
                           </span>
@@ -437,9 +437,9 @@ export default async function PropostaPage({
                   )}
 
                   {Array.isArray(details.protectionClauses) && details.protectionClauses.length > 0 && (
-                    <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-2 text-amber-950">
-                      <h3 className="font-bold uppercase tracking-wider text-[11px] text-amber-900">
-                        5. Condições de Execução &amp; Proteção Comercial
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-2 text-slate-700">
+                      <h3 className="font-bold uppercase tracking-wider text-[11px] text-slate-800">
+                        Condições de Execução &amp; Proteção Comercial
                       </h3>
                       <ul className="space-y-1.5 leading-relaxed list-disc pl-4">
                         {details.protectionClauses.map((c: string, i: number) => (
