@@ -328,9 +328,10 @@ export default async function PropostaPage({
           </div>
           )}
 
-          {/* Observações Técnicas / Condições Específicas (se preenchidas) */}
+          {/* Observações Técnicas / Condições Específicas / Proposta Estruturada */}
           {(() => {
             let obsText = '';
+            let details: any = null;
             if (quote.notes) {
               const cleanedNotes = String(quote.notes)
                 .replace(/\|?\s*\[WA:(?:[1-5]|NR_SENT|NR|WAIT_EQUIP|WAIT_OBRA|WAIT_APPROVAL)\][^|]*/g, '')
@@ -341,15 +342,116 @@ export default async function PropostaPage({
                   const parsed = JSON.parse(cleanedNotes);
                   if (parsed && typeof parsed === 'object') {
                     obsText = String(parsed.obs_comercial || '').trim();
+                    if (parsed.proposal_details && typeof parsed.proposal_details === 'object') {
+                      details = parsed.proposal_details;
+                    }
                   }
                 } catch {
-                  // Nunca exibe JSON bruto para o cliente
                   if (!cleanedNotes.startsWith('{') && !cleanedNotes.startsWith('[')) {
                     obsText = cleanedNotes;
                   }
                 }
               }
             }
+
+            if (details) {
+              return (
+                <div className="mt-6 space-y-5 text-xs">
+                  {Array.isArray(details.scope) && details.scope.length > 0 && (
+                    <div className="bg-emerald-50/50 border border-emerald-200/80 rounded-2xl p-4 sm:p-5 space-y-2.5">
+                      <h3 className="font-bold uppercase tracking-wider text-[11px] text-emerald-900 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                        2. Escopo Contemplado no Valor Global
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-slate-700">
+                        {details.scope.map((item: string, i: number) => (
+                          <div key={i} className="flex items-start gap-2">
+                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(details.premises) && details.premises.length > 0 && (
+                    <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-2.5">
+                      <h3 className="font-bold uppercase tracking-wider text-[11px] text-slate-800">
+                        3. Premissas do Cenário Ideal Consideradas
+                      </h3>
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-slate-600 list-disc pl-4">
+                        {details.premises.map((p: string, i: number) => (
+                          <li key={i}>{p}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {Array.isArray(details.additionals) && details.additionals.length > 0 && (
+                    <div className="space-y-2.5">
+                      <h3 className="font-bold uppercase tracking-wider text-[11px] text-slate-800">
+                        4. Possíveis Complicadores &amp; Valores Adicionais (Referência Comercial)
+                      </h3>
+                      <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600">
+                              <th className="py-2.5 px-3 font-bold">Serviço adicional / Condição</th>
+                              <th className="py-2.5 px-3 font-bold text-right">Valor de referência</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-slate-700">
+                            {details.additionals.map((row: any, i: number) => (
+                              <tr key={i}>
+                                <td className="py-2 px-3">{row.service}</td>
+                                <td className="py-2 px-3 text-right font-semibold text-slate-900 whitespace-nowrap">
+                                  {row.price}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {details.additionalsNote && (
+                        <p className="text-[11px] text-slate-500 italic">{details.additionalsNote}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {Array.isArray(details.nonIncludedFactors) && details.nonIncludedFactors.length > 0 && (
+                    <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2">
+                      <h3 className="font-bold uppercase tracking-wider text-[11px] text-slate-700">
+                        Fatores Não Inclusos no Valor-Base (Sujeitos a Avaliação Local)
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5">
+                        {details.nonIncludedFactors.map((f: string, i: number) => (
+                          <span
+                            key={i}
+                            className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] text-slate-600"
+                          >
+                            {f}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(details.protectionClauses) && details.protectionClauses.length > 0 && (
+                    <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-2 text-amber-950">
+                      <h3 className="font-bold uppercase tracking-wider text-[11px] text-amber-900">
+                        5. Condições de Execução &amp; Proteção Comercial
+                      </h3>
+                      <ul className="space-y-1.5 leading-relaxed list-disc pl-4">
+                        {details.protectionClauses.map((c: string, i: number) => (
+                          <li key={i}>{c}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
             if (!obsText) return null;
             return (
               <div className="mt-4 bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 text-xs text-amber-950">
