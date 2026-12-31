@@ -57,8 +57,8 @@ export function PmocLevantamentoClient({
 
   const reqOptions = [
     'ART / TRT de Engenheiro Mecânico',
-    'Análise da Qualidade do Ar (RE 09 Anvisa)',
-    'Áreas críticas / hospitalares',
+    'Análise da Qualidade do Ar (NBR 17037 / RE 09)',
+    'Áreas críticas / hospitalares (NBR 7256)',
     'Atendimento após 18h ou fins de semana',
     'Documentação SST (NR-01, NR-10, NR-35)',
   ];
@@ -172,6 +172,16 @@ export function PmocLevantamentoClient({
               <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
               <span>Relatório mensal PMOC online</span>
             </div>
+          </div>
+
+          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 text-[11px] text-slate-600 leading-relaxed">
+            <strong className="text-slate-900 block mb-0.5">
+              Como trabalhamos (padrão técnico e legal para 36 meses):
+            </strong>
+            Execução orientada pela <strong>Lei 13.589/2018</strong>, <strong>Portaria GM/MS 3.523/98</strong> e normas{' '}
+            <strong>ABNT NBR 16401</strong> (conforto/ensino), <strong>NBR 7256</strong> (áreas hospitalares/críticas),{' '}
+            <strong>NBR 17037</strong> (qualidade do ar) e <strong>NBR 13971</strong> — com prontuário digital rastreável,{' '}
+            inventário dinâmico (ajuste proporcional em caso de novas máquinas) e plano de contingência para setores críticos.
           </div>
 
           {alreadySubmittedAt && (
