@@ -30,6 +30,7 @@ interface Props {
   pixKey?: string;
   pixReceiver?: string;
   whatsapp?: string;
+  paymentToArrange?: boolean;
 }
 
 export default function PropostaClientActions({
@@ -42,6 +43,7 @@ export default function PropostaClientActions({
   pixKey = '',
   pixReceiver = '',
   whatsapp = '',
+  paymentToArrange = false,
 }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
@@ -105,7 +107,18 @@ export default function PropostaClientActions({
         </InlineAlert>
       )}
 
-      {/* Condições de Pagamento limpas (sem 5 caixas aninhadas) */}
+      {/* Condições de Pagamento limpas */}
+      {paymentToArrange ? (
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-700 flex items-center justify-between gap-3">
+          <span className="font-semibold text-slate-900 text-sm flex items-center gap-1.5">
+            <CreditCard className="w-4 h-4 text-slate-500" />
+            Condições de Pagamento
+          </span>
+          <span className="text-slate-800 bg-white border border-slate-200 px-3 py-1 rounded-full text-xs font-semibold">
+            A combinar
+          </span>
+        </div>
+      ) : (
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-700 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold text-slate-900 text-sm flex items-center gap-1.5">
@@ -158,6 +171,7 @@ export default function PropostaClientActions({
           </button>
         </div>
       </div>
+      )}
 
       {/* Ação Principal */}
       {status !== 'Aprovado' ? (

@@ -507,6 +507,15 @@ export default async function PropostaPage({
             pixKey={org.pix_key}
             pixReceiver={org.pix_receiver}
             whatsapp={org.whatsapp}
+            paymentToArrange={(() => {
+              try {
+                const raw = String(quote.notes || '').replace(/\|?\s*\[WA:[^\]]*\][^|]*/g, '').trim();
+                const parsed = JSON.parse(raw);
+                return Boolean(parsed?.proposal_details?.paymentToArrange);
+              } catch {
+                return false;
+              }
+            })()}
           />
         </div>
 
